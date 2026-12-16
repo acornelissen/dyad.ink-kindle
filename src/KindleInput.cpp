@@ -234,9 +234,16 @@ DeviceKind classifyDevice(const unsigned long* absBits, const unsigned long* key
 int openTouchDevice() {
   const char* forced = std::getenv("CPK_TOUCH_DEVICE");
   const bool isForced = forced && *forced;
+  // The wake restart re-runs this; log the devices on the first start only.
+  const bool logDevices = !std::getenv("CPK_INPUT_LOGGED");
+  setenv("CPK_INPUT_LOGGED", "1", 1);
   for (int pass = 0; pass < 2; ++pass) {
     for (int i = 0; i < 16; ++i) {
       const std::string path = isForced ? std::string(forced) : "/dev/input/event" + std::to_string(i);
+      // Logged before the open: if a driver's open() blocks, the log shows
+      // which device (issue #10). First pass only, to keep the log short.
+      if (logDevices && pass == 0 && access(path.c_str(), F_OK) == 0)
+        std::fprintf(stderr, "[kindle] checking %s\n", path.c_str());
       const int f = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
       if (f < 0) {
         if (isForced) break;
@@ -397,17 +404,9 @@ bool begin(Orientation defaults) {
   orient.mirrorX = envFlag("CPK_TOUCH_MIRROR_X", defaults.mirrorX);
   orient.mirrorY = envFlag("CPK_TOUCH_MIRROR_Y", defaults.mirrorY);
   keyFd = openPowerKeyDevice();
-  if (keyFd >= 0) {
-    // If another program holds the power key exclusively, its presses never
-    // reach us. Find out by grabbing it for a moment (and letting go).
-    if (ioctl(keyFd, EVIOCGRAB, 1) < 0) {
-      std::fprintf(stderr, "[kindle] power key is held by another program (%s)\n",
-                   std::strerror(errno));
-    } else {
-      ioctl(keyFd, EVIOCGRAB, 0);
-      std::fprintf(stderr, "[kindle] power key is free (no other program grabs it)\n");
-    }
-  }
+  // Kindle: no grab test on the power key any more. It only fed a log line,
+  // and on the Paperwhite 4 (5.18.1, stock UI) start-up stopped right after
+  // the power key was found (issue #10): never touch powerd's device.
   fd = openTouchDevice();
   if (fd < 0) {
     std::fprintf(stderr, "[kindle] no touchscreen found\n");

@@ -119,3 +119,46 @@ not, so `touchQuirks` flips both touch axes at rota 1 on MediaTek (v0.2.1).
 Confirmed on the device since: light, sleep and wake (power button and
 cover; 1 = closed, as on the PW3), Wi-Fi, battery level. Not done: the pen
 as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
+
+## Paperwhite 4 (10th gen, 2018, Moonshine): first report (issue #10)
+
+- Firmware 5.18.1, KUAL, i.MX6SLL, kernel 4.1.15-lab126. FBInk: 1072x1448,
+  stride 1088, 8 bpp, rota 3.
+- Power key: `/dev/input/event0` (`20cc000.snvs:snvs-powerkey`). Touch:
+  `/dev/input/event2` (`goodix-ts`), multitouch, x 0..1072, y 0..1448 (seen
+  under Inkwell, an Alpine Linux on the same Kindle).
+- v0.3.1 started from the stock UI froze after logging the power key, before
+  the next line (the power key grab test, then the touch device). Under
+  Inkwell the same binary ran normally. Recovery took a 20-40 s power-button
+  hold.
+- Changes: no grab test on the power key; each input device is logged before
+  it is opened; the launcher's start-up watchdog restores the Kindle UI if no
+  first frame shows within 45 s. Not yet retested on the device.
+
+## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
+
+- Firmware 5.12.2.2, Library scriptlet. No front light, no cover sensor.
+- Works: start, taps, Back, reading (tap and swipe), images, power button
+  sleep and wake, Wi-Fi transfer, exit.
+- Light controls showed although there is no light: the presence check only
+  looked for `/sys/class/backlight`. Now the launcher also asks powerd
+  (`flMaxIntensity`); no positive number means no light.
+- Renaming a file in the Wi-Fi page failed. Reproduced under qemu: the page
+  sends rename, new folder and move as multipart form data, and the port's
+  web server read multipart text fields only on the upload route (400
+  "Missing path or new name"). Fixed for all models.
+- The attached probe.txt and logs could not be read from the session
+  (GitHub attachments); the facts above come from the issue text. Not yet
+  confirmed: that this Kindle has a `/sys/class/backlight` entry (the
+  assumed cause of the light controls), and that the reported "crash" was
+  the failed rename and not CrossPoint stopping (`crosspoint_log2.txt`).
+
+## Regression check on the PW3 and Scribe (build 097536b)
+
+After the 8th gen sleep work (PR #8) and the #9/#10 fixes, both owned
+devices were checked with the CI build of `097536b`: start (KUAL on the
+PW3, Library scriptlet on the Scribe), the "first frame shown" log line, the
+light slider, sleep and wake with the power button and the cover, Wi-Fi
+transfer (upload, rename, new folder) and exit back to the Kindle UI. All
+worked as before; on the PW3 the launcher still pauses cvm (power key
+found).

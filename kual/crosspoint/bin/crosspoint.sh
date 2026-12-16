@@ -93,7 +93,12 @@ WATCH_PID=""
 POWERD_EVENTS="goingToScreenSaver,outOfScreenSaver,exitingScreenSaver,readyToSuspend,suspending,resuming,wakeupFromSuspend"
 
 cleanup() {
-    trap - EXIT INT TERM HUP
+    # Ignore further signals, do not restore their default: the start-up
+    # watchdog stops CrossPoint and then signals this script, and that signal
+    # can land after the cleanup has started. Dying here would leave the
+    # Kindle UI paused.
+    trap '' INT TERM HUP
+    trap - EXIT
     echo "== cleanup"
     if [ -n "$WATCH_PID" ]; then
         kill "$WATCH_PID" 2>/dev/null
@@ -217,9 +222,41 @@ cd "$DATA_DIR" || exit 1
 # numbers: models without a front light answer with an error text.
 case "$OLD_LIGHT" in ''|*[!0-9]*) ;; *) export CPK_KINDLE_LIGHT="$OLD_LIGHT" ;; esac
 case "$LIGHT_MAX" in ''|*[!0-9]*) ;; *) export CPK_KINDLE_LIGHT_MAX="$LIGHT_MAX" ;; esac
+# No front light: powerd has no positive flMaxIntensity. Some of these
+# Kindles still have a /sys/class/backlight entry (Kindle 7th gen, issue #9),
+# so CrossPoint would show light controls that do nothing.
+if command -v lipc-get-prop >/dev/null 2>&1; then
+    case "$LIGHT_MAX" in
+        ''|*[!0-9]*|0) export CPK_KINDLE_NO_LIGHT=1; echo "no front light (powerd has no flMaxIntensity)" ;;
+    esac
+fi
 "$BIN" &
 APP_PID=$!
 echo "started CrossPoint ($APP_PID)"
+
+# Start-up watchdog: if CrossPoint has not shown its first frame within
+# CPK_START_TIMEOUT seconds (default 45), give up and give the Kindle UI
+# back, so a start-up that hangs never leaves a frozen screen (issue #10:
+# Paperwhite 4, stuck during input setup). It signals this script, not only
+# CrossPoint: a process stuck in the kernel may not die, and the cleanup must
+# run anyway. 0 turns it off.
+START_TIMEOUT="${CPK_START_TIMEOUT:-45}"
+case "$START_TIMEOUT" in ''|*[!0-9]*) START_TIMEOUT=45 ;; esac
+LAUNCHER_PID=$$
+if [ "$START_TIMEOUT" -gt 0 ]; then
+    (
+        n=0
+        while [ "$n" -lt "$START_TIMEOUT" ]; do
+            sleep 1
+            kill -0 "$APP_PID" 2>/dev/null || exit 0
+            grep -q '^\[kindle\] first frame shown' "$LOG" 2>/dev/null && exit 0
+            n=$((n + 1))
+        done
+        echo "CrossPoint showed nothing after $START_TIMEOUT s: stopping it and restoring the Kindle UI"
+        kill -KILL "$APP_PID" 2>/dev/null
+        kill -TERM "$LAUNCHER_PID" 2>/dev/null
+    ) &
+fi
 
 # Log every powerd event (sleep, wake, suspend; to diagnose models whose
 # power button only powerd sees), and after the Kindle wakes from its

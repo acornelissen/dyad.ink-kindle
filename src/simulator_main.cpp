@@ -23,6 +23,7 @@ extern void loop();
 extern HalDisplay display;  // defined in main.cpp
 extern std::atomic<bool> quitRequested;
 extern std::atomic<bool> kindleScreensaverUp;  // HalGPIO.cpp
+extern std::atomic<unsigned> kindleScreensaverRaised;  // HalGPIO.cpp
 
 namespace {
 volatile sig_atomic_t redrawRequested = 0;
@@ -36,7 +37,10 @@ void onRedrawSignal(int) {
 }
 // Sent by the launcher when powerd shows the Kindle screensaver (models where
 // powerd owns sleep): touches are ignored until it is gone.
-void onScreensaverSignal(int) { kindleScreensaverUp.store(true); }
+void onScreensaverSignal(int) {
+  kindleScreensaverRaised.fetch_add(1);
+  kindleScreensaverUp.store(true);
+}
 }  // namespace
 
 int kindleProbe();  // Kindle: KindleProbe.cpp

@@ -94,7 +94,15 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   pass never happens. `KindleScreen` refreshes only the changed rectangle;
   FULL_REFRESH sends the whole panel with a flash.
 - Startup failures exit (3 = no display, 4 = no touch) so the launcher
-  restores the Kindle UI. Never leave the user on a frozen screen.
+  restores the Kindle UI. Never leave the user on a frozen screen: the
+  launcher's start-up watchdog (`CPK_START_TIMEOUT`, 45 s) waits for the
+  `[kindle] first frame shown` log line and otherwise kills CrossPoint and
+  signals itself, so the cleanup runs even if CrossPoint is stuck in the
+  kernel. The cleanup ignores INT/TERM/HUP (not default) so that signal
+  cannot cut it short. Keep that line's text in step with
+  `KindleScreen.cpp present()` (CI checks it).
+- Do not grab or test-grab the power-key device: powerd reads it, and on the
+  PW4 (5.18.1, stock UI) start-up froze right after finding it (issue #10).
 - HAL stub rule (from the simulator): when newer firmware calls a new HAL
   method, add a matching no-op in `src/Hal*.h`, mirroring its signature.
 - `simulator_main.cpp` ends with `_exit()`: the render task never returns, so
@@ -137,7 +145,10 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   sleep screen shows; `powerdSleepUntilWake` then does not press powerd's
   button again. `redrawLast()` repaints only if the framebuffer no longer
   holds CrossPoint's last frame (each repaint is a full flash). Elsewhere
-  CrossPoint sleeps the Kindle itself.
+  CrossPoint sleeps the Kindle itself. A missed outOfScreenSaver (the
+  watcher's per-event listener has gaps) is caught by
+  `screensaverFlagStale()`: after 3 s with the flag up it asks powerd's
+  `state` every second and clears the flag when powerd is active.
 - Sleep/wake (`kindleSleepUntilWake` in HalGPIO.cpp): powerd stays Active
   while cvm is paused, so CrossPoint writes "mem" to /sys/power/state itself;
   soft sleep if refused. Queued power events are dropped before sleeping;
@@ -153,7 +164,13 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   powerd's flIntensity/flMaxIntensity (CPK_KINDLE_LIGHT, _MAX; numbers only);
   `KindleSettings.cpp` makes them CrossPoint's light at every launch and
   unsets CPK_KINDLE_LIGHT so the wake restart keeps in-app changes; the
-  launcher does not restore the old level at exit.
+  launcher does not restore the old level at exit. No light: when lipc
+  exists and flMaxIntensity is not a positive number, the launcher exports
+  CPK_KINDLE_NO_LIGHT=1 and `HalFrontlight::present()` is false (the 7th gen
+  Basic has a backlight sysfs entry but no light).
+- Web server (`src/WebServer.cpp`, from the simulator): multipart text
+  fields are arguments on every route; the web page sends rename, mkdir and
+  move as FormData.
 - mDNS: `KindleMdns.cpp` (behind `src/ESPmDNS.h`) answers A queries for
   `crosspoint.local` on UDP 5353 while the firmware has MDNS begun (file
   transfer, Calibre); the launcher opens 5353 in the firewall. It logs the

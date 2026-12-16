@@ -781,6 +781,7 @@ static bool powerReleasePending = false;
 // grabs the touchscreen, so powerd sees no activity). Elsewhere CrossPoint
 // sleeps the Kindle itself (kindleSleepUntilWake).
 std::atomic<bool> kindleScreensaverUp{false};  // set/cleared by SIGUSR2/SIGUSR1
+std::atomic<unsigned> kindleScreensaverRaised{0};  // SIGUSR2 count
 static bool powerdOwnsSleep() {
   return !kindle_input::hasPowerKey() && !std::getenv("CPK_FAKE_FB");
 }
@@ -795,7 +796,56 @@ static void keepPowerdAwake() {
     std::fprintf(stderr, "[kindle] could not reset powerd's idle timer\n");
 }
 
+// powerd's state ("active", "screenSaver", "suspended", ...); empty if
+// lipc-get-prop is not there (PC test runs).
+static std::string powerdState() {
+  std::string out;
+  if (FILE *p = popen("lipc-get-prop com.lab126.powerd state 2>/dev/null", "r")) {
+    char buf[64] = {0};
+    if (std::fgets(buf, sizeof(buf), p))
+      out = buf;
+    pclose(p);
+  }
+  while (!out.empty() && (out.back() == '\n' || out.back() == ' '))
+    out.pop_back();
+  return out;
+}
+
+// Safety net for a missed outOfScreenSaver: the launcher's watcher runs one
+// lipc-wait-event per event, so an event that arrives between two of them is
+// lost. Then kindleScreensaverUp would stay set and every touch would be
+// dropped. Once the flag has been up for 3 s, ask powerd every second; if it is
+// active again, clear the flag as SIGUSR1 would. Returns true when it did
+// (the caller repaints).
+static bool screensaverFlagStale() {
+  static unsigned long upSince = 0, lastCheck = 0;
+  static unsigned seenRaised = 0;
+  if (!kindleScreensaverUp.load()) {
+    upSince = 0;
+    return false;
+  }
+  const unsigned long now = millis();
+  // Restart the wait for every new screensaver, even one raised again
+  // between two calls (the flag alone would look continuous).
+  const unsigned raised = kindleScreensaverRaised.load();
+  if (upSince == 0 || raised != seenRaised) {
+    upSince = now;
+    seenRaised = raised;
+  }
+  if (now - upSince < 3000 || now - lastCheck < 1000)
+    return false;
+  lastCheck = now;
+  if (powerdState() != "active")
+    return false;
+  kindleScreensaverUp.store(false);
+  upSince = 0;
+  std::fprintf(stderr, "[kindle] powerd is active but no outOfScreenSaver came: screensaver over\n");
+  return true;
+}
+
 static void pollKindleTouch() {
+  if (screensaverFlagStale())
+    kindle_screen::redrawLast();
   if (backPending && frameNo > backPressedFrame) {
     backPending = false;
     syntheticButtonDown[HalGPIO::BTN_BACK] = false;
@@ -1447,6 +1497,7 @@ static bool waitWhileScreensaver(int ms) {
     if (!kindleScreensaverUp.load() || quitRequested.load())
       return false;
     delay(100);
+    screensaverFlagStale();
   }
   return kindleScreensaverUp.load() && !quitRequested.load();
 }
@@ -1490,8 +1541,10 @@ static void powerdSleepUntilWake() {
     if (kindle_screen::redrawLast())
       std::fprintf(stderr, "[kindle] sleep screen redrawn over the Kindle's\n");
   }
-  while (kindleScreensaverUp.load() && !quitRequested.load())
+  while (kindleScreensaverUp.load() && !quitRequested.load()) {
     delay(200);
+    screensaverFlagStale();  // a missed outOfScreenSaver must not keep us asleep
+  }
   std::fprintf(stderr, "[kindle] woken (powerd)\n");
 }
 

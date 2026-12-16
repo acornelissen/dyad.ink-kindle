@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.3.2 (2026-12-16)
 
-Kindle (8th gen): the power button now works, with CrossPoint's own sleep screen.
+Kindle (8th gen): the power button now works, with CrossPoint's own sleep
+screen. Also: a start-up watchdog and a Paperwhite 4 start-up fix, the Wi-Fi
+page's rename, new folder and move, and no light controls on Kindles
+without a light.
 
 - On a Kindle whose power button is not an input device (8th gen), the
   button reaches powerd only through the Kindle framework (cvm), which the
@@ -25,6 +28,28 @@ Kindle (8th gen): the power button now works, with CrossPoint's own sleep screen
   only when another program drew on the framebuffer (it compares the two).
 - Builds on macOS: the repository root is no longer on the include path,
   where the case-insensitive filesystem found `VERSION` for `<version>`.
+- Safety net for a missed wake event: the watcher's one-event-at-a-time
+  listener can miss an event that arrives between two listens. If CrossPoint
+  still thinks the Kindle's screensaver is up after 3 s, it asks powerd
+  every second, and when powerd is active again it takes the screensaver as
+  gone, so touches are no longer dropped and the page is repainted.
+- Paperwhite 4 (5.18.1, started from the stock UI) froze during start-up,
+  right after the power key was found. The power key is no longer grabbed
+  for a moment to test it: that test only wrote a log line, and powerd reads
+  that device. The log now names each input device before it is opened, so
+  a device whose driver blocks shows up.
+- Start-up watchdog in the launcher: if CrossPoint shows no first frame
+  within 45 s (`CPK_START_TIMEOUT` in `crosspoint.conf`, `0` = off), the
+  launcher stops it and gives the Kindle UI back, so a hung start never
+  leaves a frozen screen that only a 40 s power-button reset clears.
+- Wi-Fi page: rename, new folder and move failed with "Missing path or new
+  name" (Kindle 7th gen report, issue #9; every model was affected). The
+  page sends them as multipart form data, and this port's web server read
+  multipart text fields only on the upload route. It now reads them on every
+  route, as the ESP32 web server does.
+- Kindles without a front light (Kindle 7th gen, issue #9) no longer show
+  light controls when the Kindle still has a `/sys/class/backlight` entry:
+  the launcher asks powerd, and no positive `flMaxIntensity` means no light.
 
 ## v0.3.1 (2026-12-11)
 

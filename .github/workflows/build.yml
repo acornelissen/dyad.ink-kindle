@@ -75,6 +75,9 @@ jobs:
             [ "$rc" -eq 124 ] || { echo "app exited early with code $rc"; exit 1; }
             head -c 20 "$d/fb/frame-0000.pgm" | grep -q "${panel%x*} ${panel#*x}" ||
               { echo "frame is not $panel"; exit 1; }
+            # The launcher's start-up watchdog waits for this line.
+            grep -q '^\[kindle\] first frame shown' "$d/run.log" ||
+              { echo "no 'first frame shown' line"; exit 1; }
           done
           qemu-arm build/crosspoint --probe
 
