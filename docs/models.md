@@ -119,3 +119,18 @@ not, so `touchQuirks` flips both touch axes at rota 1 on MediaTek (v0.2.1).
 Confirmed on the device since: light, sleep and wake (power button and
 cover; 1 = closed, as on the PW3), Wi-Fi, battery level. Not done: the pen
 as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
+
+## Paperwhite 4 (10th gen, 2018, Moonshine): first report (issue #10)
+
+- Firmware 5.18.1, KUAL, i.MX6SLL, kernel 4.1.15-lab126. FBInk: 1072x1448,
+  stride 1088, 8 bpp, rota 3.
+- Power key: `/dev/input/event0` (`20cc000.snvs:snvs-powerkey`). Touch:
+  `/dev/input/event2` (`goodix-ts`), multitouch, x 0..1072, y 0..1448 (seen
+  under Inkwell, an Alpine Linux on the same Kindle).
+- v0.3.1 started from the stock UI froze after logging the power key, before
+  the next line (the power key grab test, then the touch device). Under
+  Inkwell the same binary ran normally. Recovery took a 20-40 s power-button
+  hold.
+- Changes: no grab test on the power key; each input device is logged before
+  it is opened; the launcher's start-up watchdog restores the Kindle UI if no
+  first frame shows within 45 s. Not yet retested on the device.

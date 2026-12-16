@@ -30,6 +30,15 @@ Kindle (8th gen): the power button now works, with CrossPoint's own sleep screen
   still thinks the Kindle's screensaver is up after 3 s, it asks powerd
   every second, and when powerd is active again it takes the screensaver as
   gone, so touches are no longer dropped and the page is repainted.
+- Paperwhite 4 (5.18.1, started from the stock UI) froze during start-up,
+  right after the power key was found. The power key is no longer grabbed
+  for a moment to test it: that test only wrote a log line, and powerd reads
+  that device. The log now names each input device before it is opened, so
+  a device whose driver blocks shows up.
+- Start-up watchdog in the launcher: if CrossPoint shows no first frame
+  within 45 s (`CPK_START_TIMEOUT` in `crosspoint.conf`, `0` = off), the
+  launcher stops it and gives the Kindle UI back, so a hung start never
+  leaves a frozen screen that only a 40 s power-button reset clears.
 
 ## v0.3.1 (2026-12-11)
 

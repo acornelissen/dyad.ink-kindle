@@ -333,6 +333,8 @@ void present(const uint8_t* gray, Mapping mapping, Waveform waveform) {
   sendRefresh(r, waveform);
   // buildPanel() rewrites every pixel, so a swap is enough here.
   onScreen.swap(panel);
+  if (!haveOnScreen)  // the launcher's start-up watchdog waits for this line
+    std::fprintf(stderr, "[kindle] first frame shown\n");
   haveOnScreen = true;
 }
 

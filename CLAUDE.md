@@ -94,7 +94,13 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   pass never happens. `KindleScreen` refreshes only the changed rectangle;
   FULL_REFRESH sends the whole panel with a flash.
 - Startup failures exit (3 = no display, 4 = no touch) so the launcher
-  restores the Kindle UI. Never leave the user on a frozen screen.
+  restores the Kindle UI. Never leave the user on a frozen screen: the
+  launcher's start-up watchdog (`CPK_START_TIMEOUT`, 45 s) waits for the
+  `[kindle] first frame shown` log line and otherwise kills CrossPoint and
+  signals itself, so the cleanup runs even if CrossPoint is stuck in the
+  kernel. Keep that line's text in step with `KindleScreen.cpp present()` (CI checks it).
+- Do not grab or test-grab the power-key device: powerd reads it, and on the
+  PW4 (5.18.1, stock UI) start-up froze right after finding it (issue #10).
 - HAL stub rule (from the simulator): when newer firmware calls a new HAL
   method, add a matching no-op in `src/Hal*.h`, mirroring its signature.
 - `simulator_main.cpp` ends with `_exit()`: the render task never returns, so
