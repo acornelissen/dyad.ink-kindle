@@ -148,4 +148,7 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   web server read multipart text fields only on the upload route (400
   "Missing path or new name"). Fixed for all models.
 - The attached probe.txt and logs could not be read from the session
-  (GitHub attachments); the facts above come from the issue text.
+  (GitHub attachments); the facts above come from the issue text. Not yet
+  confirmed: that this Kindle has a `/sys/class/backlight` entry (the
+  assumed cause of the light controls), and that the reported "crash" was
+  the failed rename and not CrossPoint stopping (`crosspoint_log2.txt`).

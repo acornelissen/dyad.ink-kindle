@@ -781,6 +781,7 @@ static bool powerReleasePending = false;
 // grabs the touchscreen, so powerd sees no activity). Elsewhere CrossPoint
 // sleeps the Kindle itself (kindleSleepUntilWake).
 std::atomic<bool> kindleScreensaverUp{false};  // set/cleared by SIGUSR2/SIGUSR1
+std::atomic<unsigned> kindleScreensaverRaised{0};  // SIGUSR2 count
 static bool powerdOwnsSleep() {
   return !kindle_input::hasPowerKey() && !std::getenv("CPK_FAKE_FB");
 }
@@ -818,13 +819,19 @@ static std::string powerdState() {
 // (the caller repaints).
 static bool screensaverFlagStale() {
   static unsigned long upSince = 0, lastCheck = 0;
+  static unsigned seenRaised = 0;
   if (!kindleScreensaverUp.load()) {
     upSince = 0;
     return false;
   }
   const unsigned long now = millis();
-  if (upSince == 0)
+  // Restart the wait for every new screensaver, even one raised again
+  // between two calls (the flag alone would look continuous).
+  const unsigned raised = kindleScreensaverRaised.load();
+  if (upSince == 0 || raised != seenRaised) {
     upSince = now;
+    seenRaised = raised;
+  }
   if (now - upSince < 3000 || now - lastCheck < 1000)
     return false;
   lastCheck = now;

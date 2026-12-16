@@ -234,12 +234,15 @@ DeviceKind classifyDevice(const unsigned long* absBits, const unsigned long* key
 int openTouchDevice() {
   const char* forced = std::getenv("CPK_TOUCH_DEVICE");
   const bool isForced = forced && *forced;
+  // The wake restart re-runs this; log the devices on the first start only.
+  const bool logDevices = !std::getenv("CPK_INPUT_LOGGED");
+  setenv("CPK_INPUT_LOGGED", "1", 1);
   for (int pass = 0; pass < 2; ++pass) {
     for (int i = 0; i < 16; ++i) {
       const std::string path = isForced ? std::string(forced) : "/dev/input/event" + std::to_string(i);
       // Logged before the open: if a driver's open() blocks, the log shows
       // which device (issue #10). First pass only, to keep the log short.
-      if (pass == 0 && access(path.c_str(), F_OK) == 0)
+      if (logDevices && pass == 0 && access(path.c_str(), F_OK) == 0)
         std::fprintf(stderr, "[kindle] checking %s\n", path.c_str());
       const int f = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
       if (f < 0) {

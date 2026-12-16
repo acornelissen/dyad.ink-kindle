@@ -93,7 +93,12 @@ WATCH_PID=""
 POWERD_EVENTS="goingToScreenSaver,outOfScreenSaver,exitingScreenSaver,readyToSuspend,suspending,resuming,wakeupFromSuspend"
 
 cleanup() {
-    trap - EXIT INT TERM HUP
+    # Ignore further signals, do not restore their default: the start-up
+    # watchdog stops CrossPoint and then signals this script, and that signal
+    # can land after the cleanup has started. Dying here would leave the
+    # Kindle UI paused.
+    trap '' INT TERM HUP
+    trap - EXIT
     echo "== cleanup"
     if [ -n "$WATCH_PID" ]; then
         kill "$WATCH_PID" 2>/dev/null
