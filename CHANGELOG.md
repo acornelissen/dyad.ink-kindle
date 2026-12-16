@@ -39,6 +39,14 @@ Kindle (8th gen): the power button now works, with CrossPoint's own sleep screen
   within 45 s (`CPK_START_TIMEOUT` in `crosspoint.conf`, `0` = off), the
   launcher stops it and gives the Kindle UI back, so a hung start never
   leaves a frozen screen that only a 40 s power-button reset clears.
+- Wi-Fi page: rename, new folder and move failed with "Missing path or new
+  name" (Kindle 7th gen report, issue #9; every model was affected). The
+  page sends them as multipart form data, and this port's web server read
+  multipart text fields only on the upload route. It now reads them on every
+  route, as the ESP32 web server does.
+- Kindles without a front light (Kindle 7th gen, issue #9) no longer show
+  light controls when the Kindle still has a `/sys/class/backlight` entry:
+  the launcher asks powerd, and no positive `flMaxIntensity` means no light.
 
 ## v0.3.1 (2026-12-11)
 

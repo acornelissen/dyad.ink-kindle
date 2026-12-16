@@ -30,7 +30,7 @@ Kept up to date from test reports.
 | Scribe (1st gen, 2022) | ✅ Works | Firmware 5.19.4, Library scriptlet. The pen is not used yet |
 | Kindle (8th gen, 2016) | ✅ Works | Firmware 5.16.2.1.1, KUAL or Library scriptlet. Reading, touch, images, Wi-Fi transfer (`crosspoint.local` too) and the power button with CrossPoint's own sleep screen work. No front light on this model |
 | Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while CrossPoint ran; the next version shares the Kindle's light. Sleep, cover and Wi-Fi not yet reported |
-| Kindle (7th gen, 2014) | ⚠️ Mostly works | Firmware 5.12.2.2, Library scriptlet. Reading, touch, images, power button sleep and Wi-Fi transfer work. No front light, but the light controls still show. Renaming a file in the Wi-Fi page crashed once |
+| Kindle (7th gen, 2014) | ⚠️ Mostly works | Firmware 5.12.2.2, Library scriptlet. Reading, touch, images, power button sleep and Wi-Fi transfer work. No front light, but the light controls still showed, and renaming a file in the Wi-Fi page failed: both fixed for the next version |
 | Paperwhite 4 (10th gen, 2018) | ❌ Froze at start | Firmware 5.18.1, KUAL. Froze during input setup when started from the stock UI (works under another Linux on the same Kindle). The next version removes the likely cause, logs more, and gives the screen back to the Kindle if start-up hangs |
 | Any other Kindle | ❔ Untested | May work: screen size, touch and paths are detected at startup |
 
@@ -298,7 +298,7 @@ Remove the `#` to turn one on.
 
 | Piece | What it does |
 | --- | --- |
-| `kual/crosspoint/` | The KUAL extension. `bin/crosspoint.sh` pauses the Kindle UI (SIGSTOP on `cvm` and `awesome`; only `awesome` on a Kindle with no power key device, stops the status bar, disables pillow, sets `preventScreenSaver`), turns Wi-Fi off, opens ports 80, 81 and UDP 8134, runs CrossPoint and undoes everything on exit. `bin/powerlog.sh` is the stock-reader power log. |
+| `kual/crosspoint/` | The KUAL extension. `bin/crosspoint.sh` pauses the Kindle UI (SIGSTOP on `cvm` and `awesome`; only `awesome` on a Kindle with no power key device, stops the status bar, disables pillow, sets `preventScreenSaver`), turns Wi-Fi off, opens ports 80, 81, UDP 8134 (Calibre) and UDP 5353 (mDNS, `crosspoint.local`), runs CrossPoint, gives the Kindle UI back if no first screen shows within 45 s, and undoes everything on exit. `bin/powerlog.sh` is the stock-reader power log. |
 | `src/simulator_main.cpp` | Entry point: the simulator's frame loop without SDL. |
 | `src/KindleScreen.*` | Scales the firmware buffer up (bilinear), rotates it onto the portrait panel, finds the changed rectangle, copies it into `/dev/fb0` and refreshes it through FBInk. |
 | `src/KindleGeometry.h` | Zoom: the size of the buffer the firmware draws into. |

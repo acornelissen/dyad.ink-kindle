@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 
 namespace {
@@ -57,6 +58,12 @@ bool HalFrontlight::present() const {
   // no flIntensity and there is no /sys/class/backlight entry. Off-device
   // (CPK_FAKE_FB) keep the light so its UI stays testable.
   static const bool kindleHasLight = [] {
+    // The launcher sets this when powerd reports no light (issue #9): a
+    // /sys/class/backlight entry alone is not proof of one.
+    if (const char* v = std::getenv("CPK_KINDLE_NO_LIGHT"); v && std::strcmp(v, "1") == 0) {
+      std::cerr << "[kindle] no front light on this Kindle (powerd)" << std::endl;
+      return false;
+    }
     if (std::getenv("CPK_FAKE_FB")) return true;
     glob_t g{};
     const bool found = glob("/sys/class/backlight/*", 0, nullptr, &g) == 0 && g.gl_pathc > 0;

@@ -162,7 +162,13 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   powerd's flIntensity/flMaxIntensity (CPK_KINDLE_LIGHT, _MAX; numbers only);
   `KindleSettings.cpp` makes them CrossPoint's light at every launch and
   unsets CPK_KINDLE_LIGHT so the wake restart keeps in-app changes; the
-  launcher does not restore the old level at exit.
+  launcher does not restore the old level at exit. No light: when lipc
+  exists and flMaxIntensity is not a positive number, the launcher exports
+  CPK_KINDLE_NO_LIGHT=1 and `HalFrontlight::present()` is false (the 7th gen
+  Basic has a backlight sysfs entry but no light).
+- Web server (`src/WebServer.cpp`, from the simulator): multipart text
+  fields are arguments on every route; the web page sends rename, mkdir and
+  move as FormData.
 - mDNS: `KindleMdns.cpp` (behind `src/ESPmDNS.h`) answers A queries for
   `crosspoint.local` on UDP 5353 while the firmware has MDNS begun (file
   transfer, Calibre); the launcher opens 5353 in the firewall. It logs the

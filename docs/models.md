@@ -134,3 +134,18 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
 - Changes: no grab test on the power key; each input device is logged before
   it is opened; the launcher's start-up watchdog restores the Kindle UI if no
   first frame shows within 45 s. Not yet retested on the device.
+
+## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
+
+- Firmware 5.12.2.2, Library scriptlet. No front light, no cover sensor.
+- Works: start, taps, Back, reading (tap and swipe), images, power button
+  sleep and wake, Wi-Fi transfer, exit.
+- Light controls showed although there is no light: the presence check only
+  looked for `/sys/class/backlight`. Now the launcher also asks powerd
+  (`flMaxIntensity`); no positive number means no light.
+- Renaming a file in the Wi-Fi page failed. Reproduced under qemu: the page
+  sends rename, new folder and move as multipart form data, and the port's
+  web server read multipart text fields only on the upload route (400
+  "Missing path or new name"). Fixed for all models.
+- The attached probe.txt and logs could not be read from the session
+  (GitHub attachments); the facts above come from the issue text.

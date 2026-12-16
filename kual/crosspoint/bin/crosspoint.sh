@@ -217,6 +217,14 @@ cd "$DATA_DIR" || exit 1
 # numbers: models without a front light answer with an error text.
 case "$OLD_LIGHT" in ''|*[!0-9]*) ;; *) export CPK_KINDLE_LIGHT="$OLD_LIGHT" ;; esac
 case "$LIGHT_MAX" in ''|*[!0-9]*) ;; *) export CPK_KINDLE_LIGHT_MAX="$LIGHT_MAX" ;; esac
+# No front light: powerd has no positive flMaxIntensity. Some of these
+# Kindles still have a /sys/class/backlight entry (Kindle 7th gen, issue #9),
+# so CrossPoint would show light controls that do nothing.
+if command -v lipc-get-prop >/dev/null 2>&1; then
+    case "$LIGHT_MAX" in
+        ''|*[!0-9]*|0) export CPK_KINDLE_NO_LIGHT=1; echo "no front light (powerd has no flMaxIntensity)" ;;
+    esac
+fi
 "$BIN" &
 APP_PID=$!
 echo "started CrossPoint ($APP_PID)"

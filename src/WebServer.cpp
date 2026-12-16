@@ -670,8 +670,16 @@ void WebServer::handleClient() {
   if (contentType.find("application/x-www-form-urlencoded") !=
       std::string::npos) {
     parseArgs(body, impl_->currentArgs);
-  } else if (!body.empty() &&
-             contentType.find("multipart/form-data") == std::string::npos) {
+  } else if (contentType.find("multipart/form-data") != std::string::npos) {
+    // Kindle: multipart text fields are arguments on every route, as in the
+    // ESP32 WebServer. The web page sends rename, new folder and move as
+    // FormData; only upload routes used to see them, so those answered
+    // "Missing path or new name" (issue #9).
+    for (const auto &part : parseMultipart(contentType, body)) {
+      if (part.filename.empty())
+        impl_->currentArgs.emplace_back(String(part.name), String(part.data));
+    }
+  } else if (!body.empty()) {
     impl_->currentArgs.emplace_back(String("plain"), String(body));
   }
 
@@ -681,13 +689,8 @@ void WebServer::handleClient() {
   // As on the device, middlewares wrap route dispatch; one that does not call
   // next() has answered the request itself.
   const auto deliverUpload = [&](const std::function<void()> &callback) {
+    // Text fields are already arguments (parsed above).
     const auto parts = parseMultipart(contentType, body);
-    for (const auto &part : parts) {
-      if (part.filename.empty()) {
-        impl_->currentArgs.emplace_back(String(part.name),
-                                        String(part.data));
-      }
-    }
     for (const auto &part : parts) {
       if (part.filename.empty())
         continue;
