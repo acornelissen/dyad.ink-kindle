@@ -813,7 +813,7 @@ static std::string powerdState() {
 // Safety net for a missed outOfScreenSaver: the launcher's watcher runs one
 // lipc-wait-event per event, so an event that arrives between two of them is
 // lost. Then kindleScreensaverUp would stay set and every touch would be
-// dropped. Once the flag has been up for 5 s, ask powerd every 3 s; if it is
+// dropped. Once the flag has been up for 3 s, ask powerd every second; if it is
 // active again, clear the flag as SIGUSR1 would. Returns true when it did
 // (the caller repaints).
 static bool screensaverFlagStale() {
@@ -825,7 +825,7 @@ static bool screensaverFlagStale() {
   const unsigned long now = millis();
   if (upSince == 0)
     upSince = now;
-  if (now - upSince < 5000 || now - lastCheck < 3000)
+  if (now - upSince < 3000 || now - lastCheck < 1000)
     return false;
   lastCheck = now;
   if (powerdState() != "active")

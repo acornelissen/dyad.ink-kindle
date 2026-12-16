@@ -139,8 +139,8 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   holds CrossPoint's last frame (each repaint is a full flash). Elsewhere
   CrossPoint sleeps the Kindle itself. A missed outOfScreenSaver (the
   watcher's per-event listener has gaps) is caught by
-  `screensaverFlagStale()`: after 5 s with the flag up it asks powerd's
-  `state` every 3 s and clears the flag when powerd is active.
+  `screensaverFlagStale()`: after 3 s with the flag up it asks powerd's
+  `state` every second and clears the flag when powerd is active.
 - Sleep/wake (`kindleSleepUntilWake` in HalGPIO.cpp): powerd stays Active
   while cvm is paused, so CrossPoint writes "mem" to /sys/power/state itself;
   soft sleep if refused. Queued power events are dropped before sleeping;
