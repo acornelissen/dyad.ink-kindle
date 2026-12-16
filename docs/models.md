@@ -152,3 +152,13 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   confirmed: that this Kindle has a `/sys/class/backlight` entry (the
   assumed cause of the light controls), and that the reported "crash" was
   the failed rename and not CrossPoint stopping (`crosspoint_log2.txt`).
+
+## Regression check on the PW3 and Scribe (build 097536b)
+
+After the 8th gen sleep work (PR #8) and the #9/#10 fixes, both owned
+devices were checked with the CI build of `097536b`: start (KUAL on the
+PW3, Library scriptlet on the Scribe), the "first frame shown" log line, the
+light slider, sleep and wake with the power button and the cover, Wi-Fi
+transfer (upload, rename, new folder) and exit back to the Kindle UI. All
+worked as before; on the PW3 the launcher still pauses cvm (power key
+found).
