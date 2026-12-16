@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.3.2 (2026-12-16)
 
-Kindle (8th gen): the power button now works, with CrossPoint's own sleep screen.
+Kindle (8th gen): the power button now works, with CrossPoint's own sleep
+screen. Also: a start-up watchdog and a Paperwhite 4 start-up fix, the Wi-Fi
+page's rename, new folder and move, and no light controls on Kindles
+without a light.
 
 - On a Kindle whose power button is not an input device (8th gen), the
   button reaches powerd only through the Kindle framework (cvm), which the
