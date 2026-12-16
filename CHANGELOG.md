@@ -25,6 +25,11 @@ Kindle (8th gen): the power button now works, with CrossPoint's own sleep screen
   only when another program drew on the framebuffer (it compares the two).
 - Builds on macOS: the repository root is no longer on the include path,
   where the case-insensitive filesystem found `VERSION` for `<version>`.
+- Safety net for a missed wake event: the watcher's one-event-at-a-time
+  listener can miss an event that arrives between two listens. If CrossPoint
+  still thinks the Kindle's screensaver is up after 5 s, it asks powerd
+  every 3 s, and when powerd is active again it takes the screensaver as
+  gone, so touches are no longer dropped and the page is repainted.
 
 ## v0.3.1 (2026-12-11)
 
