@@ -2,6 +2,7 @@
 // records. See ESPmDNS.h.
 
 #include "ESPmDNS.h"
+#include "KindleNet.h"
 
 #include <arpa/inet.h>
 #include <ifaddrs.h>
@@ -125,6 +126,7 @@ std::vector<uint8_t> buildAnswer(const std::string &name, in_addr ip, bool legac
 bool MDNSClass::begin(const char *hostname) {
   end();
   if (!hostname || !*hostname) return false;
+  if (!kindle_net::networkAllowed()) return false;  // network features off
   name_ = hostname;
   for (char &c : name_) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
   name_ += ".local";

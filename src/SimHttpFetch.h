@@ -13,6 +13,7 @@
 #include <map>
 #include <string>
 
+#include "KindleNet.h"
 #include "SimHttpRoutes.h"
 
 namespace sim_http_fetch {
@@ -261,6 +262,11 @@ inline bool fetch(const std::string& url, const char* method, const std::map<std
   }
   if (fetchFromMockRoot(url, out)) return true;
   if (fetchFromFileUrl(url, out)) return true;
+  // Kindle: network features off (KindleNet.h): no curl, as if unreachable.
+  if (!kindle_net::networkAllowed()) {
+    out.curlExitCode = 7;
+    return false;
+  }
   return fetchWithCurl(url, method, headers, basicAuth, body, out, followRedirects, timeouts);
 }
 

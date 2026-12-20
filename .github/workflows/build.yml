@@ -52,18 +52,19 @@ jobs:
           tools/build.py --firmware "$WORK/crosspoint-reader" --deps "$WORK/deps"
           --sysroot "$WORK/kindle-sysroot" --tc "$WORK/kindle-tc/kindle-" -j"$(nproc)"
 
-      - name: Unit tests (touch parser, log privacy filter, mDNS responder)
+      - name: Unit tests (touch parser, log privacy filter, mDNS responder, network switch)
         run: |
           g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o kit && ./kit
           g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o kpt && ./kpt
           g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o kmt && ./kmt
+          g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o knt && ./knt
 
-      - name: Start-up tests under qemu (PW3, PW2 and Scribe screens)
+      - name: Start-up tests under qemu (PW3, PW2, Scribe and Oasis 3 screens)
         # Start the app with a fake screen and storage for each supported
         # panel size. It must still be running after 20 s (startup failures
         # exit 3 or 4) and its frames must come out at the panel's size.
         run: |
-          for panel in 1072x1448 758x1024 1860x2480; do
+          for panel in 1072x1448 758x1024 1860x2480 1264x1680; do
             d="smoke/$panel"
             mkdir -p "$d/fb" "$d/sd"
             set +e

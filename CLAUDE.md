@@ -27,6 +27,7 @@ tools/package.sh # build/crosspoint-kindle-v<VERSION>.zip (+ fonts/ from ../font
 g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o /tmp/kit && /tmp/kit
 g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o /tmp/kpt && /tmp/kpt
 g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o /tmp/kmt && /tmp/kmt
+g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o /tmp/knt && /tmp/knt
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -50,7 +51,8 @@ starts a segment and matches a log-line regex). Scripted input bypasses
 `KindleInput` (the unit test covers that) and keeps the stock idle timing
 unless `CPK_TEST_IDLE_WAIT=1`. Other test hooks: `CPK_TEST_SLEEP=1` with
 `CPK_POWER_STATE_PATH`/`CPK_HALL_PATH`, `CPK_TEST_POWER_TAP_MS`,
-`CPK_TEST_IP_DELAY_MS`, `CPK_POWER_LOG_SEC`.
+`CPK_TEST_IP_DELAY_MS`, `CPK_POWER_LOG_SEC`, `CPK_TEST_KEYS` (key taps through
+the real key path, e.g. `12000:109` = next page at 12 s).
 
 CI: `.github/workflows/build.yml` runs the steps above on every push (setup,
 build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package); a `v*` tag matching
@@ -103,6 +105,8 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `KindleScreen.cpp present()` (CI checks it).
 - Do not grab or test-grab the power-key device: powerd reads it, and on the
   PW4 (5.18.1, stock UI) start-up froze right after finding it (issue #10).
+  Page-key devices are grabbed, unless one also has the power key under the
+  Kindle framework.
 - HAL stub rule (from the simulator): when newer firmware calls a new HAL
   method, add a matching no-op in `src/Hal*.h`, mirroring its signature.
 - `simulator_main.cpp` ends with `_exit()`: the render task never returns, so
@@ -124,6 +128,26 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 - Idle: the patched main loop calls `kindleIdleWait()`, which blocks in
   `poll()` on the touch and power-key fds (500 ms cap) unless input is in
   flight.
+
+## Bare system (Oasis 3)
+
+- `kindle_system::bare()` (`src/KindleSystem.h`): no Amazon framework,
+  from `CPK_BARE=1/0` or `lipc-set-prop` missing from PATH. Launcher:
+  `kual/crosspoint/bin/crosspoint-bare.sh` (sets `CPK_BARE=1`,
+  `CPK_NETWORK=0`, pauses and restores nothing).
+- When bare, the binary never runs lipc: front light through sysfs
+  (`CPK_LIGHT_SYSFS`, `HalFrontlight.cpp`), `powerdOwnsSleep()` is false,
+  no preventScreenSaver calls, the radio is never managed, SIGUSR2 is
+  ignored, and kernel suspend only with `CPK_SUSPEND=1` (Wi-Fi is managed
+  outside and must be down first; otherwise soft sleep).
+- Network features (`kindle_net::networkAllowed()`, `CPK_NETWORK`; default
+  on under the framework, off when bare) gate `WiFi.begin/softAP`,
+  `WebServer`/`WebSocketsServer::begin`, mDNS, `NetworkClient::connect` and
+  the curl fetch.
+- Page-turn buttons: any device with KEY_PAGEUP/KEY_PAGEDOWN
+  (`classifyKeys`), previous = `BTN_UP`, next = `BTN_DOWN` (the firmware's
+  side buttons: PageBack/PageForward in the reader). A release in the same
+  poll as its press waits a frame. `CPK_PAGE_KEYS_SWAP=1` swaps them.
 
 ## Sleep, power, Wi-Fi
 

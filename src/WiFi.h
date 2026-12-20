@@ -189,6 +189,11 @@ public:
     (void)pass;
     currentMode = WIFI_STA;
     currentSsid = ssid ? ssid : "Kindle Wi-Fi";
+    // Kindle: network features off (KindleNet.h networkAllowed): never connected.
+    if (!kindle_net::networkAllowed()) {
+      currentStatus = WL_CONNECT_FAILED;
+      return currentStatus;
+    }
     if (simEnvEquals("CROSSPOINT_SIM_WIFI_CONNECT",
                      "CROSSPOINT_EMU_WIFI_CONNECT", "fail")) {
       currentStatus = WL_CONNECT_FAILED;
@@ -245,6 +250,10 @@ public:
     (void)max_connection;
     currentMode = WIFI_AP;
     currentSsid = ssid ? ssid : "CrossPoint-Simulator";
+    if (!kindle_net::networkAllowed()) {  // Kindle: network features off
+      currentStatus = WL_CONNECT_FAILED;
+      return false;
+    }
     if (simEnvEquals("CROSSPOINT_SIM_WIFI_AP", "CROSSPOINT_EMU_WIFI_AP",
                      "fail")) {
       currentStatus = WL_CONNECT_FAILED;

@@ -1,0 +1,73 @@
+#!/bin/sh
+# Launch CrossPoint Reader on a Kindle with no Amazon userspace: a bare Linux
+# (e.g. an Alpine chroot on the Oasis 3) with /dev, /proc and /sys from the
+# host. Unlike crosspoint.sh this pauses nothing, calls no lipc, eips or
+# iptables, and restores nothing: there is no Kindle UI to give back.
+#
+# Run it from a shell, in the foreground:  sh crosspoint-bare.sh
+# Leave CrossPoint with Home > "Exit CrossPoint..." or Ctrl-C.
+#
+# Settings: environment variables, or NAME=value lines in crosspoint.conf
+# next to bin/ (the variables below; see crosspoint.conf for the rest).
+# CPK_NETWORK and the test hooks are only taken from the environment.
+#   CROSSPOINT_SIM_SD  folder CrossPoint treats as its SD card (default /mnt/us)
+#   CPK_DATA_DIR       settings, caches and crosspoint.log (default /mnt/us/crosspoint)
+#   CPK_NETWORK        1 allows file transfer, OPDS, sync and every network
+#                      request; default 0 (off). The file transfer server has
+#                      no password and serves the whole SD folder.
+#   CPK_PAGE_KEYS_SWAP 1 = the page-turn buttons the other way round
+#   CPK_SUSPEND        1 = sleep suspends the Kindle (Wi-Fi must be down);
+#                      default 0: the sleep screen stays up, the CPU idles
+#   CPK_LIGHT_SYSFS    backlight folders for the front light, ':'-separated
+#                      (default: the first /sys/class/backlight entry)
+#   CPK_LOG            - = log to this terminal instead of crosspoint.log
+
+BIN_DIR="$(cd "$(dirname "$0")" && pwd)"
+BIN="$BIN_DIR/crosspoint"
+CONF="$BIN_DIR/../crosspoint.conf"
+
+# Optional settings: CPK_* and CROSSPOINT_* NAME=value lines only (the file
+# may sit on the shared drive: nothing else, such as PATH, is taken from it).
+# The environment wins.
+if [ -f "$CONF" ]; then
+    while IFS= read -r line; do
+        name="${line%%=*}"
+        case "$line" in *=*) ;; *) continue ;; esac
+        case "$name" in
+            *[!A-Za-z0-9_]*) continue ;;
+            # Not from a file: turning the network on, and the test hooks
+            # that redirect writes, take a deliberate environment variable.
+            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH) continue ;;
+            CPK_*|CROSSPOINT_*) ;;
+            *) continue ;;
+        esac
+        eval "[ -n \"\${$name+set}\" ]" || export "$line"
+    done < "$CONF"
+fi
+
+export CPK_BARE=1
+export CPK_NETWORK="${CPK_NETWORK:-0}"
+export CROSSPOINT_SIM_SD="${CROSSPOINT_SIM_SD:-/mnt/us}"
+DATA_DIR="${CPK_DATA_DIR:-/mnt/us/crosspoint}"
+LOG="$DATA_DIR/crosspoint.log"
+
+mkdir -p "$DATA_DIR" || exit 1
+cd "$DATA_DIR" || exit 1
+if [ "${CPK_LOG:-}" != "-" ]; then
+    [ -f "$LOG" ] && mv -f "$LOG" "$LOG.old"
+    echo "CrossPoint log: $LOG"
+    exec >"$LOG" 2>&1
+fi
+echo "== CrossPoint for Kindle (bare system), $(date)"
+cat /proc/version 2>/dev/null
+
+[ -x "$BIN" ] || chmod +x "$BIN" 2>/dev/null
+"$BIN"
+STATUS=$?
+case "$STATUS" in
+    0) echo "CrossPoint exited normally" ;;
+    3) echo "CrossPoint could not open the screen (/dev/fb0)" ;;
+    4) echo "CrossPoint found no touchscreen (set CPK_TOUCH_DEVICE)" ;;
+    *) echo "CrossPoint exited with status $STATUS" ;;
+esac
+exit "$STATUS"

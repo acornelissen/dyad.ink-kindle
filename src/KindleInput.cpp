@@ -5,7 +5,6 @@
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <poll.h>
-#include <sys/select.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -16,6 +15,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+
+#include "KindleSystem.h"
 
 namespace kindle_input {
 namespace {
@@ -39,7 +40,15 @@ bool debugTouch() {
 }
 
 int fd = -1;
-int keyFd = -1;  // power button (not grabbed: powerd shares it)
+// Key devices: the power button (not grabbed: powerd shares it) and the
+// page-turn buttons (Oasis; grabbed). One device may have both.
+struct KeyDevice {
+  int fd;
+  bool power;
+  bool held;  // grabbed (page keys)
+};
+std::vector<KeyDevice> keyDevices;
+bool pageKeysSwapped = false;  // CPK_PAGE_KEYS_SWAP=1: PAGEUP is next
 input_absinfo absX{}, absY{};
 bool multiTouch = false;
 Orientation orient;
@@ -319,63 +328,112 @@ void releasePens() {
   penFds.clear();
 }
 
-int openPowerKeyDevice() {
-  const char* forced = std::getenv("CPK_POWER_DEVICE");
-  for (int i = 0; i < 16; ++i) {
-    const std::string path = forced && *forced ? std::string(forced)
-                                               : "/dev/input/event" + std::to_string(i);
-    const int f = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-    if (f >= 0) {
-      unsigned long keyBits[(KEY_MAX + 1) / (sizeof(unsigned long) * 8) + 1] = {};
-      if (ioctl(f, EVIOCGBIT(EV_KEY, sizeof(keyBits)), keyBits) >= 0 &&
-          testBit(keyBits, KEY_POWER)) {
-        char name[128] = "?";
-        ioctl(f, EVIOCGNAME(sizeof(name)), name);
-        std::fprintf(stderr, "[kindle] power key: %s (%s)\n", path.c_str(), name);
-        return f;
-      }
-      close(f);
-    }
-    if (forced && *forced) break;
-  }
-  std::fprintf(stderr, "[kindle] no power key device found\n");
-  return -1;
+// Which keys a device has that CrossPoint reads.
+struct KeyRoles {
+  bool power = false;     // KEY_POWER
+  bool pageKeys = false;  // KEY_PAGEUP / KEY_PAGEDOWN (Oasis page-turn buttons)
+};
+
+KeyRoles classifyKeys(const unsigned long* keyBits) {
+  KeyRoles roles;
+  roles.power = testBit(keyBits, KEY_POWER);
+  roles.pageKeys = testBit(keyBits, KEY_PAGEUP) || testBit(keyBits, KEY_PAGEDOWN);
+  return roles;
 }
 
-void pollPowerKey(std::vector<Event>& out) {
-  if (keyFd < 0) return;
+// Kindle: every input device with a power key or page-turn buttons, found by
+// capability (Oasis 3: gpio-keys has the page keys; snvs-powerkey and
+// max77796-key both report KEY_POWER, so both are read). CPK_POWER_DEVICE
+// forces the power key to one path.
+void openKeyDevices() {
+  const char* forced = std::getenv("CPK_POWER_DEVICE");
+  const bool isForced = forced && *forced;
+  for (int i = -1; i < 16; ++i) {
+    if (i < 0 && !isForced) continue;
+    const std::string path = i < 0 ? std::string(forced) : "/dev/input/event" + std::to_string(i);
+    if (i >= 0 && isForced && path == forced) continue;  // opened first
+    const int f = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (f < 0) continue;
+    unsigned long keyBits[(KEY_MAX + 1) / (sizeof(unsigned long) * 8) + 1] = {};
+    KeyRoles roles;
+    if (ioctl(f, EVIOCGBIT(EV_KEY, sizeof(keyBits)), keyBits) >= 0) roles = classifyKeys(keyBits);
+    if (isForced && i >= 0) roles.power = false;
+    if (!roles.power && !roles.pageKeys) {
+      close(f);
+      continue;
+    }
+    char name[128] = "?";
+    ioctl(f, EVIOCGNAME(sizeof(name)), name);
+    bool held = false;
+    if (roles.power) std::fprintf(stderr, "[kindle] power key: %s (%s)\n", path.c_str(), name);
+    if (roles.pageKeys) {
+      // Held so the paused Kindle UI does not act on them, unless the device
+      // also has the power key and powerd may be reading it.
+      const bool grab = !roles.power || kindle_system::bare();
+      std::fprintf(stderr, "[kindle] page keys: %s (%s)%s%s\n", path.c_str(), name,
+                   grab ? ", held" : "", pageKeysSwapped ? ", swapped" : "");
+      held = grab && ioctl(f, EVIOCGRAB, 1) == 0;
+      if (grab && !held) std::perror("[kindle] page keys EVIOCGRAB");
+    }
+    keyDevices.push_back({f, roles.power, held});
+  }
+  bool power = false;
+  for (const KeyDevice& d : keyDevices) power = power || d.power;
+  if (!power) std::fprintf(stderr, "[kindle] no power key device found\n");
+}
+
+// One key event: the power key, or a page-turn button (KEY_PAGEDOWN = next
+// page unless CPK_PAGE_KEYS_SWAP=1). Auto-repeat of page keys is ignored.
+void handleKey(const input_event& e, std::vector<Event>& out) {
+  if (e.type != EV_KEY) return;
+  if (e.code == KEY_POWER) {
+    // Logged so a missed press shows up in crosspoint.log.
+    std::fprintf(stderr, "[kindle] power key %s\n",
+                 e.value == 1 ? "down" : e.value == 0 ? "up" : "repeat");
+    if (e.value == 1) out.push_back({Event::Type::PowerDown});
+    if (e.value == 0) out.push_back({Event::Type::PowerUp});
+    return;
+  }
+  if ((e.code != KEY_PAGEUP && e.code != KEY_PAGEDOWN) || e.value == 2) return;
+  const bool next = (e.code == KEY_PAGEDOWN) != pageKeysSwapped;
+  if (debugTouch())
+    std::fprintf(stderr, "[kindle] page key %d %s: %s page\n", e.code, e.value ? "down" : "up",
+                 next ? "next" : "previous");
+  if (e.value == 1) out.push_back({next ? Event::Type::NextDown : Event::Type::PrevDown});
+  if (e.value == 0) out.push_back({next ? Event::Type::NextUp : Event::Type::PrevUp});
+}
+
+void pollKeys(std::vector<Event>& out) {
   input_event evs[16];
-  for (;;) {
-    const ssize_t n = read(keyFd, evs, sizeof(evs));
-    if (n <= 0) break;
-    for (size_t i = 0; i < static_cast<size_t>(n) / sizeof(input_event); ++i) {
-      const input_event& e = evs[i];
-      if (e.type != EV_KEY || e.code != KEY_POWER) continue;
-      // Logged so a missed press shows up in crosspoint.log.
-      std::fprintf(stderr, "[kindle] power key %s\n",
-                   e.value == 1 ? "down" : e.value == 0 ? "up" : "repeat");
-      if (e.value == 1) out.push_back({Event::Type::PowerDown});
-      if (e.value == 0) out.push_back({Event::Type::PowerUp});
+  for (const KeyDevice& d : keyDevices) {
+    for (;;) {
+      const ssize_t n = read(d.fd, evs, sizeof(evs));
+      if (n <= 0) break;
+      for (size_t i = 0; i < static_cast<size_t>(n) / sizeof(input_event); ++i)
+        handleKey(evs[i], out);
     }
   }
 }
 
 }  // namespace
 
-bool hasPowerKey() { return keyFd >= 0; }
+bool hasPowerKey() {
+  for (const KeyDevice& d : keyDevices)
+    if (d.power) return true;
+  return false;
+}
 
 bool waitForPowerPress(int timeoutMs) {
-  if (keyFd < 0) {
+  std::vector<pollfd> fds;
+  for (const KeyDevice& d : keyDevices)
+    if (d.power) fds.push_back({d.fd, POLLIN, 0});
+  if (fds.empty()) {
     usleep(static_cast<useconds_t>(timeoutMs) * 1000);
     return false;
   }
-  fd_set set;
-  FD_ZERO(&set);
-  FD_SET(keyFd, &set);
-  timeval tv{timeoutMs / 1000, (timeoutMs % 1000) * 1000};
-  if (select(keyFd + 1, &set, nullptr, nullptr, &tv) <= 0) return false;
+  if (::poll(fds.data(), fds.size(), timeoutMs) <= 0) return false;
   std::vector<Event> evs;
-  pollPowerKey(evs);
+  pollKeys(evs);  // page keys pressed while asleep are dropped too
   // Drop touches that arrived while asleep.
   if (fd >= 0) {
     input_event junk[64];
@@ -388,22 +446,22 @@ bool waitForPowerPress(int timeoutMs) {
 }
 
 void waitForInput(int timeoutMs) {
-  pollfd fds[2];
-  int n = 0;
-  if (fd >= 0) fds[n++] = {fd, POLLIN, 0};
-  if (keyFd >= 0) fds[n++] = {keyFd, POLLIN, 0};
-  if (n == 0) {
+  std::vector<pollfd> fds;
+  if (fd >= 0) fds.push_back({fd, POLLIN, 0});
+  for (const KeyDevice& d : keyDevices) fds.push_back({d.fd, POLLIN, 0});
+  if (fds.empty()) {
     usleep(static_cast<useconds_t>(timeoutMs) * 1000);
     return;
   }
-  ::poll(fds, n, timeoutMs);
+  ::poll(fds.data(), fds.size(), timeoutMs);
 }
 
 bool begin(Orientation defaults) {
   orient.swapAxes = envFlag("CPK_TOUCH_SWAP_XY", defaults.swapAxes);
   orient.mirrorX = envFlag("CPK_TOUCH_MIRROR_X", defaults.mirrorX);
   orient.mirrorY = envFlag("CPK_TOUCH_MIRROR_Y", defaults.mirrorY);
-  keyFd = openPowerKeyDevice();
+  pageKeysSwapped = envFlag("CPK_PAGE_KEYS_SWAP", false);
+  openKeyDevices();
   // Kindle: no grab test on the power key any more. It only fed a log line,
   // and on the Paperwhite 4 (5.18.1, stock UI) start-up stopped right after
   // the power key was found (issue #10): never touch powerd's device.
@@ -421,7 +479,7 @@ bool begin(Orientation defaults) {
 }
 
 void poll(std::vector<Event>& out) {
-  pollPowerKey(out);
+  pollKeys(out);
   // Tests: CPK_TEST_POWER_TAP_MS=<ms> delivers one quick power tap (press and
   // release in the same poll) that many ms after start.
   static long tapAt = [] {
@@ -435,6 +493,35 @@ void poll(std::vector<Event>& out) {
     out.push_back({Event::Type::PowerDown});
     out.push_back({Event::Type::PowerUp});
   }
+  // Tests: CPK_TEST_KEYS=<ms>:<code>[,<ms>:<code>...] taps key <code> (press
+  // and release in the same poll) that many ms after start, through the same
+  // path as a real key (109 = KEY_PAGEDOWN, 104 = KEY_PAGEUP).
+  static std::vector<std::pair<long, int>> testKeys = [] {
+    std::vector<std::pair<long, int>> keys;
+    const char* v = std::getenv("CPK_TEST_KEYS");
+    long ms = 0;
+    int code = 0;
+    int used = 0;
+    while (v && std::sscanf(v, "%ld:%d%n", &ms, &code, &used) == 2) {
+      keys.push_back({ms, code});
+      v += used;
+      if (*v != ',') break;
+      ++v;
+    }
+    return keys;
+  }();
+  for (auto& k : testKeys) {
+    if (k.first < 0 || nowMs() - startMs < k.first) continue;
+    k.first = -1;
+    std::fprintf(stderr, "[kindle] test: key %d tap\n", k.second);
+    input_event e{};
+    e.type = EV_KEY;
+    e.code = static_cast<uint16_t>(k.second);
+    e.value = 1;
+    handleKey(e, out);
+    e.value = 0;
+    handleKey(e, out);
+  }
   if (fd < 0) return;
   input_event evs[64];
   for (;;) {
@@ -447,10 +534,11 @@ void poll(std::vector<Event>& out) {
 
 void end() {
   releasePens();
-  if (keyFd >= 0) {
-    close(keyFd);
-    keyFd = -1;
+  for (const KeyDevice& d : keyDevices) {
+    if (d.held) ioctl(d.fd, EVIOCGRAB, 0);
+    close(d.fd);
   }
+  keyDevices.clear();
   if (fd >= 0) {
     ioctl(fd, EVIOCGRAB, 0);
     close(fd);

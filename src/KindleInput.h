@@ -1,9 +1,11 @@
 #pragma once
-// Kindle touchscreen input for the CrossPoint host build.
+// Kindle touchscreen and key input for the CrossPoint host build.
 //
 // Reads the multitouch evdev device directly (protocol A or B, or single-touch
 // ABS_X/ABS_Y) and turns it into a small set of events in portrait panel
-// coordinates normalized to 0..1. Gestures that have no hardware button on the
+// coordinates normalized to 0..1. Keys: the power key (every device that has
+// one) and page-turn buttons (KEY_PAGEUP = previous, KEY_PAGEDOWN = next;
+// CPK_PAGE_KEYS_SWAP=1 swaps them for the other hand). Gestures that have no hardware button on the
 // Paperwhite are synthesized here:
 //   two-finger tap        -> Home
 // (Leaving CrossPoint is Home > "Exit CrossPoint...", which asks first.)
@@ -13,7 +15,10 @@
 namespace kindle_input {
 
 struct Event {
-  enum class Type { Down, Move, Up, Cancel, HomeTap, PowerDown, PowerUp } type;
+  enum class Type {
+    Down, Move, Up, Cancel, HomeTap, PowerDown, PowerUp,
+    PrevDown, PrevUp, NextDown, NextUp  // page-turn buttons (Oasis)
+  } type;
   float u = 0.0f;  // 0 = left edge of the panel held upright
   float v = 0.0f;  // 0 = top edge
 };
@@ -24,7 +29,7 @@ struct Orientation {
   bool mirrorY = false;
 };
 
-// Finds and grabs the touchscreen. `defaults` come from FBInk's device quirks;
+// Finds and grabs the touchscreen and page-turn buttons, finds the power key. `defaults` come from FBInk's device quirks;
 // CPK_TOUCH_SWAP_XY / CPK_TOUCH_MIRROR_X / CPK_TOUCH_MIRROR_Y (0 or 1)
 // override them.
 bool begin(Orientation defaults);
@@ -37,7 +42,7 @@ bool waitForPowerPress(int timeoutMs);
 // False on Kindles whose power button is not an input device (Kindle 8th
 // gen: powerd reads it from the PMIC). Valid after begin().
 bool hasPowerKey();
-// Blocks until the touchscreen or power key has an event to read, or
+// Blocks until the touchscreen or a key device has an event to read, or
 // timeoutMs pass (a signal also ends the wait). Events are left queued.
 void waitForInput(int timeoutMs);
 // Releases the grab so the Kindle UI gets touches again.

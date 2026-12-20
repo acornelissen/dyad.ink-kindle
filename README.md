@@ -112,6 +112,20 @@ A summary of everything changed on top of CrossPoint and its simulator.
 - Battery level from the Kindle's gas gauge. Front light through the
   Kindle's own light control.
 
+**Page buttons (Oasis)**
+- The page-turn buttons turn pages (and move through menus). They are found
+  by capability, not by model. `CPK_PAGE_KEYS_SWAP=1` swaps them for the
+  other hand.
+
+**Bare system (no Amazon userspace)**
+- `bin/crosspoint-bare.sh` runs CrossPoint on Kindle hardware with no
+  Kindle framework, e.g. an Alpine chroot with `/dev`, `/proc` and `/sys`
+  from the host (made for the Oasis 3; untested on the device so far). It
+  pauses and restores nothing. CrossPoint notices the missing `lipc` (or
+  `CPK_BARE=1`): the front light is written to sysfs (`CPK_LIGHT_SYSFS`),
+  nothing calls powerd, sleep keeps the sleep screen up unless
+  `CPK_SUSPEND=1`, and network features are off unless `CPK_NETWORK=1`.
+
 **Wi-Fi file transfer**
 - Uses the Kindle's own Wi-Fi connection. The upload page works from any
   browser on the same network, at the address CrossPoint shows.
@@ -384,8 +398,14 @@ To release by hand instead: build, run `tools/package.sh`, and attach
   g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o /tmp/kit && /tmp/kit
   ```
 
-  Covers tap, swipe, two-finger tap and hold, axis transforms and
-  `SYN_DROPPED`.
+  Covers tap, swipe, two-finger tap and hold, axis transforms,
+  `SYN_DROPPED`, and the key devices and page-turn buttons.
+
+- **Network switch unit test** (`CPK_NETWORK` and the bare-system default):
+
+  ```sh
+  g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o /tmp/knt && /tmp/knt
+  ```
 
 - **The whole app under `qemu-arm`**, without a Kindle. `CPK_FAKE_FB=<dir>`
   writes every screen refresh to `<dir>/frame-NNNN.pgm` instead of
@@ -407,6 +427,8 @@ To release by hand instead: build, run `tools/package.sh`, and attach
   - `CPK_TEST_SLEEP=1` with `CPK_POWER_STATE_PATH`/`CPK_HALL_PATH` exercises
     sleep against fake sysfs files.
   - `CPK_TEST_POWER_TAP_MS=<ms>` injects a quick power-button tap.
+  - `CPK_TEST_KEYS=<ms>:<code>,...` taps key codes through the real key path
+    (109 = next page, 104 = previous page).
   - `CPK_TEST_IP_DELAY_MS=<ms>` pretends the Kindle is still rejoining Wi-Fi.
   - `CPK_TEST_IDLE_WAIT=1` keeps the idle wait on in scripted runs.
   - `CPK_POWER_LOG_SEC=<s>` shortens the power-log interval.
@@ -416,7 +438,7 @@ To release by hand instead: build, run `tools/package.sh`, and attach
 - Tested on the Paperwhite 3 and Scribe (1st gen); see [Test status](#test-status).
   The Scribe's pen is not used. Other touch Kindles may work (FBInk and the
   input code are generic) but need trying: the probe report helps add them.
-  Models with page buttons get no button support yet.
+  Page buttons work on the Oasis 3 (by capability; untested on the device).
 - The firmware's Wi-Fi screens are a thin layer over the Kindle's own
   connection. Join networks in the Kindle's settings; hotspot mode and
   network scanning do nothing useful.

@@ -1,5 +1,7 @@
 #include "NetworkClient.h"
 
+#include "KindleNet.h"
+
 #include <netdb.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -24,6 +26,8 @@ NetworkClient::NetworkClient(int fd) : impl_(std::make_shared<Impl>(fd)) {}
 
 int NetworkClient::connect(const char *host, uint16_t port) {
   if (!host || host[0] == '\0')
+    return 0;
+  if (!kindle_net::networkAllowed())  // Kindle: network features off
     return 0;
 
   char service[8] = {};

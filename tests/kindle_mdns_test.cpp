@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -50,6 +51,9 @@ static ssize_t ask(const char* host, uint8_t* reply, size_t size) {
 }
 
 int main() {
+  // The responder runs only while network features are allowed (KindleNet.h);
+  // a build machine has no lipc, so it would count as a bare system.
+  setenv("CPK_NETWORK", "1", 1);
   if (!MDNS.begin("CrossPoint")) {
     std::puts("FAIL: begin");
     return 1;

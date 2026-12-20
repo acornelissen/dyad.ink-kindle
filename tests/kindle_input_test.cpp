@@ -134,5 +134,57 @@ int main() {
            DeviceKind::SingleTouch);
   }
   std::puts("device choice ok");
+
+  // Key devices, with the Oasis 3's as measured on the device: gpio-keys has
+  // the page-turn buttons (104, 109); snvs-powerkey and max77796-key both
+  // report KEY_POWER; the touchscreen and the hall sensor (EV_SW) have no
+  // keys CrossPoint reads.
+  {
+    auto bits = [](std::initializer_list<int> on) {
+      std::vector<unsigned long> v((KEY_MAX + 1) / (sizeof(unsigned long) * 8) + 1, 0);
+      for (int b : on) v[b / (sizeof(unsigned long) * 8)] |= 1UL << (b % (sizeof(unsigned long) * 8));
+      return v;
+    };
+    KeyRoles r = classifyKeys(bits({KEY_PAGEUP, KEY_PAGEDOWN}).data());
+    assert(r.pageKeys && !r.power);
+    r = classifyKeys(bits({KEY_POWER}).data());
+    assert(r.power && !r.pageKeys);
+    r = classifyKeys(bits({BTN_TOUCH}).data());
+    assert(!r.power && !r.pageKeys);
+    r = classifyKeys(bits({}).data());
+    assert(!r.power && !r.pageKeys);
+    r = classifyKeys(bits({KEY_POWER, KEY_PAGEDOWN}).data());
+    assert(r.power && r.pageKeys);
+  }
+  std::puts("key device choice ok");
+
+  // Key events: PAGEDOWN = next, PAGEUP = previous; swapped for the other
+  // hand; auto-repeat ignored; power key unchanged.
+  {
+    auto key = [](int code, int value) {
+      input_event e{};
+      e.type = EV_KEY;
+      e.code = code;
+      e.value = value;
+      handleKey(e, out);
+    };
+    out.clear();
+    pageKeysSwapped = false;
+    key(KEY_PAGEDOWN, 1); key(KEY_PAGEDOWN, 2); key(KEY_PAGEDOWN, 0);
+    key(KEY_PAGEUP, 1); key(KEY_PAGEUP, 0);
+    assert(out.size() == 4 && out[0].type == T::NextDown && out[1].type == T::NextUp &&
+           out[2].type == T::PrevDown && out[3].type == T::PrevUp);
+    out.clear();
+    pageKeysSwapped = true;
+    key(KEY_PAGEDOWN, 1); key(KEY_PAGEDOWN, 0);
+    key(KEY_PAGEUP, 1); key(KEY_PAGEUP, 0);
+    assert(out.size() == 4 && out[0].type == T::PrevDown && out[1].type == T::PrevUp &&
+           out[2].type == T::NextDown && out[3].type == T::NextUp);
+    pageKeysSwapped = false;
+    out.clear();
+    key(KEY_POWER, 1); key(KEY_POWER, 0); key(KEY_VOLUMEUP, 1);
+    assert(out.size() == 2 && out[0].type == T::PowerDown && out[1].type == T::PowerUp);
+  }
+  std::puts("page keys ok");
   std::puts("ALL PASS");
 }

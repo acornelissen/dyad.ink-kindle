@@ -16,6 +16,7 @@
 #include "HalGPIO.h"
 #include "KindleInput.h"
 #include "KindleScreen.h"
+#include "KindleSystem.h"
 #include "SimulatorLifecycle.h"
 
 extern void setup();
@@ -53,7 +54,9 @@ int main(int argc, char **argv) {
   signal(SIGINT, onQuitSignal);
   signal(SIGHUP, onQuitSignal);
   signal(SIGUSR1, onRedrawSignal);
-  signal(SIGUSR2, onScreensaverSignal);
+  // Bare system: no powerd, no screensaver; a stray SIGUSR2 must not leave
+  // every touch dropped.
+  signal(SIGUSR2, kindle_system::bare() ? SIG_IGN : onScreensaverSignal);
   signal(SIGPIPE, SIG_IGN);
 
   SimulatorLifecycle::initProcessArgs(argv);

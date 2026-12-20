@@ -15,7 +15,23 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "KindleSystem.h"
+
 namespace kindle_net {
+
+// Network features: the file transfer server (HTTP, WebSocket, WebDAV),
+// mDNS, OPDS, sync and every HTTP fetch (curl). CPK_NETWORK=1 allows them,
+// 0 blocks them; unset, they are allowed under the Kindle framework and
+// blocked on a bare system (KindleSystem.h). Blocked: Wi-Fi never reports a
+// connection, servers do not listen, clients do not connect.
+inline bool networkAllowed() {
+  static const bool allowed = [] {
+    const bool on = kindle_system::envOn("CPK_NETWORK", !kindle_system::bare());
+    if (!on) std::fprintf(stderr, "[kindle] network features off (CPK_NETWORK=1 turns them on)\n");
+    return on;
+  }();
+  return allowed;
+}
 
 // IPv4 address of wlan0 (or, failing that, any other non-loopback interface
 // that is up, e.g. usb0 with USBNetwork). Returns 0 when there is none.
@@ -42,7 +58,8 @@ inline uint32_t ipv4() {
 // draws power even when idle) and restores it on exit. CrossPoint turns it
 // on when a network screen needs it (WiFi.mode/begin) and off again when the
 // firmware is done with it (WiFi.mode(WIFI_OFF), sleep). CPK_KEEP_WIFI=1
-// leaves the radio alone.
+// leaves the radio alone, and so does a bare system (no lipc; Wi-Fi is
+// managed outside CrossPoint there).
 struct RadioState {
   bool managed = false;  // false: never touch the radio
   bool on = false;
@@ -59,7 +76,7 @@ inline RadioState& radio() {
     RadioState r;
     const char* keep = std::getenv("CPK_KEEP_WIFI");
     const char* off = std::getenv("CPK_WIFI_WAS_TURNED_OFF");  // set by the launcher
-    r.managed = !(keep && *keep == '1') && off && *off == '1';
+    r.managed = !(keep && *keep == '1') && off && *off == '1' && !kindle_system::bare();
     // Managed: the real state is unknown at start (a restart after a wake
     // may follow a network session), so treat it as on; HalGPIO::begin
     // turns it off.

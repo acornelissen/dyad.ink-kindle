@@ -20,6 +20,7 @@
 #include "KindlePowerLog.h"
 #include "KindleScreen.h"
 #include "KindleSdlCompat.h"
+#include "KindleSystem.h"
 
 #include <algorithm>
 #include <atomic>
@@ -95,6 +96,9 @@ static bool syntheticButtonDown[NUM_BUTTONS] = {};
 static bool simulatorSleepRequested = false;
 static bool coverButtonDown[NUM_BUTTONS] = {};
 static bool capacitivePagePressedThisFrame = false;
+// Kindle: page-turn buttons (see pageKeyDown).
+static unsigned long pageKeyPressFrame[NUM_BUTTONS] = {};
+static bool pageKeyReleasePending[NUM_BUTTONS] = {};
 
 namespace {
 
@@ -666,6 +670,7 @@ static void clearButtonState() {
     buttonPressTime[i] = 0;
     syntheticButtonDown[i] = false;
     coverButtonDown[i] = false;
+    pageKeyReleasePending[i] = false;
   }
   touchState = {};
   homeKeyDown = false;
@@ -783,7 +788,48 @@ static bool powerReleasePending = false;
 std::atomic<bool> kindleScreensaverUp{false};  // set/cleared by SIGUSR2/SIGUSR1
 std::atomic<unsigned> kindleScreensaverRaised{0};  // SIGUSR2 count
 static bool powerdOwnsSleep() {
-  return !kindle_input::hasPowerKey() && !std::getenv("CPK_FAKE_FB");
+  return !kindle_input::hasPowerKey() && !std::getenv("CPK_FAKE_FB") &&
+         !kindle_system::bare();
+}
+
+// Kindle: page-turn buttons (Oasis), as the firmware's side buttons: previous
+// = BTN_UP, next = BTN_DOWN, which MappedInputManager turns into PageBack and
+// PageForward in the reader (and Up/Down in menus). A release read in the
+// same poll as its press is held back one frame, as for the power key.
+
+static void pageKeyDown(int button) {
+  if (syntheticButtonDown[button])
+    return;
+  pressedThisFrame[button] = true;
+  syntheticButtonDown[button] = true;
+  buttonPressTime[button] = std::max<uint32_t>(1, SDL_GetTicks());
+  pageKeyPressFrame[button] = frameNo;
+  pageKeyReleasePending[button] = false;
+}
+
+static void pageKeyUp(int button) {
+  if (!syntheticButtonDown[button])
+    return;
+  if (pageKeyPressFrame[button] == frameNo) {
+    pageKeyReleasePending[button] = true;
+    return;
+  }
+  releasedThisFrame[button] = true;
+  syntheticButtonDown[button] = false;
+}
+
+static bool pageKeyReleasesPending() {
+  return pageKeyReleasePending[HalGPIO::BTN_UP] || pageKeyReleasePending[HalGPIO::BTN_DOWN];
+}
+
+static void releasePendingPageKeys() {
+  for (int button : {HalGPIO::BTN_UP, HalGPIO::BTN_DOWN}) {
+    if (pageKeyReleasePending[button] && frameNo > pageKeyPressFrame[button]) {
+      pageKeyReleasePending[button] = false;
+      syntheticButtonDown[button] = false;
+      releasedThisFrame[button] = true;
+    }
+  }
 }
 
 // Reset powerd's idle (T1) timer, at most once a minute, as KOReader does.
@@ -917,6 +963,18 @@ static void pollKindleTouch() {
       releasedThisFrame[HalGPIO::BTN_POWER] = true;
       syntheticButtonDown[HalGPIO::BTN_POWER] = false;
       break;
+    case kindle_input::Event::Type::PrevDown:
+      pageKeyDown(HalGPIO::BTN_UP);
+      break;
+    case kindle_input::Event::Type::PrevUp:
+      pageKeyUp(HalGPIO::BTN_UP);
+      break;
+    case kindle_input::Event::Type::NextDown:
+      pageKeyDown(HalGPIO::BTN_DOWN);
+      break;
+    case kindle_input::Event::Type::NextUp:
+      pageKeyUp(HalGPIO::BTN_DOWN);
+      break;
     }
   }
 }
@@ -936,7 +994,7 @@ void kindleIdleWait() {
     return ms;
   }();
   const bool busy = gpio.rawInputActive() || powerReleasePending || coverPressPending ||
-                    backPending;
+                    backPending || pageKeyReleasesPending();
   if (waitMs <= 0 || busy) {
     // Stock behaviour: 50 ms in 10 ms slices, ending early on input.
     const unsigned long idleStart = millis();
@@ -1016,7 +1074,7 @@ void HalGPIO::begin() {
   // launcher set preventScreenSaver, which turned the button off. powerd
   // then shows the Kindle screensaver and sleeps; on wake the launcher's
   // outOfScreenSaver watcher makes CrossPoint redraw (SIGUSR1).
-  if (!kindle_input::hasPowerKey() && !std::getenv("CPK_FAKE_FB")) {
+  if (powerdOwnsSleep()) {
     std::fprintf(stderr, "[kindle] no power button device: the Kindle's own sleep handles the "
                          "power button (screensaver, then CrossPoint redraws on wake)\n");
     if (std::system("lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1") != 0)
@@ -1081,6 +1139,7 @@ void HalGPIO::update() {
     syntheticButtonDown[HalGPIO::BTN_POWER] = false;
     releasedThisFrame[HalGPIO::BTN_POWER] = true;
   }
+  releasePendingPageKeys();
   if (coverPressPending && frameNo > coverPressFrame) {
     coverPressPending = false;
     syntheticButtonDown[HalGPIO::BTN_POWER] = false;
@@ -1408,6 +1467,13 @@ static void logInterruptChanges(const std::vector<std::pair<std::string, long lo
 // wake source (power button, cover) resumes the system. Returns the seconds
 // spent suspended, or a negative value if the kernel refused.
 static double suspendOnce() {
+  // Bare system: Wi-Fi is managed outside CrossPoint and must be down before
+  // a suspend, so CrossPoint suspends only when told to (CPK_SUSPEND=1);
+  // otherwise it stays on its sleep screen ("soft sleep").
+  if (kindle_system::bare() && !kindle_system::envOn("CPK_SUSPEND", false)) {
+    std::fprintf(stderr, "[kindle] kernel suspend off on a bare system (CPK_SUSPEND=1 turns it on)\n");
+    return -1;
+  }
   const char *statePath = std::getenv("CPK_POWER_STATE_PATH");  // tests
   if (!statePath || !*statePath)
     statePath = "/sys/power/state";
@@ -1608,7 +1674,7 @@ void HalGPIO::startDeepSleep() {
     return;
   // powerd's idle timer kept running while we slept; restart it. (Not where
   // powerd owns sleep: there it must stay free to act on the button.)
-  if (!powerdOwnsSleep())
+  if (!powerdOwnsSleep() && !kindle_system::bare())
     kindleRun("lipc-set-prop com.lab126.powerd preventScreenSaver 1 >/dev/null 2>&1");
   // An ESP32 wakes from deep sleep by rebooting, and the firmware expects
   // exactly that (it reopens the book). Restart this process the same way.

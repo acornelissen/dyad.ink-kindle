@@ -1,5 +1,6 @@
 #include "WebSocketsServer.h"
 
+#include "KindleNet.h"
 #include "SimulatorNetworkPorts.h"
 #include <Logging.h>
 #include <arpa/inet.h>
@@ -330,6 +331,10 @@ WebSocketsServer::~WebSocketsServer() { close(); }
 void WebSocketsServer::begin() {
   if (impl_->active)
     return;
+  if (!kindle_net::networkAllowed()) {  // Kindle: network features off
+    LOG_ERR("WS", "WebSocket server not started: network features are off");
+    return;
+  }
 
   impl_->fd = ::socket(AF_INET, SOCK_STREAM, 0);
   if (impl_->fd < 0) {

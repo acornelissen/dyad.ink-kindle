@@ -23,6 +23,32 @@ Facts per model for the port, from `crosspoint --probe` / `bin/probe.sh`
 | Kindle UI | `cvm` (paused by the launcher) | no `cvm`: `KPPMainApp` draws through `Xorg`; `awesome` (window manager, paused like KOReader does on 5.19.4), `pillowd`, `JunoStatusBarDriver` (statusbar job, stopped). `Xorg` reads touch, pen and accelerometer; `WetInkHandler` reads the raw pen and draws ink into fb0 |
 | Waveforms | GL16, GC16 | MTK; FBInk reports eclipse (night) waveforms, `can_wait_for_submission` |
 
+## Oasis 3 (10th gen, Stinger): bare system, not yet run on the device
+
+Facts measured on a unit running an Alpine Linux 3.25 chroot with no Amazon
+userspace (no powerd, lipc, cvm, X, `eips`), kernel 4.1.15-lab126; CrossPoint
+runs there through `bin/crosspoint-bare.sh` (no Kindle framework mode
+tested). i.MX7D, Cortex-A7, 494 MB RAM.
+
+- Display: `mxc_epdc_v2_fb`, 1264 x 1680 portrait, 8 bpp, stride 1280,
+  rota 0. FBInk: "Oasis 3", platform Zelda (from `/proc/usid`). Default zoom
+  works out to 145% (drawing 1152 x 867, the PW3's layout, bigger).
+- Input: `gpio-keys` = the page-turn buttons, KEY_PAGEUP (104) and
+  KEY_PAGEDOWN (109), held by CrossPoint and mapped to previous / next page
+  (`CPK_PAGE_KEYS_SWAP=1` reverses them); `cyttsp5_mt` touch (multitouch);
+  `30370000.snvs:snvs-powerkey` and `max77796-key` both report KEY_POWER
+  (which one the button uses is not confirmed; both are read);
+  `hall_sensor_disp` cover (EV_SW, not read yet); `bma2x2` accelerometer.
+- Front light: `/sys/class/backlight/lm3697-bl0` and `lm3697-bl1`
+  (0..2047; white and amber, which is which not confirmed) and
+  `max77796-bl` (0..4095). Bare system: `CPK_LIGHT_SYSFS`, default the first
+  entry (`lm3697-bl0`).
+- Battery: `/sys/class/power_supply/max77796-battery/capacity` (already in
+  the battery search).
+- Sleep: `/sys/power/state` mem works, RTC wake works. Wi-Fi must be down
+  before a suspend; that is managed outside CrossPoint, so on a bare system
+  CrossPoint suspends only with `CPK_SUSPEND=1`.
+
 ## Paperwhite 2 (6th gen, Pinot): first report
 
 From a user's issue with v0.1.0 (stock firmware, kernel 3.0.35-lab126,
