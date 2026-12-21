@@ -151,6 +151,15 @@ A summary of everything changed on top of CrossPoint and its simulator.
   with status 10, which `crosspoint-bare.sh` passes on as its own; what
   happens next is up to whatever started it. CrossPoint does not reboot the
   device itself.
+- Battery, on a bare system (no Amazon power daemon to do it): every 30 s,
+  after every wake and while on the sleep screen, CrossPoint reads the
+  battery. At 10% or less with no charger it shows "Battery low: N%.
+  Connect the charger." once (again only after charging or 13%). When it is
+  empty (below 4% or at most 3460 mV, Amazon's own limits, unless the
+  charger is connected and charging; two readings 5 s apart) it shows
+  "Battery empty", turns Maintenance access off and powers the Kindle off
+  cleanly (sync, read-only remount, power off). Should the power-off fail
+  it exits with status 10, like Boot stock Kindle.
 - Cover on the Oasis 3: the hall sensor's GPIO line
   (`/sys/class/gpio/gpio54/value`, exported by CrossPoint if needed), which
   always reads the true state: closing the cover (held 1 s) sleeps, and a
@@ -315,6 +324,10 @@ Remove the `#` to turn one on.
 
 ## Power and battery
 
+- **Charging mark:** on the Oasis 3 the battery icon shows the charging
+  mark only while a charger is connected (`max77796-charger/online`);
+  other models keep showing it all the time, as before. On a bare system
+  CrossPoint also warns at 10% and powers off when empty (see above).
 - **Sleep** suspends the Kindle's kernel directly (`mem` to
   `/sys/power/state`). The Kindle's own power daemon cannot do it while its
   UI is paused. If the kernel refuses, the sleep screen stays up and the
@@ -475,6 +488,13 @@ To release by hand instead: build, run `tools/package.sh`, and attach
   g++ -std=c++17 -Isrc tests/kindle_maint_test.cpp -o /tmp/kma && /tmp/kma
   ```
 
+- **Battery unit test** (bare system: the empty and low rules, the
+  two-reading confirmation, the warning latch, the sysfs number parsing):
+
+  ```sh
+  g++ -std=c++17 -Isrc tests/kindle_battery_test.cpp -o /tmp/kba && /tmp/kba
+  ```
+
 - **Suspend command unit test** (`CPK_SUSPEND_CMD` checks and how the
   program is run):
 
@@ -518,6 +538,12 @@ To release by hand instead: build, run `tools/package.sh`, and attach
   - `CPK_TEST_IP_DELAY_MS=<ms>` pretends the Kindle is still rejoining Wi-Fi.
   - `CPK_TEST_IDLE_WAIT=1` keeps the idle wait on in scripted runs.
   - `CPK_POWER_LOG_SEC=<s>` shortens the power-log interval.
+  - `CPK_TEST_BATTERY_DIR=<dir>` and `CPK_TEST_CHARGER_DIR=<dir>` (absolute)
+    are read instead of `max77796-battery` (`capacity`, `voltage_now` in mV)
+    and `max77796-charger` (`online`, `charging`; with
+    `CPK_FAKE_DEVICE="Oasis 3"`). `CPK_TEST_POWEROFF=<file>` makes the
+    empty-battery power-off write `poweroff` to that file and exit 0
+    instead. Without it the power-off is real.
 
 ## Known limitations
 

@@ -10,6 +10,9 @@
 //   - bare Oasis 3: the 180-degree auto flip (setUpAutoFlip, pollAutoFlip);
 //   - bare: Maintenance access runs in the background (kindle_maint::poll)
 //     and is turned off before every sleep (startDeepSleep);
+//   - the charger state (isUsbConnected, Oasis 3) and, bare, the battery
+//     check after every resume and in the sleep-screen wait
+//     (KindleBatteryWatch.cpp; the frame loop's check is in simulator_main);
 //   - hooks the patched firmware calls: kindleSetActivity, kindleRequestExit,
 //     and on a bare system kindleBare, kindleRequestRestart,
 //     kindleRequestBootStock.
@@ -20,6 +23,7 @@
 
 #include <BoardConfig.h>
 #include <GfxRenderer.h>
+#include "KindleBatteryWatch.h"
 #include "KindleCoverGpio.h"
 #include "KindleFlip.h"
 #include "KindleInput.h"
@@ -1250,8 +1254,12 @@ bool HalGPIO::hasEdgeSideButtons() const {
          BoardConfig::ACTIVE.board == BoardConfig::Board::XteinkX4Classic;
 }
 
+// Kindle: the charger was plugged in or out since the last frame (see update()).
+static bool usbChangedThisFrame = false;
+
 void HalGPIO::beginFrame() {
   ++frameNo;
+  usbChangedThisFrame = false;
   kindlePowerLogFrame();
   // Clear the press/release edge latches once per frame. See update() for why
   // this is deliberately separate from the SDL poll.
@@ -1299,6 +1307,13 @@ void HalGPIO::update() {
   pollCover();
   pollKindleScreensaver();
   kindle_maint::poll();  // bare: Maintenance access helper
+  // Charger plugged or unplugged: latched for the whole frame, like the
+  // button edges (the firmware redraws the battery icon on it).
+  static int lastUsb = -1;
+  const bool usb = isUsbConnected();
+  if (lastUsb >= 0 && usb != (lastUsb == 1))
+    usbChangedThisFrame = true;
+  lastUsb = usb ? 1 : 0;
   kindlePowerLogTick();
   processSyntheticEvents();
   updateTouchHold();
@@ -1502,8 +1517,10 @@ HalGPIO::WakeupReason HalGPIO::getWakeupReason() const {
   }
   return WakeupReason::Other;
 }
-bool HalGPIO::isUsbConnected() const { return true; }
-bool HalGPIO::wasUsbStateChanged() const { return false; }
+// Kindle: the charger's `online` on an Oasis 3 (max77796); elsewhere always
+// true, as before (KindleBatteryWatch.cpp).
+bool HalGPIO::isUsbConnected() const { return kindle_battery::usbConnected(); }
+bool HalGPIO::wasUsbStateChanged() const { return usbChangedThisFrame; }
 
 static void kindleRun(const char *cmd) {
   const int rc = std::system(cmd);
@@ -1841,6 +1858,7 @@ static bool waitOnSleepScreen(long ms) {
   while (ms < 0 || millis() - start < static_cast<unsigned long>(ms)) {
     if (quitRequested.load())
       return true;
+    kindle_battery::tickAsleep();  // bare: an empty battery powers off
     if (kindle_input::waitForPowerPress(250)) {
       std::fprintf(stderr, "[kindle] woken (power key)\n");
       return true;
@@ -1920,7 +1938,10 @@ static void kindleSleepUntilWake(bool fromCover) {
       waitOnSleepScreen(-1);
       return;
     }
-    // Resumed after a real suspend. Find out why.
+    // Resumed after a real suspend. Bare: an empty battery (the fuel gauge
+    // may be what woke it) powers off here instead of sleeping again.
+    kindle_battery::checkAfterResume();
+    // Find out why.
     const bool key = kindle_input::waitForPowerPress(300) || testResumeKey();
     if (edges) {
       // Edge mode: a key press or any cover event is the user. Neither: a

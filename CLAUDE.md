@@ -33,6 +33,7 @@ g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o /tmp/klt && /tmp/klt
 g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o /tmp/kcg && /tmp/kcg
 g++ -std=c++17 -Isrc tests/kindle_flip_test.cpp -o /tmp/kfl && /tmp/kfl
 g++ -std=c++17 -Isrc tests/kindle_maint_test.cpp -o /tmp/kma && /tmp/kma
+g++ -std=c++17 -Isrc tests/kindle_battery_test.cpp -o /tmp/kba && /tmp/kba
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -67,7 +68,10 @@ the process after the wake), `CPK_TEST_POWER_TAP_MS`,
 the real key path, e.g. `12000:109` = next page at 12 s), `CPK_TEST_TOUCH`
 (one-finger taps in raw *panel* coordinates 0..1 through the real touch
 path, so the auto flip applies, e.g. `8000:0.7:0.637`),
-`CPK_TEST_ACCEL_PATH` (the accelerometer's value file for the auto flip).
+`CPK_TEST_ACCEL_PATH` (the accelerometer's value file for the auto flip),
+`CPK_TEST_BATTERY_DIR` / `CPK_TEST_CHARGER_DIR` (folders read instead of
+`max77796-battery` / `-charger`), `CPK_TEST_POWEROFF` (the empty-battery
+power-off writes `poweroff` there and exits 0 instead).
 
 CI: `.github/workflows/build.yml` runs the steps above on every push (setup,
 build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package); a `v*` tag matching
@@ -218,6 +222,27 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   (`startDeepSleep`) and at the end of `simulator_main.cpp` (Exit, Restart,
   Boot stock Kindle, signals). The address is shown on screen only; log
   lines carry the state and a scrubbed reason.
+- Battery (bare; `src/KindleBattery.h` rules and checks,
+  `KindleBatteryWatch.cpp` I/O and actions): no powerd, so CrossPoint
+  watches the max77796 gauge. Critical = Amazon's boot check: capacity < 4
+  or `voltage_now` <= 3460 mV (mV on this kernel), unless charger `online`
+  and `charging`; unreadable or implausible values (capacity > 100, mV
+  outside 2000..5000) never count; two critical readings >= 5 s apart.
+  Read every 30 s from the frame loop (`kindle_battery::tick()` in
+  `simulator_main.cpp`, after `loop()`, so no activity code is on the
+  stack; 5 s while confirming), in `waitOnSleepScreen` and in
+  `kindleSleepUntilWake` right after each resume, before the re-suspend
+  decision (`checkAfterResume`, both readings taken there). Empty: log
+  line, last frame "Battery empty" under the render lock (kept, frozen),
+  `offBeforeLeaving("power off")`, `kindle_input::end()`, `sync()`, sysrq
+  `s` and `u`, 2 s, `reboot(RB_POWER_OFF)`; if that returns, exit 10 (the
+  caller starts Amazon's software). Low (<= 10%, no charger): the
+  firmware's `drawPopup` once over a still screen; re-armed by the charger
+  or 13%; `CPK_BATTERY_WARNED` (set by CrossPoint, refused from
+  crosspoint.conf) carries the latch across the wake restart. Framework:
+  none of this (powerd owns it). `HalGPIO::isUsbConnected()` is the
+  charger's `online` on an Oasis 3 (3 s cache), else `true` as before;
+  `wasUsbStateChanged()` is latched per frame.
 - Network features (`kindle_net::networkAllowed()`, `CPK_NETWORK`; default
   on under the framework, off when bare) gate `WiFi.begin/softAP`,
   `WebServer`/`WebSocketsServer::begin`, mDNS, `NetworkClient::connect` and

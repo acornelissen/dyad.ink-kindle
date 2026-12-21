@@ -46,6 +46,10 @@ void present(const uint8_t* gray, Mapping mapping, Waveform waveform);
 // Returns whether it redrew.
 bool redrawLast();
 
+// millis() when a frame last went to the panel; 0 before the first one.
+// Any thread.
+unsigned long lastPresentMs();
+
 // Kindle (bare Oasis 3 auto flip): when on, every frame is sent to the panel
 // turned by 180 degrees. A change re-sends the frame on the panel, turned,
 // with one full flash (nothing before the first frame). Thread-safe.

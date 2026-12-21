@@ -14,6 +14,7 @@
 #include "Arduino.h"
 #include "HalDisplay.h"
 #include "HalGPIO.h"
+#include "KindleBatteryWatch.h"
 #include "KindleInput.h"
 #include "KindleMaintAccess.h"
 #include "KindleScreen.h"
@@ -71,6 +72,9 @@ int main(int argc, char **argv) {
     // Clear input edge latches once per frame (see HalGPIO::update()).
     gpio.beginFrame();
     loop();
+    // Bare: the battery (low warning, power-off when empty), between frames
+    // so no activity code is half way through anything.
+    kindle_battery::tick();
     if (redrawRequested) {
       redrawRequested = 0;
       if (kindle_screen::redrawLast())

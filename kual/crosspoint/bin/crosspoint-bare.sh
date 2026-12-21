@@ -8,13 +8,18 @@
 # Home > Restart starts CrossPoint again (same process). Leave it with
 # Settings > System > Maintenance > "Boot stock Kindle" (exit status 10,
 # passed on as this script's own: the caller decides what to boot) or Ctrl-C.
+# With no Amazon power daemon, CrossPoint itself powers the Kindle off when
+# the battery is empty (below 4% or at most 3460 mV, no charger); if that
+# power-off fails it exits with status 10 too.
 #
 # Settings: environment variables, or NAME=value lines in crosspoint.conf
 # next to bin/ (the variables below; see crosspoint.conf for the rest).
 # CPK_NETWORK, CPK_SUSPEND_CMD, CPK_MAINT_CMD, CPK_COVER_GPIO,
-# CPK_COVER_GPIO_CLOSED, CPK_AUTO_FLIP, the test hooks, CPK_COVER_KEEP and CPK_AUTO_FLIP_STATE
-# (internal: passed from CrossPoint to itself across its restarts) are only
-# taken from the environment.
+# CPK_COVER_GPIO_CLOSED, CPK_AUTO_FLIP, the test hooks (CPK_TEST_*, among
+# them CPK_TEST_POWEROFF, which replaces the empty-battery power-off), and
+# CPK_COVER_KEEP, CPK_AUTO_FLIP_STATE and CPK_BATTERY_WARNED (internal:
+# passed from CrossPoint to itself across its restarts) are only taken from
+# the environment.
 #   CROSSPOINT_SIM_SD  folder CrossPoint treats as its SD card (default /mnt/us)
 #   CPK_DATA_DIR       settings, caches and crosspoint.log (default /mnt/us/crosspoint)
 #   CPK_NETWORK        1 allows file transfer, OPDS, sync and every network
@@ -82,7 +87,7 @@ if [ -f "$CONF" ]; then
             # cover's GPIO line (exported as root), the maintenance helper
             # (run as root) and the auto flip take a deliberate environment
             # variable.
-            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE) continue ;;
+            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE|CPK_BATTERY_WARNED) continue ;;
             CPK_*|CROSSPOINT_*) ;;
             *) continue ;;
         esac
@@ -132,7 +137,7 @@ case "$STATUS" in
     0) echo "CrossPoint exited normally" ;;
     3) echo "CrossPoint could not open the screen (/dev/fb0)" ;;
     4) echo "CrossPoint found no touchscreen (set CPK_TOUCH_DEVICE)" ;;
-    10) echo "CrossPoint asked to boot the stock Kindle (exit status 10)" ;;
+    10) echo "CrossPoint asked to boot the stock Kindle, or its empty-battery power-off failed (exit status 10)" ;;
     *) echo "CrossPoint exited with status $STATUS" ;;
 esac
 exit "$STATUS"

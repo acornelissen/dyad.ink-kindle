@@ -2,10 +2,12 @@
 
 #include <fbink.h>
 
+#include "Arduino.h"
 #include "EInkDisplay.h"
 #include "KindleFlip.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -325,6 +327,9 @@ bool begin(uint16_t bufferWidth, uint16_t bufferHeight) {
   return true;
 }
 
+static std::atomic<unsigned long> lastPresentAt{0};
+unsigned long lastPresentMs() { return lastPresentAt.load(); }
+
 void present(const uint8_t* gray, Mapping mapping, Waveform waveform) {
   std::lock_guard<std::mutex> lock(screenMutex);
   if (!fbMem) return;
@@ -345,6 +350,7 @@ void present(const uint8_t* gray, Mapping mapping, Waveform waveform) {
   if (!haveOnScreen)  // the launcher's start-up watchdog waits for this line
     std::fprintf(stderr, "[kindle] first frame shown\n");
   haveOnScreen = true;
+  lastPresentAt.store(std::max<unsigned long>(1, millis()));
 }
 
 // Does the framebuffer still hold the last frame we sent? Another program
