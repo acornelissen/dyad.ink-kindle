@@ -163,8 +163,8 @@ A summary of everything changed on top of CrossPoint and its simulator.
   with status 13, which the launcher passes on. The caller is meant to shut the
   Kindle down cleanly and reboot it into CrossPoint; CrossPoint reboots nothing
   itself. Restart CrossPoint (status 11, through the launcher) is unchanged.
-  Settings → System → **Maintenance** shows only when `CPK_MAINT_CMD` names a
-  trusted helper; its one row is Maintenance access.
+  Settings → Connectivity → **Maintenance access** (its last row) shows only
+  when `CPK_MAINT_CMD` names a trusted helper.
 - Battery, on a bare system (no Amazon power daemon to do it): every 30 s,
   after every wake and while on the sleep screen, CrossPoint reads the
   battery. At 10% or less with no charger it shows "Battery low: N%.
@@ -197,17 +197,17 @@ A summary of everything changed on top of CrossPoint and its simulator.
   named by `CPK_WIFI_CMD` (environment only; `crosspoint-bare.sh` uses
   `bin/wifi.sh` when it is owned by root and writable by nobody else).
   Without a trusted helper there is no Wi-Fi and no network feature.
-- Settings → **Wi-Fi** lists, scans, adds and forgets the saved networks.
+- Settings → Connectivity → **Wi-Fi** (its first row) lists, scans, adds and forgets the saved networks.
 - OPDS catalogues, KOReader sync and the other features that fetch from the
   network show "Connecting to Wi-Fi…" (seconds counting, Back cancels)
   while the helper joins a saved network, then carry on. With no saved
-  network: "No saved Wi-Fi network. Add one in Settings > Wi-Fi."
+  network: "No saved Wi-Fi network. Add one in Settings > Connectivity > Wi-Fi."
   Wi-Fi goes down again when that screen closes, before every sleep and
   when CrossPoint ends (the launcher also takes it down after a crash).
 - Only outgoing connections: File Transfer, Calibre wireless and
   `crosspoint.local` are not offered (Home has no File Transfer row), and
-  Check for Updates and SD Card Firmware Update are not in Settings →
-  System. `CPK_NETWORK=0` in the environment turns every network feature
+  the firmware update rows are not in Settings → System (on any Kindle:
+  they update an ESP32). `CPK_NETWORK=0` in the environment turns every network feature
   off; `CPK_NETWORK=1` allows fetching without a helper (Wi-Fi managed
   elsewhere).
 - HTTPS is always verified, with the CA bundle curl finds

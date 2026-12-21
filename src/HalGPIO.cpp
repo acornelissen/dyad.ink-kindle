@@ -905,6 +905,9 @@ static bool powerdOwnsSleep() {
   return !kindle_input::hasPowerKey() && !std::getenv("CPK_FAKE_FB") &&
          !kindle_system::bare();
 }
+// For Settings (KindleSettingsRows.cpp): the power button's settings do
+// nothing where powerd owns sleep.
+bool kindlePowerdOwnsSleep() { return powerdOwnsSleep(); }
 
 // Kindle: page-turn buttons (Oasis), as the firmware's side buttons: previous
 // = BTN_UP, next = BTN_DOWN, which MappedInputManager turns into PageBack and

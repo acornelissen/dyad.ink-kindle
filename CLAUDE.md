@@ -39,6 +39,7 @@ g++ -std=c++17 -Isrc tests/kindle_link_test.cpp -o /tmp/klk && /tmp/klk
 g++ -std=c++17 -Isrc tests/kindle_kosync_test.cpp -o /tmp/kko && /tmp/kko
 python3 tests/i18n_overrides_test.py
 g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o /tmp/kop && /tmp/kop
+g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o /tmp/krw && /tmp/krw
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -52,9 +53,14 @@ english.yaml lacks or a changed printf specifier. New labels from an
 upstream release arrive in Title Case until an override is added. Each patch carries its reason. They
 cover: board tag; Home's last row "Power" in both modes (`HomeActivity.cpp`, opening
 `src/KindlePowerActivity.cpp`; icon: `UIIcon::Power` in `BaseTheme.h`, bitmaps in
-`LyraTheme.cpp`), with bare "USB transfer" above it; Settings > System
-"Maintenance" (bare, only with a trusted `CPK_MAINT_CMD`,
-`SettingsActivity.h/.cpp`, opening `src/KindleMaintenanceActivity.cpp`); one-time
+`LyraTheme.cpp`), with bare "USB transfer" above it; Settings
+rows by device (`src/KindleSettingsRows.h`, `kindle_rows::shown`, tested):
+`SettingsActivity.cpp`'s `addAction` drops action rows this Kindle cannot use
+(firmware Wi-Fi networks on bare or offline; Sync, OPDS servers and Manage
+fonts offline; the firmware update rows always) and adds Connectivity >
+"Wi-Fi" first and "Maintenance access" last (bare, trusted helpers);
+`SettingsList.h isHiddenOnDevice()` hides the power button's settings where
+powerd owns sleep; one-time
 Kindle steps after settings load, the idle wait and Power > Sleep (`main.cpp`); reader touch
 zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
 (`ActivityManager.cpp`); hidden Kindle/jailbreak folders (`LibraryBuilder.cpp`,
@@ -62,8 +68,7 @@ zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
 `KindleSettings.cpp`); a 32-bit framebuffer index (`DirectPixelWriter.h`); Screen Margin up to 250
 (`CrossPointSettings.h`, for the Scribe's long lines); bare networking (see
 "Wi-Fi link"): the connect step in `WifiSelectionActivity.cpp`, the
-credential store off (`WifiCredentialStore.h/.cpp`), Settings > "Wi-Fi" and
-hidden rows (`SettingsListActivity.h/.cpp`, `SettingsActivity.cpp`), no File
+credential store off (`WifiCredentialStore.h/.cpp`), no File
 transfer on Home (`HomeActivity.h/.cpp`, `CoverGridHomeUi.cpp`), activity
 hooks (`ActivityManager.cpp`) and the refused-fetch text
 (`CatalogActivity.cpp`); bare KOReader sync (see "KOReader sync"): its
@@ -270,8 +275,8 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `crosspoint-bare.sh` logs one line and passes 13 on. The caller offers
   the storage over USB; CrossPoint does nothing with USB.
 - Maintenance access (bare; `src/KindleMaint.h` contract and checks,
-  `KindleMaintAccess.cpp` state): the only row of Settings > System >
-  Maintenance (the row after About, shown only with the helper below; turning it on confirms, "Turn on maintenance access?";
+  `KindleMaintAccess.cpp` state): the only row ("Allow maintenance logins") of Settings > Connectivity >
+  "Maintenance access" (the last row, shown only with the helper below; turning it on confirms, "Turn on maintenance access?";
   turning it off does not), shown only when `CPK_MAINT_CMD` names a trusted helper
   (absolute; lstat: regular file, uid 0, not group/world-writable, owner-x,
   no set-id; checked again before every run). Environment only: both
@@ -287,9 +292,8 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   Exit to Kindle, signals). The address is shown on screen only; log
   lines carry the state and a scrubbed reason.
 - Wi-Fi (bare; `src/KindleWifi.h` contract, rules and plumbing,
-  `KindleWifiActivity.cpp` screen): Settings > "Wi-Fi", the last top-level
-  section (after Connectivity, same wifi icon; `SettingsListActivity`
-  patch), shown only when `CPK_WIFI_CMD` names a helper trusted by the same
+  `KindleWifiActivity.cpp` screen): Settings > Connectivity > "Wi-Fi", the
+  first row (`SettingsActivity.cpp` patch, `kindle_rows`), shown only when `CPK_WIFI_CMD` names a helper trusted by the same
   rule (environment only, both launchers refuse it from crosspoint.conf;
   `crosspoint-bare.sh` defaults it to `bin/wifi.sh`). Run through
   `kindle_maint::spawn` as `<cmd> list|scan|add|forget`; `add` gets
@@ -406,8 +410,8 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   and mDNS. Framework: both follow `CPK_NETWORK` (default on), as before.
   Bare: outgoing = `CPK_NETWORK` if set (0 = all off), else on exactly when
   `CPK_WIFI_CMD` is trusted; servers never (no File transfer row on Home;
-  Calibre is reached only through it; Check for Updates and SD Card
-  Firmware Update rows hidden). Rules: `outgoingRule`/`serversRule`,
+  Calibre is reached only through it). The firmware update rows are hidden on
+  every Kindle (`kindle_rows`). Rules: `outgoingRule`/`serversRule`,
   `tests/kindle_net_test.cpp`. Fetches are hardened in both modes
   (`SimHttpFetch.h hardened()`): curl `-q`, `--proto =http,https` (also
   redirects), `--url`, 64 MB cap (`--max-filesize` and a size check before

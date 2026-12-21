@@ -154,51 +154,67 @@ SOURCE_PATCHES = {
          "      }\n"
          "    }\n"),
     ],
-    # Bare system only: "Restart", "Restart Kindle" and "Maintenance" as the
-    # last rows of Settings > System (SettingsSection::General, after About;
-    # kept off Home). "Restart" asks first ("Restart CrossPoint?"), then
-    # kindleRequestRestart(): the process exits as on an exit and starts
-    # again. "Restart Kindle" (only with CPK_KINDLE_RESTART=1 in the
-    # environment) asks first ("Restart the Kindle?"), draws a last frame
-    # (src/KindleRestartKindle.cpp) and exits with status 13,
-    # kindle_system::kKindleRestartExitStatus; the system that started it
-    # shuts the Kindle down and reboots it. "Maintenance" opens
-    # src/KindleMaintenanceActivity.cpp: "Maintenance access" (Wi-Fi + SSH
-    # through the CPK_MAINT_CMD helper, shown only when one is set and
-    # trusted) and "Boot stock Kindle" (after a confirmation, a full-screen
-    # message and exit status 10, kindle_system::kBootStockExitStatus;
-    # bin/crosspoint-bare.sh passes it on and whatever started it boots
-    # Amazon's software; CrossPoint itself never reboots the device).
+    # Settings rows by device (src/KindleSettingsRows.h, kindle_rows::shown,
+    # tests/kindle_rows_test.cpp): every action row goes through addAction,
+    # which drops the rows this Kindle cannot use (the firmware's Wi-Fi
+    # networks on bare or with the network off; Sync, OPDS and Manage fonts
+    # with the network off; the firmware update rows always). Connectivity
+    # gains the port's "Wi-Fi" first (bare, trusted CPK_WIFI_CMD: the
+    # saved-networks screen, src/KindleWifiActivity.cpp) and "Maintenance
+    # access" last (bare, trusted CPK_MAINT_CMD: src/KindleMaintenanceActivity.cpp).
     "src/activities/settings/SettingsActivity.h": [
         ("  ControlsTouch,\n  About,\n};\n",
-         "  ControlsTouch,\n  About,\n  KindleMaintenance,  // Kindle (tools/build.py)\n};\n"),
+         "  ControlsTouch,\n  About,\n  KindleWifi,         // Kindle (tools/build.py)\n"
+         "  KindleMaintenance,  // Kindle (tools/build.py)\n};\n"),
     ],
     "src/activities/settings/SettingsActivity.cpp": [
         ('#include "fontIds.h"\n',
          '#include "fontIds.h"\n#include "KindleMaintAccess.h"\n#include "KindleMaintenanceActivity.h"\n'
-         '\nbool kindleBare();  // Kindle HAL: no Amazon framework\n'),
+         '#include "KindleSettingsRows.h"\n#include "KindleWifi.h"\n#include "KindleWifiActivity.h"\n'
+         '\nnamespace {\n'
+         '// Kindle: the action rows this Kindle can use (src/KindleSettingsRows.h).\n'
+         'bool kindleShowsAction(SettingAction action) {\n'
+         '  using kindle_rows::Row;\n'
+         '  Row row = Row::Other;\n'
+         '  switch (action) {\n'
+         '    case SettingAction::Network: row = Row::FirmwareWifi; break;\n'
+         '    case SettingAction::KindleWifi: row = Row::PortWifi; break;\n'
+         '    case SettingAction::KOReaderSync: row = Row::Sync; break;\n'
+         '    case SettingAction::OPDSBrowser: row = Row::Opds; break;\n'
+         '    case SettingAction::DownloadFonts: row = Row::Fonts; break;\n'
+         '    case SettingAction::CheckForUpdates:\n'
+         '    case SettingAction::SdFirmwareUpdate: row = Row::Updates; break;\n'
+         '    case SettingAction::KindleMaintenance: row = Row::Maintenance; break;\n'
+         '    default: return true;\n'
+         '  }\n'
+         '  return kindle_rows::shown(row, kindle_rows::current());\n'
+         '}\n'
+         '}  // namespace\n'),
         ("constexpr size_t EXTRA_ROWS_PER_SECTION = 6;\n",
-         "constexpr size_t EXTRA_ROWS_PER_SECTION = 7;  // Kindle: + Maintenance\n"),
-        # Bare: the firmware's own Wi-Fi controls go (Settings > "Wi-Fi" is
-        # the port's, SettingsListActivity below), and so do the update rows
-        # (no OTA or SD firmware update on a Kindle).
+         "constexpr size_t EXTRA_ROWS_PER_SECTION = 7;  // Kindle: + Wi-Fi, Maintenance access\n"),
+        ("    if (target == section) settings.push_back(SettingInfo::Action(name, action));\n",
+         "    if (target == section && kindleShowsAction(action)) settings.push_back(SettingInfo::Action(name, action));\n"),
         ("  addAction(SettingsSection::Network, StrId::STR_WIFI_NETWORKS, SettingAction::Network);\n",
-         "  if (!kindleBare()) addAction(SettingsSection::Network, StrId::STR_WIFI_NETWORKS, SettingAction::Network);\n"),
-        ("  if (!BoardConfig::isPicco()) {\n    addAction(SettingsSection::General, StrId::STR_CHECK_UPDATES,",
-         "  if (!BoardConfig::isPicco() && !kindleBare()) {\n    addAction(SettingsSection::General, StrId::STR_CHECK_UPDATES,"),
-        ("  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n  rebuildRowItems();\n",
-         "  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n"
-         "  // Kindle: restarts and leaving are Home > Power; Maintenance (bare) holds\n"
-         "  // only Maintenance access, so it shows only with a trusted CPK_MAINT_CMD.\n"
-         "  if (kindleBare() && kindle_maint::available()) {\n"
-         "    addAction(SettingsSection::General, StrId::STR_NONE_OPT, SettingAction::KindleMaintenance);\n"
-         "  }\n"
-         "  rebuildRowItems();\n"),
+         "  addAction(SettingsSection::Network, StrId::STR_NONE_OPT, SettingAction::KindleWifi);  // Kindle: first\n"
+         "  addAction(SettingsSection::Network, StrId::STR_WIFI_NETWORKS, SettingAction::Network);\n"),
+        ("  addAction(SettingsSection::Network, StrId::STR_PLUGINS, SettingAction::Plugins);\n",
+         "  addAction(SettingsSection::Network, StrId::STR_PLUGINS, SettingAction::Plugins);\n"
+         "  addAction(SettingsSection::Network, StrId::STR_NONE_OPT, SettingAction::KindleMaintenance);  // Kindle: last\n"),
         ("    item.label = I18N.get(settings[i].nameId);\n",
-         "    item.label = settings[i].action == SettingAction::KindleMaintenance ? \"Maintenance\"\n"
+         "    item.label = settings[i].action == SettingAction::KindleWifi          ? \"Wi-Fi\"\n"
+         "                 : settings[i].action == SettingAction::KindleMaintenance ? \"Maintenance access\"\n"
          "                                                                          : I18N.get(settings[i].nameId);\n"),
         ("      case SettingAction::About:\n",
+         "      case SettingAction::KindleWifi:\n"
+         "        if (!kindle_wifi::available()) break;  // checked again: the helper may change\n"
+         "        if (auto activity = makeUniqueNoThrow<KindleWifiActivity>(renderer, mappedInput)) {\n"
+         "          startActivityForResult(std::move(activity), nullptr);\n"
+         "        } else {\n"
+         '          LOG_ERR("SETTINGS", "OOM: KindleWifiActivity");\n'
+         "        }\n"
+         "        break;\n"
          "      case SettingAction::KindleMaintenance:\n"
+         "        if (!kindle_maint::available()) break;  // checked again\n"
          "        if (auto activity = makeUniqueNoThrow<KindleMaintenanceActivity>(renderer, mappedInput)) {\n"
          "          startActivityForResult(std::move(activity), nullptr);\n"
          "        } else {\n"
@@ -207,56 +223,14 @@ SOURCE_PATCHES = {
          "        break;\n"
          "      case SettingAction::About:\n"),
     ],
-    # Bare system: a top-level Settings entry "Wi-Fi" (last, after Network),
-    # shown when CPK_WIFI_CMD names a trusted helper; it opens the port's
-    # saved-networks screen (src/KindleWifiActivity.cpp) directly.
-    "src/activities/settings/SettingsListActivity.h": [
-        ("  std::array<freeink::ui::ListItem, SETTINGS_SECTION_COUNT> rowItems_{};\n",
-         "  std::array<freeink::ui::ListItem, SETTINGS_SECTION_COUNT + 1> rowItems_{};  // Kindle: + Wi-Fi\n"
-         "  bool kindleWifiRow = false;  // Kindle: bare with a trusted Wi-Fi helper\n"
-         "  void kindleOpenWifi();\n"),
-        ("  int listCount() const override { return static_cast<int>(SETTINGS_SECTION_COUNT); }\n",
-         "  int listCount() const override { return static_cast<int>(SETTINGS_SECTION_COUNT) + (kindleWifiRow ? 1 : 0); }\n"),
-    ],
-    "src/activities/settings/SettingsListActivity.cpp": [
-        ('#include "SettingsActivity.h"\n',
-         '#include "SettingsActivity.h"\n#include "KindleWifiActivity.h"\n'
-         '\nbool kindleBare();  // Kindle HAL: no Amazon framework\n'),
-        ("void SettingsListActivity::onEnter() {\n  UiListActivity::onEnter();\n  rebuildRows();\n",
-         "void SettingsListActivity::onEnter() {\n  UiListActivity::onEnter();\n"
-         "  kindleWifiRow = kindleBare() && kindle_wifi::available();  // Kindle\n"
-         "  rebuildRows();\n"),
-        ("    item.actionValue = static_cast<int16_t>(i);\n  }\n}\n",
-         "    item.actionValue = static_cast<int16_t>(i);\n  }\n"
-         "  if (kindleWifiRow) {  // Kindle: the bare system's Wi-Fi\n"
-         "    auto& item = rowItems_[SETTINGS_SECTION_COUNT];\n"
-         '    item.label = "Wi-Fi";\n'
-         "    item.icon = fui::bitmapFromIcon(icon_wifi_32);\n"
-         "    item.actionValue = static_cast<int16_t>(SETTINGS_SECTION_COUNT);\n"
-         "  }\n}\n"),
-        ("  app.clearTapFlash();\n  openSection(static_cast<SettingsSection>(index));\n}\n",
-         "  app.clearTapFlash();\n"
-         "  if (kindleWifiRow && index == static_cast<int>(SETTINGS_SECTION_COUNT)) {\n"
-         "    kindleOpenWifi();\n"
-         "    return;\n"
-         "  }\n"
-         "  openSection(static_cast<SettingsSection>(index));\n}\n"
-         "\n"
-         "// Kindle: Settings > Wi-Fi (bare): the saved-networks screen itself.\n"
-         "void SettingsListActivity::kindleOpenWifi() {\n"
-         "  nav.selected = static_cast<int>(SETTINGS_SECTION_COUNT);\n"
-         "  if (!kindle_wifi::available()) return;  // checked again: the file may change\n"
-         "  auto activity = makeUniqueNoThrow<KindleWifiActivity>(renderer, mappedInput);\n"
-         "  if (!activity) {\n"
-         '    LOG_ERR("SETTINGS", "OOM: KindleWifiActivity");\n'
-         "    return;\n"
-         "  }\n"
-         "  startActivityForResult(std::move(activity), [this](const ActivityResult&) {\n"
-         "    rebuildRows();\n"
-         "    resetUi();\n"
-         "    requestUpdate();\n"
-         "  });\n"
-         "}\n"),
+    # Setting rows (not actions) that do nothing on this Kindle: the power
+    # button's settings where powerd owns sleep (src/KindleSettingsRows.h).
+    # UI only, as upstream's own probes: the keys stay in the settings file.
+    "src/SettingsList.h": [
+        ("inline bool isHiddenOnDevice(const SettingInfo& s) {\n",
+         "bool kindleHidesSetting(const char* key);  // Kindle (src/KindleSettingsRows.cpp)\n"
+         "inline bool isHiddenOnDevice(const SettingInfo& s) {\n"
+         "  if (kindleHidesSetting(s.key)) return true;  // Kindle (tools/build.py)\n"),
     ],
     # Bare system: the firmware's Wi-Fi picker never shows. Every feature that
     # opens it (OPDS, KOReader sync, fonts, plugins, clock sync, ...) gets

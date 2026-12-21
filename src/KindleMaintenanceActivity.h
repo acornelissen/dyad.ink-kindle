@@ -1,8 +1,8 @@
 #pragma once
-// Kindle, bare system: Settings > System > Maintenance (tools/build.py adds
-// the row, only when CPK_MAINT_CMD names a trusted helper, KindleMaint.h).
-// One row: "Maintenance access" (Wi-Fi + SSH through that helper). Boot
-// stock Kindle is Home > Power > "Exit to Kindle" (KindlePowerActivity.h).
+// Kindle, bare system: Settings > Connectivity > "Maintenance access"
+// (tools/build.py adds the row, only when CPK_MAINT_CMD names a trusted
+// helper, KindleMaint.h). One row, "Allow maintenance logins": Wi-Fi + SSH
+// through that helper, with its state and address under it.
 // The saved Wi-Fi networks are Settings > "Wi-Fi" (KindleWifiActivity.h).
 
 #include <GfxRenderer.h>
@@ -29,7 +29,7 @@ class KindleMaintenanceActivity final : public UiListActivity {
   int listCount() const override { return rowCount; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
-  const char* headerTitle() const override { return "Maintenance"; }
+  const char* headerTitle() const override { return "Maintenance access"; }
 
   void confirmAccessOn();
 

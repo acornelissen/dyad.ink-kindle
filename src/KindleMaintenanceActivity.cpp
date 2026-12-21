@@ -1,4 +1,4 @@
-// Kindle, bare system: Settings > System > Maintenance (see the header).
+// Kindle, bare system: Settings > Connectivity > Maintenance access (see the header).
 
 #include "KindleMaintenanceActivity.h"
 
@@ -34,7 +34,7 @@ void KindleMaintenanceActivity::onEnter() {
     ++rowCount;
   };
   accessRow = hasAccess ? rowCount : -1;
-  if (hasAccess) add(Row::Access, "Maintenance access");
+  if (hasAccess) add(Row::Access, "Allow maintenance logins");
 }
 
 void KindleMaintenanceActivity::loop() {

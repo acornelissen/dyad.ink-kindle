@@ -52,7 +52,7 @@ void fail(const std::string& text) {
 }
 
 std::string failureText(const std::string& reason) {
-  if (reason == kindle_link::kNoSavedNetwork) return "No saved Wi-Fi network. Add one in Settings > Wi-Fi.";
+  if (reason == kindle_link::kNoSavedNetwork) return "No saved Wi-Fi network. Add one in Settings > Connectivity > Wi-Fi.";
   return "Failed: " + reason;
 }
 
