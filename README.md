@@ -100,7 +100,9 @@ A summary of everything changed on top of CrossPoint and its simulator.
 - The reader menu starts with **Go home**, then groups its rows under Go to,
   This page, Display and More; rows that open a screen end in "›".
   **Delete book cache** asks first. The toolbar's More panel lists the same
-  rows in the same order, without the headings.
+  rows in the same order, without the headings. After a jump (the contents,
+  a link, a bookmark, Go to %) the menu offers **Back to previous place**;
+  using it is a jump too, so it can take you forward again.
 
 **Power**
 - Sleep with the power button or by closing the cover. Wake the same way.

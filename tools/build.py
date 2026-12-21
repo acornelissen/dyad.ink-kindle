@@ -394,6 +394,10 @@ SOURCE_PATCHES = {
     # list menu; the toolbar's More panel (buildMoreActions) shares the order.
     # Rows that open a screen end in "›".
     "src/activities/reader/EpubReaderMenuActivity.h": [
+        ("    DICTIONARY\n  };\n",
+         "    DICTIONARY,\n    JUMP_BACK  // Kindle: Back to previous place (KindleReaderJumpBack.cpp)\n  };\n"),
+        ("  static constexpr size_t MAX_MENU_ITEMS = 19;\n",
+         "  static constexpr size_t MAX_MENU_ITEMS = 21;  // Kindle: + Back to previous place, one spare\n"),
         ("    MenuAction action;\n    StrId labelId;\n  };\n",
          "    MenuAction action;\n    StrId labelId;\n"
          "    const char* heading = nullptr;  // Kindle: group heading (KindleReaderMenu.h)\n  };\n"),
@@ -401,6 +405,8 @@ SOURCE_PATCHES = {
     "src/activities/reader/EpubReaderMenuActivity.cpp": [
         ('#include "ReaderUtils.h"\n',
          '#include "ReaderUtils.h"\n#include "KindleReaderMenu.h"\n'),
+        ("    item.label = I18N.get(menuItems[i].labelId);\n",
+         "    item.label = kindle_reader_menu::label(menuItems[i].action, I18N.get(menuItems[i].labelId));\n"),
         ("    item.actionValue = static_cast<int16_t>(i);\n    menuRowItems[i] = item;\n",
          "    item.actionValue = static_cast<int16_t>(i);\n"
          "    item.sectionHeading = menuItems[i].heading;  // Kindle\n"
@@ -408,13 +414,47 @@ SOURCE_PATCHES = {
          "    menuRowItems[i] = item;\n"),
         ("  items.push_back({MenuAction::TEXT_SETTINGS, StrId::STR_TEXT_SETTINGS});\n}\n",
          "  items.push_back({MenuAction::TEXT_SETTINGS, StrId::STR_TEXT_SETTINGS});\n"
+         "  if (kindle_reader_menu::canGoBack()) items.push_back({MenuAction::JUMP_BACK, StrId::STR_NONE_OPT});  // Kindle\n"
          "  kindle_reader_menu::arrange(items);  // Kindle (tools/build.py)\n}\n"),
     ],
     # Delete book cache asks first (both the list menu and the More panel end
     # here); the book is laid out again next time and the place is kept.
+    # Back to previous place (src/KindleReaderJumpBack.cpp, dyad.ink's
+    # src/dyadink/JumpBack.h copied unchanged): the reader notes each page
+    # shown and its own re-layout moves; the menu row returns to the page
+    # before the last jump.
+    "src/activities/reader/EpubReaderActivity.h": [
+        ('#include "ReaderToolbarUi.h"\n',
+         '#include "ReaderToolbarUi.h"\n#include "dyadink/JumpBack.h"\n'),
+        ("  void clearDeferredReposition();\n",
+         "  void clearDeferredReposition();\n"
+         "  // Kindle (tools/build.py, src/KindleReaderJumpBack.cpp): Back to previous place.\n"
+         "  jump_back::Tracker kindleJumpBack;\n"
+         "  int kindleJumpBackRepositionedSpine = -1;  // the reader's own move after a re-layout\n"
+         "  int kindleJumpBackRepositionedPage = -1;\n"
+         "  void kindleNoteShownForJumpBack(int pageCount);\n"
+         "  void kindleGoBack();\n"),
+    ],
     "src/activities/reader/EpubReaderActivity.cpp": [
+        ('    LOG_DBG("ERS", "No pages to render");\n',
+         '    LOG_DBG("ERS", "No pages to render");\n'
+         "    kindleNoteShownForJumpBack(0);  // Kindle: reading on through an empty chapter is not a jump\n"),
+        ("    lastRenderCompleteMs = millis();\n    markPageRendered();\n  }\n",
+         "    lastRenderCompleteMs = millis();\n    markPageRendered();\n  }\n"
+         "  kindleNoteShownForJumpBack(static_cast<int>(section->pageCount));  // Kindle\n"),
+        ("    if (newPage != section->currentPage) {\n      section->currentPage = newPage;\n      changed = true;\n    }\n",
+         "    if (newPage != section->currentPage) {\n      section->currentPage = newPage;\n      changed = true;\n"
+         "      kindleJumpBackRepositionedSpine = currentSpineIndex;  // Kindle: not a jump\n"
+         "      kindleJumpBackRepositionedPage = newPage;\n    }\n"),
+        ("    case EpubReaderMenuActivity::MenuAction::GO_HOME: {\n",
+         "    case EpubReaderMenuActivity::MenuAction::JUMP_BACK:  // Kindle\n"
+         "      kindleGoBack();\n"
+         "      break;\n"
+         "    case EpubReaderMenuActivity::MenuAction::GO_HOME: {\n"),
+        ('I18N.get(moreItems[row].labelId) : "";',
+         'kindle_reader_menu::label(moreItems[row].action, I18N.get(moreItems[row].labelId)) : "";'),
         ('#include "BookFontSystem.h"\n',
-         '#include "BookFontSystem.h"\n#include "activities/util/ConfirmationActivity.h"\n'),
+         '#include "BookFontSystem.h"\n#include "KindleReaderMenu.h"\n#include "activities/util/ConfirmationActivity.h"\n'),
         ("    case EpubReaderMenuActivity::MenuAction::DELETE_CACHE: {\n"
          "      {\n        RenderLock lock;\n",
          "    case EpubReaderMenuActivity::MenuAction::DELETE_CACHE: {\n"

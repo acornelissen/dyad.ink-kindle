@@ -19,6 +19,11 @@ own files are marked `Kindle:`; new files are `src/Kindle*`, `kual/`,
 
 ## Build and test
 
+Code copied from dyad.ink (MIT, same origin as CrossPoint) stays unchanged
+under `src/dyadink/` with its host test under `tests/dyadink/`, run through
+`tests/gtest/gtest.h` (a few GoogleTest macros, no gtest dependency); the
+port file that uses it names the dyad.ink revision.
+
 ```sh
 tools/setup.sh   # once; pins every dependency
 tools/build.py --firmware ../crosspoint-reader --deps ../deps \
@@ -41,6 +46,7 @@ python3 tests/i18n_overrides_test.py
 g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o /tmp/kop && /tmp/kop
 g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o /tmp/krw && /tmp/krw
 g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o /tmp/krm && /tmp/krm
+g++ -std=c++17 -Isrc -Itests -DMINI_GTEST_MAIN tests/dyadink/JumpBackTest.cpp -o /tmp/kjb && /tmp/kjb
 dash tests/launcher_conf_test.sh
 ```
 
@@ -85,7 +91,9 @@ menu in groups (`src/KindleReaderMenu.h`, from dyad.ink's
 More; an unknown upstream row goes into More before Delete book cache), its
 headings and "›" in `EpubReaderMenuActivity.h/.cpp` (the toolbar's More panel
 shares the order through `buildMenuItems`), and Delete book cache confirms
-(`EpubReaderActivity.cpp`). No
+(`EpubReaderActivity.cpp`); Back to previous place (`EpubReaderActivity.h/.cpp`
+hooks: each page shown, the reader's own re-layout move, the menu action;
+glue in `src/KindleReaderJumpBack.cpp`). No
 vibration motor or tilt page turn: `src/BoardConfig.h` and
 `src/HalTiltSensor.h` turn both off, so Settings hides their rows. The
 selection highlight is black with white text, not Lyra's LightGray dither,

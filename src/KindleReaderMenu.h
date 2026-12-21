@@ -28,8 +28,8 @@ void arrange(std::vector<Item>& items) {
     size_t count;
   };
   static constexpr Action TOP_ROWS[] = {Action::GO_HOME};
-  static constexpr Action GO_TO_ROWS[] = {Action::SELECT_CHAPTER, Action::BOOKMARKS, Action::FOOTNOTES,
-                                          Action::GO_TO_PERCENT};
+  static constexpr Action GO_TO_ROWS[] = {Action::SELECT_CHAPTER, Action::JUMP_BACK, Action::BOOKMARKS,
+                                          Action::FOOTNOTES, Action::GO_TO_PERCENT};
   static constexpr Action PAGE_ROWS[] = {Action::TOGGLE_BOOKMARK, Action::SAVE_CLIPPING, Action::VIEW_CLIPPINGS,
                                          Action::DICTIONARY};
   static constexpr Action DISPLAY_ROWS[] = {Action::TEXT_SETTINGS, Action::NIGHT_MODE, Action::FRONTLIGHT,
@@ -79,6 +79,21 @@ void arrange(std::vector<Item>& items) {
   }
   place(LAST);
   items = std::move(arranged);
+}
+
+// Rows the port adds (MenuAction values appended by tools/build.py) have no
+// firmware string: their English label here, else the firmware's.
+template <typename Action>
+const char* label(Action a, const char* firmwareLabel) {
+  if (a == Action::JUMP_BACK) return "Back to previous place";
+  return firmwareLabel;
+}
+
+// Whether the reader has a place to go back to (set by the reader as each
+// page shows, KindleReaderJumpBack.cpp; read when the menu is built).
+inline bool& canGoBack() {
+  static bool value = false;
+  return value;
 }
 
 // Rows that open another screen end in "›" (U+203A), as in Settings.
