@@ -97,6 +97,10 @@ A summary of everything changed on top of CrossPoint and its simulator.
 - Touch zones for the things buttons do on other devices: light (top
   centre), reader menu (bottom centre), Back (left edge in menus).
   Two-finger tap = Home.
+- The reader menu starts with **Go home**, then groups its rows under Go to,
+  This page, Display and More; rows that open a screen end in "›".
+  **Delete book cache** asks first. The toolbar's More panel lists the same
+  rows in the same order, without the headings.
 
 **Power**
 - Sleep with the power button or by closing the cover. Wake the same way.

@@ -389,6 +389,49 @@ SOURCE_PATCHES = {
     ],
     # Kindle one-time steps (tap page-turn defaults, Library re-index; see
     # src/KindleSettings.cpp) right after the saved settings load.
+    # Reader menu in groups (src/KindleReaderMenu.h, tested): Go home first,
+    # then Go to, This page, Display and More, each under a heading in the
+    # list menu; the toolbar's More panel (buildMoreActions) shares the order.
+    # Rows that open a screen end in "›".
+    "src/activities/reader/EpubReaderMenuActivity.h": [
+        ("    MenuAction action;\n    StrId labelId;\n  };\n",
+         "    MenuAction action;\n    StrId labelId;\n"
+         "    const char* heading = nullptr;  // Kindle: group heading (KindleReaderMenu.h)\n  };\n"),
+    ],
+    "src/activities/reader/EpubReaderMenuActivity.cpp": [
+        ('#include "ReaderUtils.h"\n',
+         '#include "ReaderUtils.h"\n#include "KindleReaderMenu.h"\n'),
+        ("    item.actionValue = static_cast<int16_t>(i);\n    menuRowItems[i] = item;\n",
+         "    item.actionValue = static_cast<int16_t>(i);\n"
+         "    item.sectionHeading = menuItems[i].heading;  // Kindle\n"
+         "    if (kindle_reader_menu::opensScreen(menuItems[i].action)) item.value = \"\\u203A\";\n"
+         "    menuRowItems[i] = item;\n"),
+        ("  items.push_back({MenuAction::TEXT_SETTINGS, StrId::STR_TEXT_SETTINGS});\n}\n",
+         "  items.push_back({MenuAction::TEXT_SETTINGS, StrId::STR_TEXT_SETTINGS});\n"
+         "  kindle_reader_menu::arrange(items);  // Kindle (tools/build.py)\n}\n"),
+    ],
+    # Delete book cache asks first (both the list menu and the More panel end
+    # here); the book is laid out again next time and the place is kept.
+    "src/activities/reader/EpubReaderActivity.cpp": [
+        ('#include "BookFontSystem.h"\n',
+         '#include "BookFontSystem.h"\n#include "activities/util/ConfirmationActivity.h"\n'),
+        ("    case EpubReaderMenuActivity::MenuAction::DELETE_CACHE: {\n"
+         "      {\n        RenderLock lock;\n",
+         "    case EpubReaderMenuActivity::MenuAction::DELETE_CACHE: {\n"
+         "      // Kindle (tools/build.py): ask first.\n"
+         "      auto confirm = makeUniqueNoThrow<ConfirmationActivity>(\n"
+         '          renderer, mappedInput, "Delete book cache?",\n'
+         '          "The book is laid out again when it next opens. Your reading position is kept.", "Cancel",\n'
+         '          "Delete");\n'
+         "      if (!confirm) return;\n"
+         "      startActivityForResult(std::move(confirm), [this](const ActivityResult& result) {\n"
+         "      if (result.isCancelled) return;\n"
+         "      {\n        RenderLock lock;\n"),
+        ("            LOG_ERR(\"ERS\", \"Failed to save progress before cache clear\");\n"
+         "          }\n        }\n      }\n      onGoHome();\n      return;\n    }\n",
+         "            LOG_ERR(\"ERS\", \"Failed to save progress before cache clear\");\n"
+         "          }\n        }\n      }\n      onGoHome();\n      });\n      return;\n    }\n"),
+    ],
     "src/main.cpp": [
         # Home > Power > Sleep: sleep as for a power-button sleep click.
         ("  } else if (mappedInputManager.powerSleepClick()) {\n    enterDeepSleep();\n",

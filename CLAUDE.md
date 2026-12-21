@@ -40,6 +40,7 @@ g++ -std=c++17 -Isrc tests/kindle_kosync_test.cpp -o /tmp/kko && /tmp/kko
 python3 tests/i18n_overrides_test.py
 g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o /tmp/kop && /tmp/kop
 g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o /tmp/krw && /tmp/krw
+g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o /tmp/krm && /tmp/krm
 dash tests/launcher_conf_test.sh
 ```
 
@@ -78,7 +79,13 @@ credential store (`KOReaderCredentialStore.h/.cpp`), the account key
 (`KOReaderSyncActivity.cpp`, `KOReaderAuthActivity.cpp`) and Sync on sleep
 (`main.cpp`); bare OPDS stores (see "OPDS credentials": `OpdsServerStore.h`,
 `OpdsTokenStore.h`); two-finger tap always Home
-(`MappedInputManager.cpp`, `HomeButtonSettingsActivity.h/.cpp`). No
+(`MappedInputManager.cpp`, `HomeButtonSettingsActivity.h/.cpp`); the reader
+menu in groups (`src/KindleReaderMenu.h`, from dyad.ink's
+`ReaderMenuGroups.h`, tested: Go home first, then Go to, This page, Display,
+More; an unknown upstream row goes into More before Delete book cache), its
+headings and "›" in `EpubReaderMenuActivity.h/.cpp` (the toolbar's More panel
+shares the order through `buildMenuItems`), and Delete book cache confirms
+(`EpubReaderActivity.cpp`). No
 vibration motor or tilt page turn: `src/BoardConfig.h` and
 `src/HalTiltSensor.h` turn both off, so Settings hides their rows. The
 selection highlight is black with white text, not Lyra's LightGray dither,
