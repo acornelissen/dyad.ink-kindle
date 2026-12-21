@@ -44,11 +44,11 @@ inline bool bare() {
   return on;
 }
 
-// Exit status of Settings > System > Maintenance > "Boot stock Kindle" (bare only): the
+// Exit status of Home > Power > "Exit to Kindle" (bare only; was Boot stock Kindle): the
 // launcher (bin/crosspoint-bare.sh) passes it on; what happens next is up to
 // the system that started it. Startup failures use 3 and 4.
 constexpr int kBootStockExitStatus = 10;
-// Exit status of Settings > System > Restart when the launcher has said it
+// Exit status of Home > Power > Restart CrossPoint when the launcher has said it
 // restarts CrossPoint itself (bare, CPK_RESTART_EXIT=1 in the environment
 // only): the launcher then runs again from the top, so a new launcher, new
 // helpers and new defaults take effect, not only a new binary.
@@ -60,7 +60,7 @@ constexpr int kRestartExitStatus = 11;
 // computer ejects it. CrossPoint itself does nothing with USB.
 constexpr int kUsbTransferExitStatus = 12;
 
-// Exit status of Settings > System > "Restart Kindle" (bare only, and only
+// Exit status of Home > Power > "Restart Kindle" (bare only, and only
 // with CPK_KINDLE_RESTART=1 in the environment): the launcher passes it on;
 // the system that started it shuts the Kindle down cleanly and reboots it
 // into CrossPoint. CrossPoint itself reboots nothing.

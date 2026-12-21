@@ -135,7 +135,7 @@ Each step ships alone and updates README and CLAUDE.md for what it moves.
 | A | Security and data safety | S each | Port files only; see below. First. |
 | 1 | Back strip off on Home; confirm Maintenance access; hide haptics and tilt; lock two-finger tap | S | Done. The lock needed patches (`MappedInputManager.cpp`, `HomeButtonSettingsActivity`) |
 | 2 | English overrides file and build check | S | Done: `i18n/english-overrides.yaml`, `tools/i18n_overrides.py`; fails on an unknown key or a changed printf specifier |
-| 3 | Power screen, Home "Power" row, Maintenance submenu dissolved, Sleep row | M | New `src/KindlePowerActivity`; Sleep needs a device test on powerd-owned models |
+| 3 | Power screen, Home "Power" row, Maintenance submenu dissolved, Sleep row | M | Done: `src/KindlePowerActivity`, Lucide power icon (`BaseTheme.h` enum patch). Sleep takes the power-button sleep path (`kindleTakeSleepRequest` in the main loop); still needs a device test on powerd-owned models. Maintenance stays in System (access row only, shown only with a trusted helper) until step 4. USB transfer stays above Power until step 5. `build.py` now refuses a file listed twice in SOURCE_PATCHES |
 | 4 | Wi-Fi and Maintenance access into Connectivity; hide dead rows by capability | M | Removes both `SettingsListActivity` patches; one patch in `isHiddenOnDevice()` |
 | 5 | Get books hub; five fixed Home rows from one tested table; Cover Grid removed | L | After the next upstream release: #4714 and #4600 rewrite `HomeActivity.cpp` |
 | 6 | Reader menu: Go home first, headings, Search, Back row, Delete book cache confirm | L | The menu files are patched once for all of these |

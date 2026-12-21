@@ -799,17 +799,27 @@ void kindleTouchUp(float nx, float ny) {
   endTouch(nx, ny);
 }
 
-// Called by the patched Home menu's "Exit CrossPoint" entry.
+// Home > Power > "Sleep": the patched main loop sleeps on the next frame, as
+// for a power-button sleep click (main.cpp, kindleTakeSleepRequest). Not a
+// synthetic power press, so the Power button settings do not apply to it.
+static std::atomic<bool> sleepRequested{false};
+void kindleRequestSleep() {
+  std::fprintf(stderr, "[kindle] sleep requested from the menu\n");
+  sleepRequested.store(true);
+}
+bool kindleTakeSleepRequest() { return sleepRequested.exchange(false); }
+
+// Home > Power > "Exit to Kindle" (Amazon framework).
 void kindleRequestExit() {
   std::fprintf(stderr, "[kindle] exit requested from the menu\n");
   quitRequested.store(true);
 }
 
-// Bare system (no Amazon framework): Settings > System offers Restart
-// (Home has no Exit row), and Settings > System > Maintenance offers "Boot stock Kindle".
+// Bare system (no Amazon framework): Home > Power offers Restart CrossPoint,
+// Restart Kindle (CPK_KINDLE_RESTART=1) and Exit to Kindle (Boot stock Kindle).
 bool kindleBare() { return kindle_system::bare(); }
 
-// Settings > System > Restart (bare): leave the frame loop like an exit, then the process
+// Home > Power > Restart CrossPoint (bare): leave the frame loop like an exit, then the process
 // re-executes itself as a fresh start (simulator_main.cpp).
 std::atomic<bool> kindleRestartRequested{false};
 void kindleRequestRestart() {
@@ -818,7 +828,7 @@ void kindleRequestRestart() {
   quitRequested.store(true);
 }
 
-// Settings > System > Maintenance > "Boot stock Kindle" (bare): exit like Exit, with status
+// Home > Power > "Exit to Kindle" (bare, was Boot stock Kindle): exit like Exit, with status
 // kBootStockExitStatus. The caller has drawn a last message while holding the
 // render lock; no later frame replaces it.
 void kindleFreezeScreen();  // HalDisplay.cpp
@@ -853,7 +863,7 @@ void kindleRequestUsbTransfer() {
   quitRequested.store(true);
 }
 
-// Settings > System > "Restart Kindle" (bare, CPK_KINDLE_RESTART=1 in the
+// Home > Power > "Restart Kindle" (bare, CPK_KINDLE_RESTART=1 in the
 // environment only, never crosspoint.conf): shown only then. The launcher's
 // caller handles exit status kKindleRestartExitStatus by shutting the Kindle
 // down cleanly and rebooting it into CrossPoint; CrossPoint reboots nothing.
@@ -1006,7 +1016,7 @@ static void applyFlip(bool flipped) {
   autoFlipped = flipped;
   kindle_screen::setFlipped(flipped);
   kindle_input::setPageKeysFlipped(flipped);
-  // Kept across the wake restart and Settings > System > Restart (same environment), and
+  // Kept across the wake restart and Home > Power > Restart CrossPoint (same environment), and
   // across launches in the data folder (the working directory).
   setenv("CPK_AUTO_FLIP_STATE", flipped ? "1" : "0", 1);
   if (flipSaved != (flipped ? 1 : 0)) {

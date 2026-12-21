@@ -50,10 +50,12 @@ firmware checkout is never modified. English text: `i18n/english-overrides.yaml`
 `lib/I18n` output goes into the mirror only. The build stops on a key that
 english.yaml lacks or a changed printf specifier. New labels from an
 upstream release arrive in Title Case until an override is added. Each patch carries its reason. They
-cover: board tag; Home menu "Exit CrossPoint..." (with confirmation; none when bare,
-which has Home > "USB transfer" with its icon instead, `LyraTheme.cpp`); Settings > System "Restart", "Restart Kindle" (also needs `CPK_KINDLE_RESTART=1`) and "Maintenance" (bare only,
+cover: board tag; Home's last row "Power" in both modes (`HomeActivity.cpp`, opening
+`src/KindlePowerActivity.cpp`; icon: `UIIcon::Power` in `BaseTheme.h`, bitmaps in
+`LyraTheme.cpp`), with bare "USB transfer" above it; Settings > System
+"Maintenance" (bare, only with a trusted `CPK_MAINT_CMD`,
 `SettingsActivity.h/.cpp`, opening `src/KindleMaintenanceActivity.cpp`); one-time
-Kindle steps after settings load and the idle wait (`main.cpp`); reader touch
+Kindle steps after settings load, the idle wait and Power > Sleep (`main.cpp`); reader touch
 zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
 (`ActivityManager.cpp`); hidden Kindle/jailbreak folders (`LibraryBuilder.cpp`,
 `FileBrowserActivity.cpp`, kept in step, plus the `.kindle-library-N` marker in
@@ -147,15 +149,15 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `cleanupGrayscaleBuffers()` must still present a pending base if the gray
   pass never happens. `KindleScreen` refreshes only the changed rectangle;
   FULL_REFRESH sends the whole panel with a flash.
-- Exit statuses: 3 = no display, 4 = no touch, 11 = Settings > System >
-  Restart when the launcher restarts CrossPoint (bare, `CPK_RESTART_EXIT=1`
+- Exit statuses: 3 = no display, 4 = no touch, 11 = Home > Power >
+  Restart CrossPoint when the launcher restarts CrossPoint (bare, `CPK_RESTART_EXIT=1`
   set by `crosspoint-bare.sh`, environment only; `kRestartExitStatus`: the
   launcher's outer loop runs the script again from disk with its first
   environment, so a new launcher, helper or default takes effect; without
-  the variable Restart re-executes the binary as before), 10 = "Boot stock Kindle"
-  (bare, `kindle_system::kBootStockExitStatus`; `crosspoint-bare.sh`
+  the variable Restart re-executes the binary as before), 10 = Power > "Exit to
+  Kindle" (bare, was "Boot stock Kindle"; `kindle_system::kBootStockExitStatus`; `crosspoint-bare.sh`
   passes it on as its own), 12 = Home > "USB transfer" (bare,
-  `kUsbTransferExitStatus`, passed on the same way), 13 = Settings > System >
+  `kUsbTransferExitStatus`, passed on the same way), 13 = Home > Power >
   "Restart Kindle" (bare, only with `CPK_KINDLE_RESTART=1`, environment only;
   `kKindleRestartExitStatus`, passed on the same way: the caller shuts the
   Kindle down cleanly and reboots it; CrossPoint reboots nothing). Startup failures exit so the launcher
@@ -182,9 +184,10 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   not on Home, in the reader or keyboards). Two-finger tap = Home
   (`KindleInput.cpp`), always: its tap action is not a setting
   (`MappedInputManager.cpp` patch; Home Button Gestures lists only Double
-  tap); longer two-finger holds do nothing. The only exit is Home > "Exit
-  CrossPoint..." (patched `HomeActivity.cpp`, with confirmation); bare, see
-  "Bare system".
+  tap); longer two-finger holds do nothing. Leaving is Home > "Power"
+  (`src/KindlePowerActivity.cpp`, every row but Sleep confirms): Sleep (the
+  main loop's power-button sleep path, `kindleTakeSleepRequest`), Exit to
+  Kindle (framework: `kindleRequestExit`); bare rows, see "Bare system".
 - Page taps always work (`gestureAllowsTap` patched): the firmware default
   for both page-turn gestures is SWIPE_ONLY, and a reset settings file once
   left tap page turns off. Swipes follow the setting.
@@ -232,37 +235,38 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `CPK_TEST_RESUME_KEY=<n>` fakes a key with the n-th resume (tests). The "resumed after N s" figure on the command path
   is the wall clock across the program (the Oasis 3 kernel's
   BOOTTIME - MONOTONIC under-counts); log only, the gap uses CLOCK_BOOTTIME.
-- Leaving when bare (nothing else draws on the panel): Settings > System has
-  "Restart" ("Restart CrossPoint?", above "Maintenance"; Home has no such row): `kindleRequestRestart()` ends the frame
-  loop as Exit does, then `simulator_main.cpp` closes the input devices and
+- Leaving when bare (nothing else draws on the panel): Home > "Power"
+  (`src/KindlePowerActivity.cpp`, built on the firmware's `UiListActivity`;
+  rows Sleep, Restart CrossPoint, Restart Kindle, Exit to Kindle; every row
+  but Sleep confirms). "Restart CrossPoint" ("Restart CrossPoint?"):
+  `kindleRequestRestart()` ends the frame loop as Exit does, then
+  `simulator_main.cpp` closes the input devices and
   `SimulatorLifecycle::restartProcess()` re-executes the binary (same pid,
   same environment, minus the wake markers: no `CROSSPOINT_SIM_WAKE_REASON`,
   no `CPK_JUST_WOKE`, no `CPK_COVER_KEEP`, so a cold start with no 3 s
   power-press ignore; test scripts move to their `_AFTER_WAKE` values as on
-  the wake restart). Settings > System, last row after About: "Maintenance"
-  (`src/KindleMaintenanceActivity.cpp`, a port file built on the firmware's
-  `UiListActivity`; rows: Maintenance access, Boot stock Kindle), whose last row is "Boot stock
-  Kindle" ("The Kindle restarts into Amazon's software."); on confirm it
-  draws "Restarting into the stock Kindle…" under the render lock,
-  `kindleRequestBootStock()` freezes the panel (`kindleFreezeScreen`, so the
-  menu's repaint never shows) and exits with status 10. CrossPoint never
-  reboots the device; the launcher logs one line and exits 10 too. Home's
-  "USB transfer" (Home's last row, with the Lucide usb icon `src/KindleUsbIcon.h`; only with `CPK_USB_TRANSFER=1` in the
-  environment, refused from crosspoint.conf by both launchers;
-  `kindleUsbTransfer()`) confirms, draws its last frame
+  the wake restart). "Exit to Kindle" (was Boot stock Kindle; "The Kindle
+  restarts into Amazon's software."): on confirm it draws "Restarting into
+  the stock Kindle…" under the render lock, `kindleRequestBootStock()`
+  freezes the panel (`kindleFreezeScreen`, so the menu's repaint never
+  shows) and exits with status 10. CrossPoint never reboots the device; the
+  launcher logs one line and exits 10 too. Home's "USB transfer" (above
+  Power, with the Lucide usb icon `src/KindleUsbIcon.h`; only with
+  `CPK_USB_TRANSFER=1` in the environment, refused from crosspoint.conf by
+  both launchers; `kindleUsbTransfer()`) confirms, draws its last frame
   (`KindleUsbTransfer.cpp`), freezes it and exits 12 the same way;
   `offBeforeLeaving("usb transfer")` (and `kindle_link::downBeforeLeaving`)
-  runs at the end of `simulator_main.cpp`. Settings > System > "Restart Kindle"
-  (below "Restart", above "Maintenance"; only with `CPK_KINDLE_RESTART=1` in
-  the environment, refused from crosspoint.conf by both launchers;
-  `kindleRestartKindle()`) confirms ("Restart the Kindle?"), draws
-  "Restarting the Kindle…" (`KindleRestartKindle.cpp`), freezes it and exits
-  13 the same way, with the same `downBeforeLeaving`/`offBeforeLeaving`
-  ("kindle restart") first; `crosspoint-bare.sh` logs one line and passes 13 on.
-  The caller offers the storage over USB; CrossPoint does nothing with USB.
+  runs at the end of `simulator_main.cpp`. Power > "Restart Kindle" (below
+  Restart CrossPoint; only with `CPK_KINDLE_RESTART=1` in the environment,
+  refused from crosspoint.conf by both launchers; `kindleRestartKindle()`)
+  confirms ("Restart the Kindle?"), draws "Restarting the Kindle…"
+  (`KindleRestartKindle.cpp`), freezes it and exits 13 the same way, with
+  the same `downBeforeLeaving`/`offBeforeLeaving` ("kindle restart") first;
+  `crosspoint-bare.sh` logs one line and passes 13 on. The caller offers
+  the storage over USB; CrossPoint does nothing with USB.
 - Maintenance access (bare; `src/KindleMaint.h` contract and checks,
-  `KindleMaintAccess.cpp` state): the first row of Settings > System >
-  Maintenance (turning it on confirms, "Turn on maintenance access?";
+  `KindleMaintAccess.cpp` state): the only row of Settings > System >
+  Maintenance (the row after About, shown only with the helper below; turning it on confirms, "Turn on maintenance access?";
   turning it off does not), shown only when `CPK_MAINT_CMD` names a trusted helper
   (absolute; lstat: regular file, uid 0, not group/world-writable, owner-x,
   no set-id; checked again before every run). Environment only: both
@@ -275,7 +279,7 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   killed (whole group) at 90 s, then `off`; `off` 20 s. State in memory
   only (off at start); `offBeforeLeaving()` runs `off` before every sleep
   (`startDeepSleep`) and at the end of `simulator_main.cpp` (Exit, Restart,
-  Boot stock Kindle, signals). The address is shown on screen only; log
+  Exit to Kindle, signals). The address is shown on screen only; log
   lines carry the state and a scrubbed reason.
 - Wi-Fi (bare; `src/KindleWifi.h` contract, rules and plumbing,
   `KindleWifiActivity.cpp` screen): Settings > "Wi-Fi", the last top-level

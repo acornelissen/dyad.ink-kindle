@@ -45,7 +45,7 @@ CrossPoint, a checklist of what worked, and these two files from the
 
 1. **`crosspoint.log`**: written each time CrossPoint runs. Run one session
    first: open a book, turn a few pages, try the light, sleep and the cover,
-   then Home → Exit CrossPoint….
+   then Home → Power → Exit to Kindle.
 2. **`probe.txt`**: in KUAL, **CrossPoint Reader → Probe this Kindle**.
    Without KUAL, copy `CrossPoint Probe.sh` from the zip's `extras` folder
    into the Kindle's `documents` folder and tap **Device Probe** in the
@@ -74,8 +74,8 @@ A summary of everything changed on top of CrossPoint and its simulator.
   status bar (no clock drawn over CrossPoint), keeps the Kindle screensaver
   away, and opens the firewall for file transfer. When CrossPoint exits or
   crashes, it puts all of that back.
-- Leave from Home → **Exit CrossPoint…** (asks first). On a bare system
-  (below) there is no such row; Settings → System → **Restart** is there instead.
+- Home ends with **Power**: Sleep, and **Exit to Kindle** (asks first), which
+  goes back to the Kindle home screen. A bare system (below) has more rows.
 
 **Screen**
 - Draws on the e-ink panel through [FBInk](https://github.com/NiLuJe/FBInk).
@@ -145,23 +145,25 @@ A summary of everything changed on top of CrossPoint and its simulator.
   never from `crosspoint.conf`; exit 0 = slept and woke, anything else =
   stay on the sleep screen), or `CPK_SUSPEND=1` writes `mem` to
   `/sys/power/state` itself.
-- Leaving, on a bare system: there is no Kindle UI to go back to, so Home has no
-  exit row; Settings → System → **Restart** (asks first) makes CrossPoint close as on an exit and
-  starts again as a fresh process. Settings → System → Maintenance → **Boot stock Kindle**
+- Leaving, on a bare system: there is no Kindle UI to go back to. Home →
+  Power → **Restart CrossPoint** (asks first) makes CrossPoint close as on an
+  exit and start again as a fresh process. Home → Power → **Exit to Kindle**
   (asks first) shows "Restarting into the stock Kindle…" and exits
   with status 10, which `crosspoint-bare.sh` passes on as its own; what
   happens next is up to whatever started it. CrossPoint does not reboot the
   device itself. With `CPK_USB_TRANSFER=1` in the environment (never from
-  `crosspoint.conf`), Home also ends with **USB transfer** (asks
+  `crosspoint.conf`), Home also shows **USB transfer** above Power (asks
   first): CrossPoint shows a last screen and exits with status 12, which the
   launcher passes on. The caller is meant to offer the storage to a computer
   over USB and restart the Kindle on eject; CrossPoint does nothing with USB.
   With `CPK_KINDLE_RESTART=1` in the environment (never from `crosspoint.conf`),
-  Settings → System also shows **Restart Kindle** below Restart (asks first:
+  Power also shows **Restart Kindle** below Restart CrossPoint (asks first:
   "Restart the Kindle?"): CrossPoint shows "Restarting the Kindle…" and exits
   with status 13, which the launcher passes on. The caller is meant to shut the
   Kindle down cleanly and reboot it into CrossPoint; CrossPoint reboots nothing
-  itself. Restart (status 11, through the launcher) is unchanged.
+  itself. Restart CrossPoint (status 11, through the launcher) is unchanged.
+  Settings → System → **Maintenance** shows only when `CPK_MAINT_CMD` names a
+  trusted helper; its one row is Maintenance access.
 - Battery, on a bare system (no Amazon power daemon to do it): every 30 s,
   after every wake and while on the sleep screen, CrossPoint reads the
   battery. At 10% or less with no charger it shows "Battery low: N%.
@@ -170,7 +172,7 @@ A summary of everything changed on top of CrossPoint and its simulator.
   charger is connected and charging; two readings 5 s apart) it shows
   "Battery empty", turns Maintenance access off and powers the Kindle off
   cleanly (sync, read-only remount, power off). Should the power-off fail
-  it exits with status 10, like Boot stock Kindle.
+  it exits with status 10, like Exit to Kindle.
 - Cover on the Oasis 3: the hall sensor's GPIO line
   (`/sys/class/gpio/gpio54/value`, exported by CrossPoint if needed), which
   always reads the true state: closing the cover (held 1 s) sleeps, and a
@@ -292,7 +294,7 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | Long press | Select text (copy, dictionary), as in stock CrossPoint |
 | Two-finger tap | Home (always; Settings → Controls → Home Button Gestures sets only the double tap) |
 | Power button, or close the cover | Sleep. Press again, or open the cover, to wake |
-| Home → Exit CrossPoint… | Leave CrossPoint (asks first). Bare system: Settings → System → Restart (and Restart Kindle with `CPK_KINDLE_RESTART=1`; Home → USB transfer with `CPK_USB_TRANSFER=1`), Settings → System → Maintenance → Boot stock Kindle |
+| Home → Power | Sleep; Exit to Kindle (asks first). Bare system: also Restart CrossPoint, and Restart Kindle with `CPK_KINDLE_RESTART=1`; Exit to Kindle boots the stock Kindle. Home → USB transfer with `CPK_USB_TRANSFER=1` |
 
 If something goes badly wrong, holding the power button for 20–40 seconds
 restarts the Kindle.

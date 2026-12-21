@@ -5,12 +5,12 @@
 # iptables, and restores nothing: there is no Kindle UI to give back.
 #
 # Run it from a shell, in the foreground:  sh crosspoint-bare.sh
-# Settings > System > Restart starts CrossPoint again through this script
+# Home > Power > Restart CrossPoint starts CrossPoint again through this script
 # (exit status 11, see the loop below). Leave it with
-# Settings > System > Maintenance > "Boot stock Kindle" (exit status 10,
+# Home > Power > "Exit to Kindle" (exit status 10,
 # passed on as this script's own: the caller decides what to boot) or Ctrl-C.
 # With CPK_USB_TRANSFER=1, Home > "USB transfer" exits with status 12, also
-# passed on as this script's own. With CPK_KINDLE_RESTART=1, Settings > System >
+# passed on as this script's own. With CPK_KINDLE_RESTART=1, Home > Power >
 # "Restart Kindle" exits with status 13, passed on the same way.
 # With no Amazon power daemon, CrossPoint itself powers the Kindle off when
 # the battery is empty (below 4% or at most 3460 mV, no charger); if that
@@ -104,7 +104,7 @@
 #                      and max_brightness, and only writes brightness.
 #   CPK_LOG            - = log to this terminal instead of crosspoint.log
 
-# Settings > System > Restart: CrossPoint exits with status 11 and this
+# Home > Power > Restart CrossPoint: CrossPoint exits with status 11 and this
 # script runs again from the top, read from disk again and with the
 # environment it was first given. So an updated launcher, helper or default
 # takes effect, not only an updated binary. The loop below is all that an

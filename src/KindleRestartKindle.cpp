@@ -1,4 +1,4 @@
-// Kindle, bare system: Settings > System > "Restart Kindle" (tools/build.py
+// Kindle, bare system: Home > Power > "Restart Kindle" (tools/build.py
 // adds the row; kindleRestartKindle() in HalGPIO.cpp decides whether it is
 // shown). After the confirmation the last frame is drawn here and the process
 // exits with kindle_system::kKindleRestartExitStatus.
@@ -11,7 +11,7 @@
 
 void kindleRequestKindleRestart();  // Kindle HAL (HalGPIO.cpp): exit with status 13
 
-// Drawn under the render lock, like the "Boot stock Kindle" frame;
+// Drawn under the render lock, like the "Exit to Kindle" frame;
 // kindleRequestKindleRestart() freezes the panel before it is released, so
 // the menu never repaints over it.
 void kindleShowKindleRestartAndExit(GfxRenderer& renderer) {

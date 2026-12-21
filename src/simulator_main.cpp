@@ -29,9 +29,9 @@ extern HalDisplay display;  // defined in main.cpp
 extern std::atomic<bool> quitRequested;
 extern std::atomic<bool> kindleScreensaverUp;  // HalGPIO.cpp
 extern std::atomic<unsigned> kindleScreensaverRaised;  // HalGPIO.cpp
-extern std::atomic<bool> kindleRestartRequested;  // HalGPIO.cpp (Settings > System > Restart)
+extern std::atomic<bool> kindleRestartRequested;  // HalGPIO.cpp (Home > Power > Restart CrossPoint)
 extern std::atomic<bool> kindleUsbTransferRequested;  // HalGPIO.cpp (Home > USB transfer)
-extern std::atomic<bool> kindleKindleRestartRequested;  // HalGPIO.cpp (Settings > System > Restart Kindle)
+extern std::atomic<bool> kindleKindleRestartRequested;  // HalGPIO.cpp (Home > Power > Restart Kindle)
 
 namespace {
 volatile sig_atomic_t redrawRequested = 0;
@@ -89,7 +89,7 @@ int main(int argc, char **argv) {
     // blocks on the input devices instead (kindleIdleWait in HalGPIO.cpp).
     usleep(1000);
   }
-  // Bare: Maintenance access off before Exit, Restart, Boot stock Kindle and
+  // Bare: Maintenance access off before Exit, Restart, Exit to Kindle and
   // USB transfer (and a signal): the next process starts with it off.
   // Bare: a Wi-Fi networks helper run still going is killed first (it would
   // be refused while Maintenance access changes anyway).
@@ -102,7 +102,7 @@ int main(int argc, char **argv) {
   kindle_link::downBeforeLeaving(leavingBecause);
   kindle_maint::offBeforeLeaving(leavingBecause);
   kindle_input::end();
-  // Settings > System > Restart (bare system): start again as a fresh process, the same
+  // Home > Power > Restart CrossPoint (bare system): start again as a fresh process, the same
   // way the launcher started this one (no wake markers; see SimulatorLifecycle).
   if (kindleRestartRequested.load()) {
     const char* byLauncher = std::getenv("CPK_RESTART_EXIT");

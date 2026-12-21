@@ -14,8 +14,6 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 
-void kindleRequestBootStock();  // Kindle HAL (HalGPIO.cpp): exit with status 10
-
 namespace fui = freeink::ui;
 
 namespace {
@@ -37,7 +35,6 @@ void KindleMaintenanceActivity::onEnter() {
   };
   accessRow = hasAccess ? rowCount : -1;
   if (hasAccess) add(Row::Access, "Maintenance access");
-  add(Row::BootStock, "Boot stock Kindle");
 }
 
 void KindleMaintenanceActivity::loop() {
@@ -75,7 +72,6 @@ void KindleMaintenanceActivity::activateIndex(const int index) {
     requestUpdate();
     return;
   }
-  confirmBootStock();
 }
 
 void KindleMaintenanceActivity::confirmAccessOn() {
@@ -91,26 +87,6 @@ void KindleMaintenanceActivity::confirmAccessOn() {
     const auto s = kindle_maint::view().state;
     if (s == kindle_maint::State::Off || s == kindle_maint::State::Failed) kindle_maint::setOn(true);
     requestUpdate();
-  });
-}
-
-void KindleMaintenanceActivity::confirmBootStock() {
-  auto confirm = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, "Boot stock Kindle?",
-                                                         "The Kindle restarts into Amazon's software.",
-                                                         "Cancel", "Restart");
-  if (!confirm) return;
-  startActivityForResult(std::move(confirm), [this](const ActivityResult& result) {
-    if (result.isCancelled) return;
-    // Drawn under the render lock; kindleRequestBootStock() freezes the
-    // panel before it is released, so the menu never repaints over it.
-    // Maintenance access, if on, is turned off on the way out (simulator_main).
-    RenderLock lock;
-    const int top = (renderer.getScreenHeight() - renderer.getLineHeight(UI_10_FONT_ID)) / 2;
-    renderer.clearScreen();
-    renderer.drawCenteredText(UI_10_FONT_ID, top, "Restarting into the stock Kindle…", true,
-                              EpdFontFamily::BOLD);
-    renderer.displayBuffer(HalDisplay::FULL_REFRESH);
-    kindleRequestBootStock();
   });
 }
 

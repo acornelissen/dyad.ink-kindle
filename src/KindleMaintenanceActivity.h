@@ -1,8 +1,8 @@
 #pragma once
 // Kindle, bare system: Settings > System > Maintenance (tools/build.py adds
-// the row). Rows: "Maintenance access" (Wi-Fi + SSH through the
-// CPK_MAINT_CMD helper; only when one is set and trusted, KindleMaint.h) and
-// "Boot stock Kindle" (exit status 10, kindle_system::kBootStockExitStatus).
+// the row, only when CPK_MAINT_CMD names a trusted helper, KindleMaint.h).
+// One row: "Maintenance access" (Wi-Fi + SSH through that helper). Boot
+// stock Kindle is Home > Power > "Exit to Kindle" (KindlePowerActivity.h).
 // The saved Wi-Fi networks are Settings > "Wi-Fi" (KindleWifiActivity.h).
 
 #include <GfxRenderer.h>
@@ -32,9 +32,8 @@ class KindleMaintenanceActivity final : public UiListActivity {
   const char* headerTitle() const override { return "Maintenance"; }
 
   void confirmAccessOn();
-  void confirmBootStock();
 
-  enum class Row { Access, BootStock };
+  enum class Row { Access };
   bool hasAccess = false;  // the "Maintenance access" row is shown (at accessRow)
   int accessRow = -1;
   int rowCount = 0;

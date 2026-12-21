@@ -9,7 +9,7 @@
 // CPK_PAGE_KEYS_SWAP=1 swaps them for the other hand). Gestures that have no hardware button on the
 // Paperwhite are synthesized here:
 //   two-finger tap        -> Home
-// (Leaving CrossPoint is Home > "Exit CrossPoint...", which asks first.)
+// (Leaving CrossPoint is Home > "Power" > "Exit to Kindle", which asks first.)
 
 #include <vector>
 

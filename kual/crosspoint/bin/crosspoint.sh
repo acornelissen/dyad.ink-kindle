@@ -11,7 +11,7 @@
 # turns Wi-Fi off (CrossPoint turns it on for File Transfer) and opens the
 # firewall for the file transfer ports.
 #
-# Leave CrossPoint: Home > "Exit CrossPoint..." (it asks first).
+# Leave CrossPoint: Home > Power > "Exit to Kindle" (it asks first).
 #
 # Options: --show-log prints the end of the last log on screen; --verbose
 # logs every touch; --foreground (Library scriptlets) runs without detaching.
