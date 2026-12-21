@@ -7,6 +7,7 @@
 //   - power key and cover = sleep; kernel suspend and wake
 //     (kindleSleepUntilWake);
 //   - the idle main-loop wait (kindleIdleWait) and the power log hooks;
+//   - bare Oasis 3: the 180-degree auto flip (setUpAutoFlip, pollAutoFlip);
 //   - hooks the patched firmware calls: kindleSetActivity, kindleRequestExit,
 //     and on a bare system kindleBare, kindleRequestRestart,
 //     kindleRequestBootStock.
@@ -18,6 +19,7 @@
 #include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include "KindleCoverGpio.h"
+#include "KindleFlip.h"
 #include "KindleInput.h"
 #include "KindleNet.h"
 #include "KindlePowerLog.h"
@@ -926,6 +928,103 @@ static bool screensaverFlagStale() {
   return true;
 }
 
+// Bare Oasis 3: the Kindle held turned round, buttons on the left (see
+// KindleFlip.h). Shown turned by 180 degrees; touches turned back here, the
+// page keys swapped in KindleInput.
+static bool autoFlipOn = false;
+static bool autoFlipped = false;
+static std::string accelPath;
+static kindle_flip::Tracker flipTracker;
+static int flipSaved = -1;  // what the state file holds: 0, 1, -1 unknown
+
+static void applyFlip(bool flipped) {
+  autoFlipped = flipped;
+  kindle_screen::setFlipped(flipped);
+  kindle_input::setPageKeysFlipped(flipped);
+  // Kept across the wake restart and Home > Restart (same environment), and
+  // across launches in the data folder (the working directory).
+  setenv("CPK_AUTO_FLIP_STATE", flipped ? "1" : "0", 1);
+  if (flipSaved != (flipped ? 1 : 0)) {
+    if (kindle_flip::writeState(kindle_flip::kStateFile, flipped)) {
+      flipSaved = flipped ? 1 : 0;
+    } else {
+      static bool logged = false;
+      if (!logged)
+        std::fprintf(stderr, "[kindle] auto flip: cannot save the state in %s\n",
+                     kindle_flip::kStateFile);
+      logged = true;
+    }
+  }
+}
+
+// At start-up (and the restart after a wake), before the first frame:
+// CPK_AUTO_FLIP=0|1 (environment only; default on for a bare Oasis 3), the
+// sensor, and the state now (the sensor if decisive, else the last state).
+static void setUpAutoFlip() {
+  const int setting = kindle_flip::parseSwitch(std::getenv("CPK_AUTO_FLIP"));
+  if (setting == -2)
+    std::fprintf(stderr, "[kindle] CPK_AUTO_FLIP is not 0 or 1; using the default\n");
+  const bool on = setting >= 0 ? setting == 1
+                               : kindle_system::bare() &&
+                                     std::strcmp(kindle_screen::deviceName(), "Oasis 3") == 0;
+  if (!on) {
+    std::fprintf(stderr, "[kindle] auto flip: off\n");
+    return;
+  }
+  const char *testPath = std::getenv("CPK_TEST_ACCEL_PATH");
+  const bool testing = testPath && *testPath;
+  if (testing) {
+    if (testPath[0] != '/') {
+      std::fprintf(stderr, "[kindle] auto flip: off (CPK_TEST_ACCEL_PATH is not absolute)\n");
+      return;
+    }
+    accelPath = testPath;
+  } else {
+    accelPath = kindle_flip::findSensorValuePath();
+  }
+  if (accelPath.empty()) {
+    std::fprintf(stderr, "[kindle] auto flip: off (no %s accelerometer)\n",
+                 kindle_flip::kSensorName);
+    return;
+  }
+  flipSaved = kindle_flip::readState(kindle_flip::kStateFile);
+  const int passed = kindle_flip::parseSwitch(std::getenv("CPK_AUTO_FLIP_STATE"));
+  const bool last = passed >= 0 ? passed == 1 : flipSaved == 1;
+  kindle_flip::Reading r;
+  const bool have = kindle_flip::readValue(accelPath.c_str(), r);
+  const bool flipped = kindle_flip::initialFlipped(have ? &r : nullptr, last);
+  const bool decisive = have && kindle_flip::poseFromY(r.y) != kindle_flip::Pose::Unsure;
+  flipTracker = kindle_flip::Tracker(flipped);
+  autoFlipOn = true;
+  applyFlip(flipped);
+  std::fprintf(stderr, "[kindle] auto flip: on, %s (%s); %s (%s)\n",
+               testing ? "test path, CPK_TEST_ACCEL_PATH" : accelPath.c_str(),
+               kindle_flip::kSensorName, flipped ? "turned round" : "upright",
+               decisive ? "sensor" : have ? "sensor undecided, last state" : "no reading, last state");
+}
+
+// HalGPIO::update(), twice a second while awake (never while asleep: the
+// sleep loop does not come here). Not while a finger or a page key is down,
+// so its release is read the same way round as its press.
+static void pollAutoFlip() {
+  if (!autoFlipOn || quitRequested.load())
+    return;
+  if (touchState.down || syntheticButtonDown[HalGPIO::BTN_UP] ||
+      syntheticButtonDown[HalGPIO::BTN_DOWN] || pageKeyReleasesPending())
+    return;
+  static unsigned long lastRead = 0;
+  if (lastRead != 0 && millis() - lastRead < 500)
+    return;
+  lastRead = std::max<unsigned long>(1, millis());
+  kindle_flip::Reading r;
+  const bool have = kindle_flip::readValue(accelPath.c_str(), r);
+  if (!flipTracker.sample(have ? &r : nullptr))
+    return;
+  applyFlip(flipTracker.flipped());
+  std::fprintf(stderr, "[kindle] auto flip: %s\n",
+               flipTracker.flipped() ? "turned round" : "upright");
+}
+
 static void pollKindleTouch() {
   if (screensaverFlagStale())
     kindle_screen::redrawLast();
@@ -951,7 +1050,12 @@ static void pollKindleTouch() {
   }
   for (const auto &ev : events) {
     float nx = 0.0f, ny = 0.0f;
-    panelToLogical(ev.u, ev.v, nx, ny);
+    // Kindle turned round (auto flip): the image is turned by 180 degrees
+    // on the panel, so the touch is turned back first.
+    float u = ev.u, v = ev.v;
+    if (autoFlipped)
+      kindle_flip::flipTouch(u, v);
+    panelToLogical(u, v, nx, ny);
     switch (ev.type) {
     case kindle_input::Event::Type::Down:
       beginTouch(nx, ny);
@@ -1103,6 +1207,7 @@ void HalGPIO::begin() {
     kindleWokeAt = std::max<unsigned long>(1, millis());
     std::fprintf(stderr, "[kindle] wake restart: power presses ignored for 3 s\n");
   }
+  setUpAutoFlip();
   kindle_input::Orientation quirks;
   kindle_screen::touchQuirks(quirks.swapAxes, quirks.mirrorX, quirks.mirrorY);
   if (!kindle_input::begin(quirks) && !std::getenv("CPK_FAKE_FB")) {
@@ -1182,6 +1287,7 @@ void HalGPIO::update() {
     releasedThisFrame[HalGPIO::BTN_POWER] = true;
   }
   releasePendingPageKeys();
+  pollAutoFlip();
   if (coverPressPending && frameNo > coverPressFrame && millis() >= coverHoldUntil) {
     coverPressPending = false;
     syntheticButtonDown[HalGPIO::BTN_POWER] = false;

@@ -43,6 +43,19 @@ edge mode and the two light channels are not yet run on the device.
   `30370000.snvs:snvs-powerkey` and `max77796-key` both report KEY_POWER
   (which one the button uses is not confirmed; both are read);
   `hall_sensor_disp` cover; `bma2x2` accelerometer.
+- Accelerometer (`bma2x2`, Bosch): its input device's sysfs `value`
+  (`/sys/devices/virtual/input/input6/value` on the unit measured; the
+  number may differ, so CrossPoint finds it by `name`) reads "x y z", about
+  1024 per g, live even with `enable` = 0 (read under the stock system).
+  Measured: buttons on the right, held to read: y = +780..+850 (z
+  550..640); turned round, buttons on the left: y = -915..-935 (z
+  470..540); flat, screen up: y about -10, z about 1025. Bare auto flip
+  (`src/KindleFlip.h`, `CPK_AUTO_FLIP`): y >= +400 normal, y <= -400 turned
+  round, else no change; two readings in a row, twice a second while awake.
+  Turned round, the frame is sent turned by 180 degrees, touches are turned
+  back before the panel mapping, and KEY_PAGEUP becomes next (the lower
+  button). CrossPoint never writes the sensor's files. Not yet run on the
+  device (emulated only; the values may be dead in bare mode).
 - Cover: `hall_sensor_disp` (`/dev/input/event2`), EV_SW only, switch bits
   `1` (SW_LID); interrupt `gpio-mxc 22 Edge`. No sysfs `hall_detect` (the
   sysfs search finds nothing), so CrossPoint reads this device, found by

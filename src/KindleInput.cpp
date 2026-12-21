@@ -17,6 +17,7 @@
 #include <ctime>
 #include <string>
 
+#include "KindleFlip.h"
 #include "KindleSystem.h"
 
 namespace kindle_input {
@@ -50,6 +51,7 @@ struct KeyDevice {
 };
 std::vector<KeyDevice> keyDevices;
 bool pageKeysSwapped = false;  // CPK_PAGE_KEYS_SWAP=1: PAGEUP is next
+bool pageKeysFlipped = false;  // the Kindle is turned round (setPageKeysFlipped)
 input_absinfo absX{}, absY{};
 bool multiTouch = false;
 Orientation orient;
@@ -384,7 +386,8 @@ void openKeyDevices() {
 }
 
 // One key event: the power key, or a page-turn button (KEY_PAGEDOWN = next
-// page unless CPK_PAGE_KEYS_SWAP=1). Auto-repeat of page keys is ignored.
+// page unless CPK_PAGE_KEYS_SWAP=1; the Kindle turned round swaps them
+// again). Auto-repeat of page keys is ignored.
 void handleKey(const input_event& e, std::vector<Event>& out) {
   if (e.type != EV_KEY) return;
   if (e.code == KEY_POWER) {
@@ -396,7 +399,7 @@ void handleKey(const input_event& e, std::vector<Event>& out) {
     return;
   }
   if ((e.code != KEY_PAGEUP && e.code != KEY_PAGEDOWN) || e.value == 2) return;
-  const bool next = (e.code == KEY_PAGEDOWN) != pageKeysSwapped;
+  const bool next = kindle_flip::keyIsNext(e.code == KEY_PAGEDOWN, pageKeysSwapped, pageKeysFlipped);
   if (debugTouch())
     std::fprintf(stderr, "[kindle] page key %d %s: %s page\n", e.code, e.value ? "down" : "up",
                  next ? "next" : "previous");
@@ -767,6 +770,41 @@ void poll(std::vector<Event>& out) {
     e.value = 0;
     handleKey(e, out);
   }
+  // Tests: CPK_TEST_TOUCH=<ms>:<u>:<v>[,...] puts one finger down that many
+  // ms after start at panel point (u, v), each 0..1 as the touch controller
+  // would report it (before any flip), and lifts it 100 ms later, through
+  // the same path as a real touch (HalGPIO's flip and panel mapping).
+  struct TestTouch {
+    long at;
+    float u, v;
+    int stage;  // 0 waiting, 1 down, 2 done
+  };
+  static std::vector<TestTouch> testTouches = [] {
+    std::vector<TestTouch> touches;
+    const char* v = std::getenv("CPK_TEST_TOUCH");
+    long ms = 0;
+    float u = 0, w = 0;
+    int used = 0;
+    while (v && std::sscanf(v, "%ld:%f:%f%n", &ms, &u, &w, &used) == 3) {
+      if (ms >= 0 && u >= 0.0f && u <= 1.0f && w >= 0.0f && w <= 1.0f)
+        touches.push_back({ms, u, w, 0});
+      v += used;
+      if (*v != ',') break;
+      ++v;
+    }
+    return touches;
+  }();
+  for (auto& t : testTouches) {
+    const long elapsed = static_cast<long>(nowMs() - startMs);
+    if (t.stage == 0 && elapsed >= t.at) {
+      t.stage = 1;
+      std::fprintf(stderr, "[kindle] test: touch down at %.4f,%.4f\n", t.u, t.v);
+      out.push_back({Event::Type::Down, t.u, t.v});
+    } else if (t.stage == 1 && elapsed >= t.at + 100) {
+      t.stage = 2;
+      out.push_back({Event::Type::Up, t.u, t.v});
+    }
+  }
   if (fd < 0) return;
   input_event evs[64];
   for (;;) {
@@ -776,6 +814,8 @@ void poll(std::vector<Event>& out) {
     for (size_t i = 0; i < count; ++i) handle(evs[i], out);
   }
 }
+
+void setPageKeysFlipped(bool flipped) { pageKeysFlipped = flipped; }
 
 void end() {
   releasePens();

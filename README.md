@@ -117,6 +117,17 @@ A summary of everything changed on top of CrossPoint and its simulator.
 - The page-turn buttons turn pages (and move through menus). They are found
   by capability, not by model. `CPK_PAGE_KEYS_SWAP=1` swaps them for the
   other hand.
+- Bare Oasis 3: turn the Kindle round for the other hand (buttons on the
+  left) and everything turns with it, as on the stock reader: the screen
+  (every screen, one full refresh), the touch and the buttons (the lower
+  one is always the next page). The `bma2x2` accelerometer decides, read
+  twice a second while awake: buttons up the right side = normal, turned
+  round = flipped, flat or on its side = no change; a change needs two
+  readings in a row. CrossPoint starts the right way up (and after a wake),
+  and remembers the last state in `.kindle-flip` in its data folder for
+  when it starts flat. `CPK_AUTO_FLIP=0` turns it off (environment only,
+  never from `crosspoint.conf`). The Reading Orientation setting still works
+  on top of it.
 
 **Bare system (no Amazon userspace)**
 - `bin/crosspoint-bare.sh` runs CrossPoint on Kindle hardware with no
@@ -346,7 +357,8 @@ Remove the `#` to turn one on.
 | --- | --- |
 | `kual/crosspoint/` | The KUAL extension. `bin/crosspoint.sh` pauses the Kindle UI (SIGSTOP on `cvm` and `awesome`; only `awesome` on a Kindle with no power key device, stops the status bar, disables pillow, sets `preventScreenSaver`), turns Wi-Fi off, opens ports 80, 81, UDP 8134 (Calibre) and UDP 5353 (mDNS, `crosspoint.local`), runs CrossPoint, gives the Kindle UI back if no first screen shows within 45 s, and undoes everything on exit. `bin/powerlog.sh` is the stock-reader power log. |
 | `src/simulator_main.cpp` | Entry point: the simulator's frame loop without SDL. |
-| `src/KindleScreen.*` | Scales the firmware buffer up (bilinear), rotates it onto the portrait panel, finds the changed rectangle, copies it into `/dev/fb0` and refreshes it through FBInk. |
+| `src/KindleScreen.*` | Scales the firmware buffer up (bilinear), rotates it onto the portrait panel (turned by 180 degrees when the Oasis 3 is held turned round), finds the changed rectangle, copies it into `/dev/fb0` and refreshes it through FBInk. |
+| `src/KindleFlip.h` | Bare Oasis 3 auto flip: accelerometer reading, when to flip, the page-key and touch flips. |
 | `src/KindleGeometry.h` | Zoom: the size of the buffer the firmware draws into. |
 | `src/HalDisplay.cpp` | The simulator's display HAL, now feeding `KindleScreen`. Sends B/W + gray as one refresh. |
 | `src/KindleInput.*` | Reads the touchscreen (evdev multitouch A/B or single-touch) and power key. Two-finger tap = Home. |
@@ -446,6 +458,14 @@ To release by hand instead: build, run `tools/package.sh`, and attach
 
   ```sh
   g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o /tmp/kcg && /tmp/kcg
+  ```
+
+- **Auto flip unit test** (Oasis 3: the accelerometer reading and its
+  limits, thresholds and the two-reading rule, page keys in both holds,
+  touch flip against the image flip, the state file, the sensor search):
+
+  ```sh
+  g++ -std=c++17 -Isrc tests/kindle_flip_test.cpp -o /tmp/kfl && /tmp/kfl
   ```
 
 - **Suspend command unit test** (`CPK_SUSPEND_CMD` checks and how the

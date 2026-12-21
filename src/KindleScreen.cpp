@@ -3,6 +3,7 @@
 #include <fbink.h>
 
 #include "EInkDisplay.h"
+#include "KindleFlip.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -51,6 +52,9 @@ std::vector<uint8_t> panel;      // frame being built
 std::vector<uint8_t> onScreen;   // what we last sent to the EPDC
 bool haveOnScreen = false;
 WFM_MODE_INDEX_T fastWaveform = WFM_GL16;
+// Kindle: the Kindle is held turned round (bare Oasis 3 auto flip): every
+// frame goes to the panel turned by 180 degrees (see setFlipped).
+bool flipped = false;
 
 // Test mode: CPK_FAKE_FB=<dir> writes each refresh as <dir>/frame-NNNN.pgm
 // instead of driving /dev/fb0 (for running under qemu-arm on a PC).
@@ -325,6 +329,7 @@ void present(const uint8_t* gray, Mapping mapping, Waveform waveform) {
   std::lock_guard<std::mutex> lock(screenMutex);
   if (!fbMem) return;
   buildPanel(gray, mapping);
+  if (flipped) kindle_flip::rotate180(panel.data(), panW, panH);
   // First frame: flash the whole panel so nothing of the Kindle UI survives.
   if (!haveOnScreen) waveform = Waveform::Full;
   Rect r{};
@@ -386,6 +391,20 @@ bool redrawLast() {
   copyToFramebuffer(r);
   sendRefresh(r, Waveform::Full);
   return true;
+}
+
+void setFlipped(bool on) {
+  std::lock_guard<std::mutex> lock(screenMutex);
+  if (on == flipped) return;
+  flipped = on;
+  if (!fbMem || !haveOnScreen) return;
+  // The frame on the panel, turned round, with one full flash. Turning is
+  // its own inverse, so onScreen stays "what the panel shows".
+  kindle_flip::rotate180(onScreen.data(), panW, panH);
+  panel = onScreen;
+  const Rect r{0, 0, panW, panH};
+  copyToFramebuffer(r);
+  sendRefresh(r, Waveform::Full);
 }
 
 void touchQuirks(bool& swapAxes, bool& mirrorX, bool& mirrorY) {

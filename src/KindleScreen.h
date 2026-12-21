@@ -46,6 +46,11 @@ void present(const uint8_t* gray, Mapping mapping, Waveform waveform);
 // Returns whether it redrew.
 bool redrawLast();
 
+// Kindle (bare Oasis 3 auto flip): when on, every frame is sent to the panel
+// turned by 180 degrees. A change re-sends the frame on the panel, turned,
+// with one full flash (nothing before the first frame). Thread-safe.
+void setFlipped(bool on);
+
 // Touch axis quirks FBInk knows for this Kindle model.
 void touchQuirks(bool& swapAxes, bool& mirrorX, bool& mirrorY);
 

@@ -3,7 +3,8 @@
 //
 // Reads the multitouch evdev device directly (protocol A or B, or single-touch
 // ABS_X/ABS_Y) and turns it into a small set of events in portrait panel
-// coordinates normalized to 0..1. Keys: the power key (every device that has
+// coordinates normalized to 0..1 (as the touch controller reports them: the
+// auto flip is applied by HalGPIO). Keys: the power key (every device that has
 // one) and page-turn buttons (KEY_PAGEUP = previous, KEY_PAGEDOWN = next;
 // CPK_PAGE_KEYS_SWAP=1 swaps them for the other hand). Gestures that have no hardware button on the
 // Paperwhite are synthesized here:
@@ -45,6 +46,9 @@ bool hasPowerKey();
 // Blocks until the touchscreen, a key device or the cover switch has an event to read, or
 // timeoutMs pass (a signal also ends the wait). Events are left queued.
 void waitForInput(int timeoutMs);
+// The Kindle is held turned round (bare Oasis 3 auto flip): the page-turn
+// buttons swap, on top of CPK_PAGE_KEYS_SWAP. Applies to the next key event.
+void setPageKeysFlipped(bool flipped);
 // Releases the grab so the Kindle UI gets touches again.
 void end();
 

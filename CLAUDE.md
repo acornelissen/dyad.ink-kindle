@@ -31,6 +31,7 @@ g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o /t
 g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o /tmp/kst && /tmp/kst
 g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o /tmp/klt && /tmp/klt
 g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o /tmp/kcg && /tmp/kcg
+g++ -std=c++17 -Isrc tests/kindle_flip_test.cpp -o /tmp/kfl && /tmp/kfl
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -62,7 +63,10 @@ the process after the wake), `CPK_TEST_POWER_TAP_MS`,
 `CPK_TEST_BACKLIGHT_ROOT` (a folder used as /sys/class/backlight/, with
 `CPK_FAKE_DEVICE="Oasis 3"` for that model's light layout),
 `CPK_TEST_IP_DELAY_MS`, `CPK_POWER_LOG_SEC`, `CPK_TEST_KEYS` (key taps through
-the real key path, e.g. `12000:109` = next page at 12 s).
+the real key path, e.g. `12000:109` = next page at 12 s), `CPK_TEST_TOUCH`
+(one-finger taps in raw *panel* coordinates 0..1 through the real touch
+path, so the auto flip applies, e.g. `8000:0.7:0.637`),
+`CPK_TEST_ACCEL_PATH` (the accelerometer's value file for the auto flip).
 
 CI: `.github/workflows/build.yml` runs the steps above on every push (setup,
 build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package); a `v*` tag matching
@@ -99,7 +103,11 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   on this panel. Two were found (`HalDisplay::drawImage`, `DirectPixelWriter`).
 - The buffer-to-panel mapping is fixed (`HalDisplay.cpp panelMapping`, always
   RotateCW); the firmware rotates content itself. `HalGPIO.cpp
-  panelToLogical()` must stay its exact inverse for each orientation.
+  panelToLogical()` must stay its exact inverse for each orientation. The
+  bare Oasis 3 auto flip sits outside both: `KindleScreen` turns the built
+  panel image by 180 degrees (`kindle_flip::rotate180`) and `pollKindleTouch`
+  turns the touch back (`flipTouch`) before `panelToLogical()`, so the pair
+  stays exact in both states (`tests/kindle_flip_test.cpp`).
 - Pages are presented once: the B/W base only records the requested refresh
   mode and the gray pass presents base plus grays together.
   `cleanupGrayscaleBuffers()` must still present a pending base if the gray
@@ -198,7 +206,27 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 - Page-turn buttons: any device with KEY_PAGEUP/KEY_PAGEDOWN
   (`classifyKeys`), previous = `BTN_UP`, next = `BTN_DOWN` (the firmware's
   side buttons: PageBack/PageForward in the reader). A release in the same
-  poll as its press waits a frame. `CPK_PAGE_KEYS_SWAP=1` swaps them.
+  poll as its press waits a frame. `CPK_PAGE_KEYS_SWAP=1` swaps them; the
+  auto flip swaps them again (`kindle_flip::keyIsNext`).
+- Auto flip (`src/KindleFlip.h`; `setUpAutoFlip`/`pollAutoFlip` in
+  HalGPIO.cpp): on a bare Oasis 3 (`CPK_AUTO_FLIP=0|1`, environment only,
+  default on there and off elsewhere, where nothing changes) the whole UI
+  turns by 180 degrees when the Kindle is held with the buttons on the left.
+  The `bma2x2` input device is found by `name` under /sys/class/input (real
+  folder under /sys/devices/), its `value` read bounded and strictly parsed
+  ("x y z", each -32768..32767; anything else = no reading), never written.
+  y >= +400 normal, y <= -400 turned round, else keep; a change needs two
+  readings in a row, sampled at most twice a second from `HalGPIO::update()`
+  and never while a finger or a page key is down (so a release maps like its
+  press) or asleep. A change re-sends the frame on the panel, turned, with
+  one full refresh (`kindle_screen::setFlipped`); later frames, `redrawLast`
+  and the frozen "Restarting into the stock Kindle…" frame are built turned.
+  Start-up and the wake restart take a decisive reading before the first
+  frame, else the last state: `CPK_AUTO_FLIP_STATE` (set by CrossPoint
+  itself, so it crosses both restarts) or `.kindle-flip` ("0"/"1") in the
+  data folder. The bare launcher refuses both variables from
+  crosspoint.conf. Scripted input (`CROSSPOINT_SIM_INPUT_SCRIPT`) is in
+  logical pixels and is not flipped; use `CPK_TEST_TOUCH` for panel taps.
 
 ## Sleep, power, Wi-Fi
 
