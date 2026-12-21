@@ -734,6 +734,13 @@ static constexpr float kTopStripFrac = 1.0f / 12.0f;
 static unsigned long frameNo = 0;
 static bool coverPressPending = false;  // see pollCover()
 static unsigned long coverPressFrame = 0;
+// Edge mode: this sleep was started by a cover event (see kindleSleepUntilWake).
+static bool sleepFromCover = false;
+// Edge mode: the cover's power press is held until this millis() (or until
+// the sleep starts), since the firmware ignores sleep requests for 2 s
+// after setup (allowSleepAt) and a close just after a wake must not be lost.
+static constexpr unsigned long kCoverHoldMs = 5000;
+static unsigned long coverHoldUntil = 0;
 static void pollCover();
 static void chooseCoverSource();
 static void pollKindleScreensaver();
@@ -939,6 +946,8 @@ static void pollKindleTouch() {
       break;
     case kindle_input::Event::Type::PowerDown:
       // Just woke up: extra presses from waking must not send it back to sleep.
+      // (Not the cover: its events only have the 1 s debounce from the wake,
+      // so a real close in these 3 s still sleeps; see pollCover.)
       if (kindleWokeAt && millis() - kindleWokeAt < 3000) {
         std::fprintf(stderr, "[kindle] power press ignored (just woke)\n");
         break;
@@ -951,6 +960,7 @@ static void pollKindleTouch() {
       buttonPressTime[HalGPIO::BTN_POWER] = std::max<uint32_t>(1, SDL_GetTicks() - 600);
       powerPressFrame = frameNo;
       powerReleasePending = false;
+      sleepFromCover = false;
       break;
     case kindle_input::Event::Type::PowerUp:
       if (!syntheticButtonDown[HalGPIO::BTN_POWER])
@@ -1143,7 +1153,7 @@ void HalGPIO::update() {
     releasedThisFrame[HalGPIO::BTN_POWER] = true;
   }
   releasePendingPageKeys();
-  if (coverPressPending && frameNo > coverPressFrame) {
+  if (coverPressPending && frameNo > coverPressFrame && millis() >= coverHoldUntil) {
     coverPressPending = false;
     syntheticButtonDown[HalGPIO::BTN_POWER] = false;
     releasedThisFrame[HalGPIO::BTN_POWER] = true;
@@ -1370,12 +1380,14 @@ static double suspendedSeconds() {
   return (boot.tv_sec - mono.tv_sec) + (boot.tv_nsec - mono.tv_nsec) / 1e9;
 }
 
-// Seconds since boot, suspended time included.
-static double bootSeconds() {
-  timespec boot{};
-  clock_gettime(CLOCK_BOOTTIME, &boot);
-  return boot.tv_sec + boot.tv_nsec / 1e9;
+static double clockSeconds(clockid_t clock) {
+  timespec t{};
+  clock_gettime(clock, &t);
+  return t.tv_sec + t.tv_nsec / 1e9;
 }
+
+// Seconds since boot, suspended time included (as far as the kernel counts it).
+static double bootSeconds() { return clockSeconds(CLOCK_BOOTTIME); }
 
 // Cover (hall sensor): 1 = magnet present = cover closed. The PW3 exposes it
 // as /sys/devices/system/wario_hall/wario_hall0/hall_detect; other models use
@@ -1415,6 +1427,10 @@ static int coverClosed() {
   }
   return value < 0 ? -1 : (value ? 1 : 0);
 }
+
+// True when the cover is the lid switch input device read in edge mode
+// (kindle_input::coverEvents): its reported state is never used.
+static bool coverEdges() { return hallPath().empty() && kindle_input::coverEdgeMode(); }
 
 // Kindle: where the cover state comes from, chosen once at start-up and
 // logged: the hall sensor's sysfs file where there is one (PW3, Scribe), else
@@ -1507,12 +1523,23 @@ static double suspendByCommand(const char *cmd) {
     std::fprintf(stderr, "[kindle] CPK_SUSPEND_CMD refused (%s); soft sleep\n", problem);
     return -1;
   }
-  const double before = suspendedSeconds();
+  const double suspendedBefore = suspendedSeconds();
+  const double wallBefore = clockSeconds(CLOCK_REALTIME);
+  const double bootBefore = clockSeconds(CLOCK_BOOTTIME);
+  const double monoBefore = clockSeconds(CLOCK_MONOTONIC);
   kindlePowerLogNote("going to sleep");
   const auto irqBefore = readInterrupts();
   std::fprintf(stderr, "[kindle] running CPK_SUSPEND_CMD\n");
   const int rc = kindle_suspend::runCommand(cmd);
-  const double slept = suspendedSeconds() - before;
+  const double wall = clockSeconds(CLOCK_REALTIME) - wallBefore;
+  // On the Oasis 3 (kernel 4.1.15) the kernel's own suspended time
+  // (BOOTTIME - MONOTONIC) came out at 2-3 s for sleeps of 17 s and more by
+  // the wall clock, so all clocks are logged and the wall clock is reported.
+  std::fprintf(stderr,
+               "[kindle] CPK_SUSPEND_CMD took %.1f s by the wall clock, %.1f s CLOCK_BOOTTIME, "
+               "%.1f s CLOCK_MONOTONIC; kernel suspended time %.1f s\n",
+               wall, clockSeconds(CLOCK_BOOTTIME) - bootBefore,
+               clockSeconds(CLOCK_MONOTONIC) - monoBefore, suspendedSeconds() - suspendedBefore);
   if (rc != 0) {
     std::fprintf(stderr, "[kindle] CPK_SUSPEND_CMD failed (exit %d); soft sleep\n", rc);
     return -1;
@@ -1520,9 +1547,11 @@ static double suspendByCommand(const char *cmd) {
   std::fprintf(stderr, "[kindle] CPK_SUSPEND_CMD done (exit 0)\n");
   logInterruptChanges(irqBefore);
   kindlePowerLogNote("woke up");
-  // Two clock reads apart, "no time suspended" can come out a hair below 0,
-  // which would read as a failure.
-  return std::max(0.0, slept);
+  // Only logged: the re-suspend gap uses CLOCK_BOOTTIME, which never runs
+  // backwards. The wall clock can be set while the program runs (e.g. by
+  // NTP once Wi-Fi is back), so it is not trusted for anything else, and a
+  // negative value would read as a failure.
+  return std::max(0.0, wall);
 }
 
 // Suspend the SoC directly: write "mem" to /sys/power/state. Blocks until a
@@ -1581,19 +1610,30 @@ static double suspendOnce() {
 // With the cover still closed and no press, it suspends again; with
 // CPK_SUSPEND_CMD at most once every kResuspendGapSec (each suspend there
 // takes Wi-Fi down and up), waiting on the sleep screen in between.
+// The lid switch in edge mode (coverEdges) has no state to read: any cover
+// event while asleep is a wake, and "still closed" means the cover started
+// this sleep and no key press or cover event came since.
 static constexpr double kResuspendGapSec = 10.0;
 
 // Soft sleep: the sleep screen stays up until a power press or the cover
 // opening (or quit), or until ms pass (ms < 0: no limit). True when woken.
 static bool waitOnSleepScreen(long ms) {
   const unsigned long start = millis();
-  int lastCover = coverClosed();
+  const bool edges = coverEdges();
+  int lastCover = edges ? -1 : coverClosed();
   while (ms < 0 || millis() - start < static_cast<unsigned long>(ms)) {
     if (quitRequested.load())
       return true;
     if (kindle_input::waitForPowerPress(250)) {
       std::fprintf(stderr, "[kindle] woken (power key)\n");
       return true;
+    }
+    if (edges) {
+      if (kindle_input::coverEvents() > 0) {
+        std::fprintf(stderr, "[kindle] woken (cover event)\n");
+        return true;
+      }
+      continue;
     }
     const int cover = coverClosed();
     if (lastCover == 1 && cover == 0) {
@@ -1605,8 +1645,8 @@ static bool waitOnSleepScreen(long ms) {
   return false;
 }
 
-static void kindleSleepUntilWake() {
-  std::fprintf(stderr, "[kindle] going to sleep\n");
+static void kindleSleepUntilWake(bool fromCover) {
+  std::fprintf(stderr, "[kindle] going to sleep%s\n", fromCover ? " (cover)" : "");
   // Let the panel finish drawing the sleep screen before the EPDC loses
   // power, then drop the press (and release) that started the sleep.
   delay(1500);
@@ -1614,9 +1654,16 @@ static void kindleSleepUntilWake() {
 
   int spurious = 0;
   double lastStart = -1;  // bootSeconds() when the last suspend began
+  const bool edges = coverEdges();
   for (;;) {
     if (quitRequested.load())
       return;
+    // Edge mode: the cover moved again since the sleep began (e.g. opened
+    // right after closing, past the debounce time): that is a wake.
+    if (edges && kindle_input::coverEvents() > 0) {
+      std::fprintf(stderr, "[kindle] woken (cover event before suspending)\n");
+      return;
+    }
     if (lastStart >= 0 && suspendCommand()) {
       const double wait = kResuspendGapSec - (bootSeconds() - lastStart);
       if (wait > 0) {
@@ -1637,6 +1684,21 @@ static void kindleSleepUntilWake() {
     }
     // Resumed after a real suspend. Find out why.
     const bool key = kindle_input::waitForPowerPress(300);
+    if (edges) {
+      // Edge mode: a key press or any cover event is the user. Neither: a
+      // spurious wake (e.g. a timer); back to sleep if the cover started
+      // this sleep, as the cover is then still closed.
+      const int events = kindle_input::coverEvents();
+      std::fprintf(stderr, "[kindle] resumed after %.0f s (key=%d cover events=%d)\n", slept,
+                   key ? 1 : 0, events);
+      if (!key && events == 0 && fromCover && (suspendCommand() || ++spurious < 50)) {
+        std::fprintf(stderr, "[kindle] no key and no cover event: suspending again\n");
+        continue;
+      }
+      std::fprintf(stderr, "[kindle] woken (%s)\n",
+                   key ? "power key" : events > 0 ? "cover event" : "resume");
+      return;
+    }
     const int cover = coverClosed();
     std::fprintf(stderr, "[kindle] resumed after %.0f s suspended (key=%d cover=%d)\n",
                  slept, key ? 1 : 0, cover);
@@ -1739,6 +1801,20 @@ static void pollCover() {
   // powerd handles the cover itself where it owns sleep (see powerdOwnsSleep).
   if (powerdOwnsSleep())
     return;
+  if (coverEdges()) {
+    // Edge mode: any cover event while awake means it was closed.
+    if (kindle_input::coverEvents() > 0) {
+      std::fprintf(stderr, "[kindle] cover event while awake: sleeping\n");
+      pressedThisFrame[HalGPIO::BTN_POWER] = true;
+      syntheticButtonDown[HalGPIO::BTN_POWER] = true;
+      buttonPressTime[HalGPIO::BTN_POWER] = std::max<uint32_t>(1, SDL_GetTicks() - 600);
+      coverPressPending = true;
+      coverPressFrame = frameNo;
+      coverHoldUntil = millis() + kCoverHoldMs;
+      sleepFromCover = true;
+    }
+    return;
+  }
   static unsigned long lastRead = 0;
   static int last = -2;
   if (!hallPath().empty()) {
@@ -1766,13 +1842,16 @@ void HalGPIO::startDeepSleep() {
     quitRequested.store(true);
     return;
   }
+  const bool fromCover = sleepFromCover;
+  sleepFromCover = false;
   if (powerdOwnsSleep()) {
     powerdSleepUntilWake();
   } else {
-    kindleSleepUntilWake();
+    kindleSleepUntilWake(fromCover);
   }
   if (quitRequested.load())
     return;
+  kindle_input::coverWoke();  // edge mode: cover bounce from the wake is ignored
   // powerd's idle timer kept running while we slept; restart it. (Not where
   // powerd owns sleep: there it must stay free to act on the button.)
   if (!powerdOwnsSleep() && !kindle_system::bare())
@@ -1780,6 +1859,7 @@ void HalGPIO::startDeepSleep() {
   // An ESP32 wakes from deep sleep by rebooting, and the firmware expects
   // exactly that (it reopens the book). Restart this process the same way.
   setenv("CPK_JUST_WOKE", "1", 1);
+  kindle_input::keepCoverForRestart();
   SimulatorLifecycle::rebootAsPowerWake();
 }
 

@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <string>
 
 #include "KindleSystem.h"
@@ -415,12 +416,18 @@ void pollKeys(std::vector<Event>& out) {
   }
 }
 
-// Cover switch (openCover, coverState). Not grabbed: powerd reads it under
-// the Kindle framework, and on a bare system nothing else does.
+// Cover switch (openCover, coverState, coverEvents). Not grabbed: powerd
+// reads it under the Kindle framework, and on a bare system nothing else does.
 int coverFd = -1;
 bool coverFound = false;
-bool coverInverted = false;  // CPK_COVER_INVERT=1: SW_LID 1 = open
+bool coverLevel = false;     // CPK_COVER_LEVEL=1: use the reported state
+bool coverInverted = false;  // CPK_COVER_INVERT=1 (level mode): SW_LID 1 = open
 int coverLast = -1;          // last state reported, for the debug log
+// Edge mode: the event times are CLOCK_MONOTONIC (as nowMs()) when the
+// device accepted EVIOCSCLOCKID, else the time they were read.
+bool coverMonotonic = false;
+bool coverActed = false;     // an event counted, or the Kindle woke
+unsigned long coverActedMs = 0;
 // CPK_TEST_COVER: (ms after openCover, SW_LID value), and the value so far.
 bool coverTesting = false;
 std::vector<std::pair<long, int>> coverTestEvents;
@@ -431,8 +438,71 @@ bool isCoverSwitch(const unsigned long* evBits, const unsigned long* swBits) {
   return testBit(evBits, EV_SW) && testBit(swBits, SW_LID);
 }
 
+bool fdIsCoverSwitch(int f) {
+  unsigned long evBits[EV_MAX / (sizeof(unsigned long) * 8) + 1] = {};
+  unsigned long swBits[SW_MAX / (sizeof(unsigned long) * 8) + 1] = {};
+  return ioctl(f, EVIOCGBIT(0, sizeof(evBits)), evBits) >= 0 &&
+         ioctl(f, EVIOCGBIT(EV_SW, sizeof(swBits)), swBits) >= 0 && isCoverSwitch(evBits, swBits);
+}
+
 // 1 = closed, 0 = open, from the SW_LID value.
 int coverFromLid(bool lid, bool inverted) { return lid != inverted ? 1 : 0; }
+
+// The kernel's SW_LID value, or -1. For the start-up log only in edge mode.
+int reportedLid(int f) {
+  unsigned long swBits[SW_MAX / (sizeof(unsigned long) * 8) + 1] = {};
+  if (ioctl(f, EVIOCGSW(sizeof(swBits)), swBits) < 0) return -1;
+  return testBit(swBits, SW_LID) ? 1 : 0;
+}
+
+unsigned long eventMs(const input_event& e) {
+#ifdef input_event_sec
+  return static_cast<unsigned long>(e.input_event_sec) * 1000UL + e.input_event_usec / 1000;
+#else
+  return static_cast<unsigned long>(e.time.tv_sec) * 1000UL + e.time.tv_usec / 1000;
+#endif
+}
+
+// Edge mode: one SW_LID event at `atMs`. True if it counts.
+bool takeCoverEvent(int value, unsigned long atMs) {
+  const long since = static_cast<long>(atMs - coverActedMs);
+  const bool bounce = coverActed && since < static_cast<long>(kCoverDebounceMs);
+  if (debugTouch()) {
+    if (bounce)
+      std::fprintf(stderr, "[kindle] cover event (SW_LID=%d): ignored, %ld ms after the last\n",
+                   value, since);
+    else
+      std::fprintf(stderr, "[kindle] cover event (SW_LID=%d): counted\n", value);
+  }
+  if (bounce) return false;
+  coverActed = true;
+  coverActedMs = atMs;
+  return true;
+}
+
+// CPK_COVER_KEEP=<fd>:<ms> from the process before the wake restart: the
+// cover device it kept open (-1 = none) and its debounce time (0 = none).
+// Read once and cleared. Anything malformed is ignored.
+void readKeptCover(int& keptFd, unsigned long& keptMs) {
+  keptFd = -1;
+  keptMs = 0;
+  const char* v = std::getenv("CPK_COVER_KEEP");
+  if (!v || !*v) return;
+  char* end = nullptr;
+  errno = 0;
+  const long f = std::strtol(v, &end, 10);
+  if (errno == 0 && end != v && *end == ':') {
+    const char* msText = end + 1;
+    const unsigned long ms = std::strtoul(msText, &end, 10);
+    if (errno == 0 && end != msText && *end == 0) {
+      keptFd = f > STDERR_FILENO && f < 65536 ? static_cast<int>(f) : -1;
+      // Only a time in the last minute (the restart takes seconds).
+      const unsigned long now = nowMs();
+      keptMs = ms > 0 && ms <= now && now - ms < 60000 ? ms : 0;
+    }
+  }
+  unsetenv("CPK_COVER_KEEP");
+}
 
 }  // namespace
 
@@ -440,7 +510,17 @@ bool openCover() {
   static bool tried = false;
   if (tried) return coverFound;
   tried = true;
+  coverLevel = envFlag("CPK_COVER_LEVEL", false);
   coverInverted = envFlag("CPK_COVER_INVERT", false);
+  int keptFd = -1;
+  unsigned long keptMs = 0;
+  readKeptCover(keptFd, keptMs);
+  if (!coverLevel && keptMs > 0) {
+    coverActed = true;
+    coverActedMs = keptMs;
+  }
+  const char* mode = coverLevel ? "level mode (CPK_COVER_LEVEL=1)"
+                                : "edge mode (each change: awake = sleep, asleep = wake)";
   if (const char* v = std::getenv("CPK_TEST_COVER"); v && *v) {
     long ms = 0;
     int lid = 0;
@@ -451,42 +531,67 @@ bool openCover() {
       if (*v != ',') break;
       ++v;
     }
-    // Not again after the wake restart (it would close the cover again).
+    // Not again after the wake restart (it would close the cover again),
+    // unless the test gave events for that process.
     unsetenv("CPK_TEST_COVER");
+    if (const char* after = std::getenv("CPK_TEST_COVER_AFTER_WAKE"); after && *after) {
+      setenv("CPK_TEST_COVER", after, 1);
+      unsetenv("CPK_TEST_COVER_AFTER_WAKE");
+    }
     coverTesting = true;
     coverFound = true;
     coverTestStart = nowMs();
-    coverLast = coverState();
-    std::fprintf(stderr, "[kindle] cover: test events (CPK_TEST_COVER)%s, %s\n",
-                 coverInverted ? ", inverted" : "", coverLast == 1 ? "closed" : "open");
+    if (coverLevel) {
+      coverLast = coverState();
+      std::fprintf(stderr, "[kindle] cover: test events (CPK_TEST_COVER), %s%s, %s\n", mode,
+                   coverInverted ? ", inverted" : "", coverLast == 1 ? "closed" : "open");
+    } else {
+      std::fprintf(stderr, "[kindle] cover: test events (CPK_TEST_COVER), %s\n", mode);
+    }
     return true;
   }
-  for (int i = 0; i < 16; ++i) {
-    const std::string path = "/dev/input/event" + std::to_string(i);
-    const int f = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-    if (f < 0) continue;
-    unsigned long evBits[EV_MAX / (sizeof(unsigned long) * 8) + 1] = {};
-    unsigned long swBits[SW_MAX / (sizeof(unsigned long) * 8) + 1] = {};
-    if (ioctl(f, EVIOCGBIT(0, sizeof(evBits)), evBits) < 0 ||
-        ioctl(f, EVIOCGBIT(EV_SW, sizeof(swBits)), swBits) < 0 || !isCoverSwitch(evBits, swBits)) {
-      close(f);
-      continue;
+  for (int i = -1; i < 16; ++i) {
+    // The device kept open across the wake restart first, then a search.
+    int f = -1;
+    std::string path;
+    if (i < 0) {
+      if (keptFd < 0 || fcntl(keptFd, F_GETFD) < 0 || !fdIsCoverSwitch(keptFd)) continue;
+      f = keptFd;
+      fcntl(f, F_SETFD, FD_CLOEXEC);
+      path = "kept across the wake restart";
+    } else {
+      path = "/dev/input/event" + std::to_string(i);
+      f = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+      if (f < 0) continue;
+      if (!fdIsCoverSwitch(f)) {
+        close(f);
+        continue;
+      }
     }
     char name[128] = "?";
     ioctl(f, EVIOCGNAME(sizeof(name)), name);
     coverFd = f;
     coverFound = true;
-    coverLast = coverState();
-    std::fprintf(stderr, "[kindle] cover: %s (%s), SW_LID%s, %s\n", path.c_str(), name,
-                 coverInverted ? " inverted" : "",
-                 coverLast == 1 ? "closed" : coverLast == 0 ? "open" : "state unknown");
+    if (coverLevel) {
+      coverLast = coverState();
+      std::fprintf(stderr, "[kindle] cover: %s (%s), SW_LID%s, %s, %s\n", path.c_str(), name,
+                   coverInverted ? " inverted" : "", mode,
+                   coverLast == 1 ? "closed" : coverLast == 0 ? "open" : "state unknown");
+    } else {
+      int clock = CLOCK_MONOTONIC;
+      coverMonotonic = ioctl(f, EVIOCSCLOCKID, &clock) == 0;
+      std::fprintf(stderr, "[kindle] cover: %s (%s), SW_LID, %s; reported SW_LID=%d (not used)\n",
+                   path.c_str(), name, mode, reportedLid(f));
+    }
     return true;
   }
   return false;
 }
 
+bool coverEdgeMode() { return coverFound && !coverLevel; }
+
 int coverState() {
-  if (!coverFound) return -1;
+  if (!coverFound || !coverLevel) return -1;
   bool lid = false;
   if (coverTesting) {
     for (auto& e : coverTestEvents) {
@@ -502,15 +607,58 @@ int coverState() {
     input_event junk[16];
     while (read(coverFd, junk, sizeof(junk)) > 0) {
     }
-    unsigned long swBits[SW_MAX / (sizeof(unsigned long) * 8) + 1] = {};
-    if (ioctl(coverFd, EVIOCGSW(sizeof(swBits)), swBits) < 0) return -1;
-    lid = testBit(swBits, SW_LID);
+    const int reported = reportedLid(coverFd);
+    if (reported < 0) return -1;
+    lid = reported == 1;
   }
   const int state = coverFromLid(lid, coverInverted);
   if (state != coverLast && coverLast >= 0 && debugTouch())
     std::fprintf(stderr, "[kindle] cover %s (SW_LID=%d)\n", state ? "closed" : "opened", lid ? 1 : 0);
   coverLast = state;
   return state;
+}
+
+int coverEvents() {
+  if (!coverEdgeMode()) return 0;
+  int counted = 0;
+  if (coverTesting) {
+    for (auto& e : coverTestEvents) {
+      if (e.first < 0 || nowMs() - coverTestStart < static_cast<unsigned long>(e.first)) continue;
+      const unsigned long at = coverTestStart + static_cast<unsigned long>(e.first);
+      e.first = -1;
+      std::fprintf(stderr, "[kindle] test: cover switch %d\n", e.second);
+      if (takeCoverEvent(e.second, at)) ++counted;
+    }
+    return counted;
+  }
+  if (coverFd < 0) return 0;
+  input_event evs[16];
+  for (;;) {
+    const ssize_t n = read(coverFd, evs, sizeof(evs));
+    if (n <= 0) break;
+    const unsigned long readAt = nowMs();
+    for (size_t i = 0; i < static_cast<size_t>(n) / sizeof(input_event); ++i) {
+      if (evs[i].type != EV_SW || evs[i].code != SW_LID) continue;
+      if (takeCoverEvent(evs[i].value, coverMonotonic ? eventMs(evs[i]) : readAt)) ++counted;
+    }
+  }
+  return counted;
+}
+
+void coverWoke() {
+  if (!coverEdgeMode()) return;
+  coverActed = true;
+  coverActedMs = nowMs();
+}
+
+void keepCoverForRestart() {
+  if (!coverEdgeMode()) return;
+  // Without close-on-exec the descriptor stays open in the restarted
+  // process; events queued in it (a close during the restart) stay queued.
+  if (coverFd >= 0) fcntl(coverFd, F_SETFD, 0);
+  char value[48];
+  std::snprintf(value, sizeof(value), "%d:%lu", coverFd, coverActed ? coverActedMs : 0UL);
+  setenv("CPK_COVER_KEEP", value, 1);
 }
 
 bool hasPowerKey() {

@@ -50,15 +50,42 @@ void end();
 
 // Cover switch: an input device with EV_SW and SW_LID (Oasis 3:
 // hall_sensor_disp), found by capability and never grabbed (powerd reads it
-// under the Kindle framework). Linux convention: SW_LID 1 = cover closed;
-// CPK_COVER_INVERT=1 reads it the other way round. Opens it (once); false if
-// there is none. Tests: CPK_TEST_COVER=<ms>:<0|1>[,...] sets SW_LID that many
-// ms after openCover(), as if the device had reported it (no device needed;
-// used by the first process only, not again after the wake restart).
+// under the Kindle framework). Opens it (once); false if there is none.
+//
+// Two modes. Edge mode (default): the reported value is not used at all,
+// because on the Oasis 3 it is not trustworthy (a change while suspended is
+// not reflected, so it ends up inverted, and the value for "open" differed
+// between runs). Each SW_LID event is one physical close or open: while
+// awake it means "sleep", while asleep "wake" (coverEvents). Level mode
+// (CPK_COVER_LEVEL=1), for a switch that reports the truth: Linux
+// convention, SW_LID 1 = cover closed, CPK_COVER_INVERT=1 reads it the other
+// way round (coverState); CPK_COVER_INVERT does nothing in edge mode.
+//
+// Tests: CPK_TEST_COVER=<ms>:<0|1>[,...] reports SW_LID with that value that
+// many ms after openCover(), as if the device had (no device needed; first
+// process only). CPK_TEST_COVER_AFTER_WAKE=<same> is used as CPK_TEST_COVER
+// by the process started after the wake.
 bool openCover();
-// -1 = no cover switch, 0 = open, 1 = closed. Reads the kernel's current
-// state (EVIOCGSW) each time, after draining queued events, so a state
-// missed while suspended cannot linger. Logs changes with CPK_DEBUG_TOUCH.
+// True when a cover switch was found and is read in edge mode.
+bool coverEdgeMode();
+// Level mode: -1 = no cover switch (or edge mode), 0 = open, 1 = closed.
+// Reads the kernel's current state (EVIOCGSW) each time, after draining
+// queued events, so a state missed while suspended cannot linger. Logs
+// changes with CPK_DEBUG_TOUCH.
 int coverState();
+// Edge mode: reads the queued SW_LID events and returns how many count.
+// An event less than kCoverDebounceMs after the last one that counted (or
+// after coverWoke()) is bounce and ignored. Never blocks. CPK_DEBUG_TOUCH
+// logs each event and whether it counted.
+constexpr unsigned long kCoverDebounceMs = 1000;
+int coverEvents();
+// Edge mode: the Kindle just woke (for any reason: on the Oasis 3 a wake by
+// opening the cover shows up as power key events). Cover events in the next
+// kCoverDebounceMs are bounce.
+void coverWoke();
+// Edge mode, just before the wake restart (exec): keeps the cover device
+// open across it, with the debounce time, so a close during the restart is
+// not lost (CPK_COVER_KEEP, read and cleared by the next openCover()).
+void keepCoverForRestart();
 
 }  // namespace kindle_input

@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include <vector>
 #include <cstdio>
+#include <string>
 #include <thread>
 
 using namespace kindle_input;
@@ -205,13 +206,20 @@ int main() {
   }
   std::puts("cover switch choice ok");
 
-  // Cover state through the test hook, which feeds the same state as the
-  // device: closed at once, open after 100 ms; read once per process.
+  // Level mode (CPK_COVER_LEVEL=1) through the test hook, which feeds the
+  // same state as the device: closed at once, open after 100 ms; read once
+  // per process. (Level mode was the only mode before edge mode became the
+  // default; these are the earlier assertions with CPK_COVER_LEVEL=1 added.)
   {
     assert(coverState() == -1);  // nothing opened yet: no cover
+    setenv("CPK_COVER_LEVEL", "1", 1);
     setenv("CPK_TEST_COVER", "0:1,100:0", 1);
+    setenv("CPK_TEST_COVER_AFTER_WAKE", "5:1", 1);
     assert(openCover());
-    assert(std::getenv("CPK_TEST_COVER") == nullptr);  // not replayed after the wake restart
+    // Not replayed after the wake restart; the after-wake events are used instead.
+    assert(std::string(std::getenv("CPK_TEST_COVER")) == "5:1");
+    assert(std::getenv("CPK_TEST_COVER_AFTER_WAKE") == nullptr);
+    assert(!coverEdgeMode());
     assert(coverState() == 1);
     std::this_thread::sleep_for(std::chrono::milliseconds(150));
     assert(coverState() == 0);
@@ -219,7 +227,88 @@ int main() {
     assert(coverState() == 1);
     coverInverted = false;
     assert(openCover() && coverState() == 0);  // a second call opens nothing new
+    assert(coverEvents() == 0);                // level mode has no edge events
+    unsetenv("CPK_COVER_LEVEL");
   }
-  std::puts("cover state ok");
+  std::puts("cover level mode ok");
+
+  // Edge mode (the default): each SW_LID event is one close or open, whatever
+  // its value; events within kCoverDebounceMs of the last one that counted
+  // (or of a wake) are bounce. Times come from the test schedule.
+  {
+    auto schedule = [](std::vector<std::pair<long, int>> events) {
+      coverLevel = false;
+      coverTestEvents = std::move(events);
+      coverTestStart = nowMs();
+      coverActed = false;
+    };
+    auto waitMs = [](int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); };
+    assert(kCoverDebounceMs == 1000);
+
+    schedule({{0, 1}});
+    assert(coverEdgeMode() && coverState() == -1);  // no state in edge mode
+    assert(coverEvents() == 1);                     // a close while awake: counts
+    assert(coverEvents() == 0);                     // read once
+
+    // Stale or inverted values make no difference: "open" twice is two moves.
+    schedule({{0, 0}, {1100, 0}});
+    assert(coverEvents() == 1);
+    waitMs(1150);
+    assert(coverEvents() == 1);
+    coverInverted = true;  // CPK_COVER_INVERT does nothing in edge mode
+    schedule({{0, 1}});
+    assert(coverEvents() == 1);
+    coverInverted = false;
+
+    // Bounce: one close that chatters for 300 ms counts once; a real open
+    // after the debounce time counts again.
+    schedule({{0, 1}, {100, 0}, {300, 1}, {1300, 0}});
+    waitMs(350);
+    assert(coverEvents() == 1);
+    waitMs(1000);
+    assert(coverEvents() == 1);
+
+    // Just woke: an event within the debounce time is bounce from the wake,
+    // a later one (inside the 3 s where power presses are ignored) counts.
+    schedule({{200, 1}, {1200, 0}});
+    coverWoke();
+    waitMs(250);
+    assert(coverEvents() == 0);
+    waitMs(1000);
+    assert(coverEvents() == 1);
+  }
+  std::puts("cover edge mode ok");
+
+  // The debounce time and the device kept across the wake restart
+  // (CPK_COVER_KEEP=<fd>:<ms>); anything malformed is ignored.
+  {
+    int f = 0;
+    unsigned long ms = 0;
+    char v[64];
+    const unsigned long now = nowMs();
+    std::snprintf(v, sizeof(v), "7:%lu", now - 100);
+    setenv("CPK_COVER_KEEP", v, 1);
+    readKeptCover(f, ms);
+    assert(f == 7 && ms == now - 100 && std::getenv("CPK_COVER_KEEP") == nullptr);
+    std::snprintf(v, sizeof(v), "-1:%lu", now - 100);
+    setenv("CPK_COVER_KEEP", v, 1);
+    readKeptCover(f, ms);
+    assert(f == -1 && ms == now - 100);  // test hook: no device, time kept
+    std::snprintf(v, sizeof(v), "2:%lu", now + 60000);  // stderr; a future time
+    setenv("CPK_COVER_KEEP", v, 1);
+    readKeptCover(f, ms);
+    assert(f == -1 && ms == 0);
+    for (const char* bad : {"abc", "7", "7:", "7:12x", ":5", ""}) {
+      setenv("CPK_COVER_KEEP", bad, 1);
+      readKeptCover(f, ms);
+      assert(f == -1 && ms == 0);
+    }
+    // keepCoverForRestart (test hook: no descriptor) passes the time on.
+    coverWoke();
+    keepCoverForRestart();
+    readKeptCover(f, ms);
+    assert(f == -1 && ms == coverActedMs);
+  }
+  std::puts("cover kept across restart ok");
   std::puts("ALL PASS");
 }

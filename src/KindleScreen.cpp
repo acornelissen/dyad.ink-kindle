@@ -205,7 +205,8 @@ void sendRefresh(const Rect& r, Waveform waveform) {
 // Kindle: the panel is found once, before anything is sized from it:
 // kindle_geometry::get() needs it to size the firmware's buffer, and begin()
 // then drives it. Fake mode (CPK_FAKE_FB) takes the size from CPK_FAKE_PANEL
-// ("WIDTHxHEIGHT", portrait; default the PW3's 1072x1448).
+// ("WIDTHxHEIGHT", portrait; default the PW3's 1072x1448) and the model name
+// from CPK_FAKE_DEVICE.
 bool openPanel() {
   if (const char* fake = std::getenv("CPK_FAKE_FB"); fake && *fake) {
     fakeDir = fake;
@@ -221,7 +222,10 @@ bool openPanel() {
     state.screen_height = h;
     state.scanline_stride = w;
     state.bpp = 8;
-    std::snprintf(state.device_name, sizeof(state.device_name), "fake");
+    // CPK_FAKE_DEVICE: the model name to report (tests; default "fake").
+    const char* device = std::getenv("CPK_FAKE_DEVICE");
+    std::snprintf(state.device_name, sizeof(state.device_name), "%s",
+                  device && *device ? device : "fake");
     fakeMem.assign(static_cast<size_t>(w) * h, 0xFF);
     fbMem = fakeMem.data();
     fbSize = fakeMem.size();

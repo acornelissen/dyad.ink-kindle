@@ -29,6 +29,7 @@ g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o /tmp
 g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o /tmp/kmt && /tmp/kmt
 g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o /tmp/knt && /tmp/knt
 g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o /tmp/kst && /tmp/kst
+g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o /tmp/klt && /tmp/klt
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -52,7 +53,11 @@ starts a segment and matches a log-line regex). Scripted input bypasses
 `KindleInput` (the unit test covers that) and keeps the stock idle timing
 unless `CPK_TEST_IDLE_WAIT=1`. Other test hooks: `CPK_TEST_SLEEP=1` with
 `CPK_POWER_STATE_PATH`/`CPK_HALL_PATH` or `CPK_TEST_COVER` (lid switch
-events, e.g. `5000:1,9000:0` = close at 5 s, open at 9 s), `CPK_TEST_POWER_TAP_MS`,
+events, e.g. `5000:1,9000:0` = close at 5 s, open at 9 s; in edge mode each
+is one move whatever its value; `CPK_TEST_COVER_AFTER_WAKE` = the same for
+the process after the wake), `CPK_TEST_POWER_TAP_MS`,
+`CPK_TEST_BACKLIGHT_ROOT` (a folder used as /sys/class/backlight/, with
+`CPK_FAKE_DEVICE="Oasis 3"` for that model's light layout),
 `CPK_TEST_IP_DELAY_MS`, `CPK_POWER_LOG_SEC`, `CPK_TEST_KEYS` (key taps through
 the real key path, e.g. `12000:109` = next page at 12 s).
 
@@ -138,7 +143,14 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `kual/crosspoint/bin/crosspoint-bare.sh` (sets `CPK_BARE=1`,
   `CPK_NETWORK=0`, pauses and restores nothing).
 - When bare, the binary never runs lipc: front light through sysfs
-  (`CPK_LIGHT_SYSFS`, `HalFrontlight.cpp`), `powerdOwnsSleep()` is false,
+  (`src/KindleLight.h`, `HalFrontlight.cpp`): brightness = white channel,
+  warmth = amber channel, independent, exponential curves, light off = both
+  0. Oasis 3 (FBInk "Oasis 3"): white `max77796-bl`, amber `lm3697-bl1`
+  (nothing visible below 256: `kAmberFloor`), `lm3697-bl0` zeroed once;
+  elsewhere the first backlight folder, white only. `CPK_LIGHT_SYSFS` /
+  `CPK_LIGHT_WARM_SYSFS` override (only `/sys/class/backlight/<name>` with
+  `brightness` and `max_brightness`; only `brightness` is written, never
+  created). `powerdOwnsSleep()` is false,
   no preventScreenSaver calls, the radio is never managed, SIGUSR2 is
   ignored, and kernel suspend only when told to (otherwise soft sleep):
   `CPK_SUSPEND_CMD` (`src/KindleSuspend.h`) runs a root-owned program that
@@ -150,7 +162,9 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   crosspoint.conf. Without it, `CPK_SUSPEND=1` writes "mem" itself (Wi-Fi
   must already be down). After a command wake with the cover still closed
   and no press it suspends again, at most once per 10 s
-  (`kResuspendGapSec`).
+  (`kResuspendGapSec`). The "resumed after N s" figure on the command path
+  is the wall clock across the program (the Oasis 3 kernel's
+  BOOTTIME - MONOTONIC under-counts); log only, the gap uses CLOCK_BOOTTIME.
 - Network features (`kindle_net::networkAllowed()`, `CPK_NETWORK`; default
   on under the framework, off when bare) gate `WiFi.begin/softAP`,
   `WebServer`/`WebSocketsServer::begin`, mDNS, `NetworkClient::connect` and
@@ -190,9 +204,19 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   power presses are ignored for 3 s after the wake restart (CPK_JUST_WOKE).
   The cover is the hall sensor sysfs file (`wario_hall0/hall_detect` on PW3,
   1 = closed), polled 2x/s; with no such file, an input device with SW_LID
-  (Oasis 3 `hall_sensor_disp`; `kindle_input::openCover`, never grabbed),
-  read with EVIOCGSW every frame and in sleep (`CPK_COVER_INVERT=1` flips
-  it). `chooseCoverSource()` logs one `[kindle] cover:` line at start. The log records every power-key event and the
+  (Oasis 3 `hall_sensor_disp`; `kindle_input::openCover`, never grabbed).
+  That one defaults to edge mode (`coverEvents`, `coverEdges()`): its state
+  goes stale across a suspend, so every SW_LID event is a move (awake =
+  sleep, asleep = wake), never its value or EVIOCGSW; 1 s debounce
+  (`kCoverDebounceMs`) from the last counted event and from each wake
+  (`coverWoke`); its fd stays open across the wake restart
+  (`keepCoverForRestart`, `CPK_COVER_KEEP`) and its power press is held up
+  to 5 s (`kCoverHoldMs`; the firmware ignores sleep for 2 s after setup),
+  so a close right after a wake is not lost. After a suspend with no key and
+  no event it re-suspends only if the cover started the sleep
+  (`sleepFromCover`). `CPK_COVER_LEVEL=1`: the old level mode, read with
+  EVIOCGSW every frame and in sleep (`CPK_COVER_INVERT=1` flips it). The
+  start-up `[kindle] cover:` line names the mode. The log records every power-key event and the
   interrupts that changed across each suspend.
 - Wi-Fi radio (`KindleNet.h setRadio`) is managed only when the launcher
   exports `CPK_WIFI_WAS_TURNED_OFF=1`. `WiFi.mode()` and `ESP.restart()` (a

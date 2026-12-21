@@ -30,8 +30,9 @@ userspace (no powerd, lipc, cvm, X, `eips`), kernel 4.1.15-lab126; CrossPoint
 runs there through `bin/crosspoint-bare.sh` (no Kindle framework mode
 tested). i.MX7D, Cortex-A7, 494 MB RAM. On the device: touch, the page keys
 and the power key work; sleep is a soft sleep (sleep screen, CPU idle)
-unless suspend is turned on (below). Cover sleep and `CPK_SUSPEND_CMD` are
-not yet run on the device.
+unless suspend is turned on (below). Power-key sleep and wake through
+`CPK_SUSPEND_CMD` work (a 17 s sleep, woken by one press). The cover's
+edge mode and the two light channels are not yet run on the device.
 
 - Display: `mxc_epdc_v2_fb`, 1264 x 1680 portrait, 8 bpp, stride 1280,
   rota 0. FBInk: "Oasis 3", platform Zelda (from `/proc/usid`). Default zoom
@@ -45,15 +46,34 @@ not yet run on the device.
 - Cover: `hall_sensor_disp` (`/dev/input/event2`), EV_SW only, switch bits
   `1` (SW_LID); interrupt `gpio-mxc 22 Edge`. No sysfs `hall_detect` (the
   sysfs search finds nothing), so CrossPoint reads this device, found by
-  capability (EV_SW with SW_LID), never grabbed; state from `EVIOCGSW` at
-  start and on every read. Closed = sleep, opened = wake, as with the sysfs
-  sensor on other models. Assumed polarity: SW_LID 1 = closed (Linux
-  convention), not yet confirmed; `CPK_COVER_INVERT=1` reverses it. Whether
-  it wakes the SoC from suspend is not known yet.
-- Front light: `/sys/class/backlight/lm3697-bl0` and `lm3697-bl1`
-  (0..2047; white and amber, which is which not confirmed) and
-  `max77796-bl` (0..4095). Bare system: `CPK_LIGHT_SYSFS`, default the first
-  entry (`lm3697-bl0`).
+  capability (EV_SW with SW_LID), never grabbed. Measured: one event per
+  physical close and per open while awake, but the state is not
+  trustworthy: a change while suspended is not reflected (afterwards it
+  read "closed" with the cover open, and the next real close arrived as
+  "open"), and the value for "open" was 0 on one run and 1 on another.
+  Opening the cover wakes the SoC from suspend, and that wake shows up as
+  power key down/up events, with the state still "closed". So CrossPoint
+  uses edge mode by default: any SW_LID event while awake = closed, sleep;
+  any event while asleep = wake; the value and `EVIOCGSW` are never used.
+  An event less than 1 s after one that counted, or after a wake, is bounce
+  and ignored. A close in the 3 s after a wake (when power presses are
+  ignored) still sleeps: the device stays open across the wake restart, and
+  the press is held until the firmware takes it (it ignores sleep for 2 s
+  after start-up). `CPK_COVER_LEVEL=1` uses the reported state instead (for
+  a model whose switch tells the truth; SW_LID 1 = closed,
+  `CPK_COVER_INVERT=1` reverses it, and only matters in that mode).
+- Front light, each channel lit alone: `max77796-bl` (0..4095) = white,
+  even at every level from 1 up; `lm3697-bl1` (0..2047) = amber, nothing
+  visible below 256; `lm3697-bl0` (0..2047) = no visible light alone, and
+  the light was uneven while it was in use. Mixes (white 1024 + amber 1024,
+  white 256 + amber 2047) look good. Bare system, FBInk "Oasis 3": brightness
+  drives `max77796-bl` (1..100% on an exponential curve from 1 to 4095),
+  warmth drives `lm3697-bl1` (0 = off, 1..100% exponential from 256 to
+  2047), light off sets both to 0, and `lm3697-bl0` is set to 0 once at
+  start. The firmware's warmth slider shows because there is an amber
+  channel. `CPK_LIGHT_SYSFS` overrides the white folder(s),
+  `CPK_LIGHT_WARM_SYSFS` the amber one(s); each must be
+  `/sys/class/backlight/<name>` with `brightness` and `max_brightness`.
 - Battery: `/sys/class/power_supply/max77796-battery/capacity` (already in
   the battery search).
 - Sleep: `/sys/power/state` mem works, RTC wake works. Wi-Fi must be down
@@ -66,9 +86,13 @@ not yet run on the device.
   unless it is an absolute path to an executable regular file owned by root
   (or the user CrossPoint runs as) and not group- or world-writable.
   `CPK_SUSPEND=1` instead writes `mem` itself (Wi-Fi must already be down).
-  After the program returns: a power press wakes; the cover state is read
-  again (`EVIOCGSW`), open wakes; cover still closed and no press (a timer)
-  suspends again, at most once every 10 s, on the sleep screen in between.
+  After the program returns: a power press or a cover event wakes; with
+  neither (a timer) it suspends again if the cover started this sleep, at
+  most once every 10 s, on the sleep screen in between; otherwise it wakes.
+  The kernel's suspended time (`CLOCK_BOOTTIME` - `CLOCK_MONOTONIC`) read 2-3
+  s for a 17 s sleep timed by the suspend script, so the log reports the
+  wall clock across the program and prints all clocks on one line
+  (`CPK_SUSPEND_CMD took ...`); only the log uses it.
 
 ## Paperwhite 2 (6th gen, Pinot): first report
 

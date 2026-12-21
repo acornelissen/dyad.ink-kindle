@@ -123,7 +123,9 @@ A summary of everything changed on top of CrossPoint and its simulator.
   from the host (made for the Oasis 3; touch, page keys and power key
   tested there). It pauses and restores nothing. CrossPoint notices the
   missing `lipc` (or `CPK_BARE=1`): the front light is written to sysfs
-  (`CPK_LIGHT_SYSFS`), nothing calls powerd, and network features are off
+  (Oasis 3: brightness = white `max77796-bl`, warmth = amber `lm3697-bl1`;
+  `CPK_LIGHT_SYSFS` and `CPK_LIGHT_WARM_SYSFS` override them, each a
+  `/sys/class/backlight/<name>` folder), nothing calls powerd, and network features are off
   unless `CPK_NETWORK=1`. Sleep keeps the sleep screen up (CPU idle) unless
   told to suspend: `CPK_SUSPEND_CMD=/abs/path` runs a root-owned program
   that takes Wi-Fi down, suspends and brings Wi-Fi back (environment only,
@@ -132,7 +134,10 @@ A summary of everything changed on top of CrossPoint and its simulator.
   `/sys/power/state` itself.
 - Cover: where there is no hall sensor file in sysfs, an input device with
   a lid switch (SW_LID; the Oasis 3's `hall_sensor_disp`) is used, found by
-  capability. `CPK_COVER_INVERT=1` if it reads the wrong way round.
+  capability. Its reported state is not trusted (the Oasis 3's goes stale
+  across a suspend): each change while awake sleeps, each change while
+  asleep wakes, with a 1 s debounce. `CPK_COVER_LEVEL=1` uses the reported
+  state instead; then `CPK_COVER_INVERT=1` if it reads the wrong way round.
 
 **Wi-Fi file transfer**
 - Uses the Kindle's own Wi-Fi connection. The upload page works from any
@@ -407,7 +412,15 @@ To release by hand instead: build, run `tools/package.sh`, and attach
   ```
 
   Covers tap, swipe, two-finger tap and hold, axis transforms,
-  `SYN_DROPPED`, the key devices and page-turn buttons, and the cover switch.
+  `SYN_DROPPED`, the key devices and page-turn buttons, and the cover switch
+  (edge mode with its debounce, level mode).
+
+- **Front light unit test** (bare system: white and amber curves, folder
+  choice and checks, against fake backlight folders):
+
+  ```sh
+  g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o /tmp/klt && /tmp/klt
+  ```
 
 - **Suspend command unit test** (`CPK_SUSPEND_CMD` checks and how the
   program is run):

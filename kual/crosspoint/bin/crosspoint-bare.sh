@@ -9,8 +9,9 @@
 #
 # Settings: environment variables, or NAME=value lines in crosspoint.conf
 # next to bin/ (the variables below; see crosspoint.conf for the rest).
-# CPK_NETWORK, CPK_SUSPEND_CMD and the test hooks are only taken from the
-# environment.
+# CPK_NETWORK, CPK_SUSPEND_CMD, the test hooks and CPK_COVER_KEEP (internal:
+# passed from CrossPoint to itself across the wake restart) are only taken
+# from the environment.
 #   CROSSPOINT_SIM_SD  folder CrossPoint treats as its SD card (default /mnt/us)
 #   CPK_DATA_DIR       settings, caches and crosspoint.log (default /mnt/us/crosspoint)
 #   CPK_NETWORK        1 allows file transfer, OPDS, sync and every network
@@ -26,9 +27,19 @@
 #   CPK_SUSPEND        1 = sleep writes "mem" to /sys/power/state itself
 #                      (Wi-Fi must already be down); default 0: the sleep
 #                      screen stays up, the CPU idles
-#   CPK_COVER_INVERT   1 = the cover switch reads the other way round
-#   CPK_LIGHT_SYSFS    backlight folders for the front light, ':'-separated
-#                      (default: the first /sys/class/backlight entry)
+#   CPK_COVER_LEVEL    1 = act on the cover switch's reported state; default:
+#                      every change is a move (close when awake, open when
+#                      asleep), as the Oasis 3's state goes stale in suspend
+#   CPK_COVER_INVERT   1 = the cover switch reads the other way round (with
+#                      CPK_COVER_LEVEL=1 only)
+#   CPK_LIGHT_SYSFS    white (brightness) backlight folders, ':'-separated;
+#                      default max77796-bl on the Oasis 3, else the first
+#                      /sys/class/backlight entry
+#   CPK_LIGHT_WARM_SYSFS amber (warmth) folders; default lm3697-bl1 on the
+#                      Oasis 3, else none. Both light settings may come from
+#                      crosspoint.conf: CrossPoint only accepts
+#                      /sys/class/backlight/<name> folders with brightness
+#                      and max_brightness, and only writes brightness.
 #   CPK_LOG            - = log to this terminal instead of crosspoint.log
 
 BIN_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -47,7 +58,7 @@ if [ -f "$CONF" ]; then
             # Not from a file: turning the network on, the test hooks that
             # redirect writes, and the suspend program (run as root) take a
             # deliberate environment variable.
-            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD) continue ;;
+            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_COVER_KEEP) continue ;;
             CPK_*|CROSSPOINT_*) ;;
             *) continue ;;
         esac

@@ -12,75 +12,84 @@
 #include <string>
 #include <vector>
 
+#include "KindleLight.h"
+#include "KindleScreen.h"
 #include "KindleSystem.h"
 
 namespace {
-// Kindle, bare system (no powerd): write the light's sysfs brightness
-// directly. CPK_LIGHT_SYSFS lists backlight folders, separated by ':', that
-// all get the same share of their max_brightness (e.g. both channels of the
-// Oasis 3's lm3697); unset, the first /sys/class/backlight entry.
-struct SysfsLight {
-  std::string brightness;
-  long max = 0;
-};
-
-std::vector<SysfsLight> sysfsLights() {
-  std::vector<std::string> dirs;
-  if (const char* list = std::getenv("CPK_LIGHT_SYSFS"); list && *list) {
-    std::string s(list);
-    size_t start = 0;
-    while (start < s.size()) {
-      const size_t end = std::min(s.find(':', start), s.size());
-      if (end > start) dirs.push_back(s.substr(start, end - start));
-      start = end + 1;
-    }
-  } else {
-    glob_t g{};
-    if (glob("/sys/class/backlight/*", 0, nullptr, &g) == 0 && g.gl_pathc > 0)
-      dirs.push_back(g.gl_pathv[0]);
-    globfree(&g);
+// Kindle, bare system (no powerd): the light's sysfs folders, white for
+// brightness and amber for warmth (KindleLight.h). Off-device (CPK_FAKE_FB)
+// nothing is written unless CPK_TEST_BACKLIGHT_ROOT names a folder to use in
+// place of /sys/class/backlight/ (tests; CPK_FAKE_DEVICE="Oasis 3" picks the
+// Oasis 3 layout there).
+std::string backlightRoot() {
+  if (const char* r = std::getenv("CPK_TEST_BACKLIGHT_ROOT"); r && *r) {
+    std::string root = r;
+    if (root.back() != '/') root += '/';
+    return root;
   }
-  std::vector<SysfsLight> out;
-  for (const std::string& dir : dirs) {
-    SysfsLight light{dir + "/brightness", 0};
-    if (FILE* f = std::fopen((dir + "/max_brightness").c_str(), "r")) {
-      if (std::fscanf(f, "%ld", &light.max) != 1) light.max = 0;
-      std::fclose(f);
-    }
-    std::cerr << "[kindle] front light: " << dir << " (max " << light.max << ")" << std::endl;
-    if (light.max > 0) out.push_back(light);
-  }
-  return out;
+  return kindle_light::kRoot;
 }
 
-void applySysfsFrontlight(bool on, uint8_t percent) {
-  if (std::getenv("CPK_FAKE_FB"))
-    return;
-  static const std::vector<SysfsLight> lights = sysfsLights();
-  static int lastPercent = -1;
-  const int wanted = on ? percent : 0;
-  if (wanted == lastPercent)
-    return;
-  lastPercent = wanted;
-  for (const SysfsLight& light : lights) {
-    const long level = on ? std::max(1L, (percent * light.max + 50) / 100) : 0;
-    bool ok = false;
-    if (FILE* f = std::fopen(light.brightness.c_str(), "w")) {
-      ok = std::fprintf(f, "%ld", level) > 0;
-      ok = std::fclose(f) == 0 && ok;
+bool sysfsWritable() {
+  return !std::getenv("CPK_FAKE_FB") || std::getenv("CPK_TEST_BACKLIGHT_ROOT");
+}
+
+const kindle_light::Layout& sysfsLayout() {
+  static const kindle_light::Layout layout = [] {
+    const std::string root = backlightRoot();
+    kindle_light::Layout l = kindle_light::chooseLayout(
+        std::getenv("CPK_LIGHT_SYSFS"), std::getenv("CPK_LIGHT_WARM_SYSFS"),
+        kindle_screen::deviceName(), root);
+    for (const auto& c : l.white)
+      std::cerr << "[kindle] front light: white " << c.dir << " (max " << c.max << ")" << std::endl;
+    for (const auto& c : l.warm)
+      std::cerr << "[kindle] front light: amber " << c.dir << " (max " << c.max << ")" << std::endl;
+    if (l.white.empty())
+      std::cerr << "[kindle] front light: no usable folder in " << root << std::endl;
+    for (const auto& c : l.zero) {
+      const bool ok = kindle_light::writeLevel(c, 0);
+      std::cerr << "[kindle] front light: " << c.dir << (ok ? " set to 0 (not used)" : ": cannot write")
+                << std::endl;
     }
-    if (!ok)
-      std::cerr << "[kindle] cannot write " << light.brightness << std::endl;
-  }
+    return l;
+  }();
+  return layout;
+}
+
+bool sysfsHasWarm() { return kindle_system::bare() && sysfsWritable() && !sysfsLayout().warm.empty(); }
+
+void writeChannels(const std::vector<kindle_light::Channel>& channels, long (*level)(int, long),
+                   int percent) {
+  for (const auto& c : channels)
+    if (!kindle_light::writeLevel(c, level(percent, c.max)))
+      std::cerr << "[kindle] cannot write " << c.dir << "/brightness" << std::endl;
+}
+
+void applySysfsFrontlight(bool on, uint8_t percent, uint8_t warmPercent) {
+  if (!sysfsWritable())
+    return;
+  static int lastWhite = -1, lastWarm = -1;
+  const int white = on ? percent : 0;
+  const int warm = on ? warmPercent : 0;
+  const kindle_light::Layout& layout = sysfsLayout();
+  if (white != lastWhite)
+    writeChannels(layout.white, kindle_light::whiteLevel, white);
+  if (warm != lastWarm)
+    writeChannels(layout.warm, kindle_light::amberLevel, warm);
+  if ((white != lastWhite || warm != lastWarm) && std::getenv("CPK_DEBUG_TOUCH"))
+    std::cerr << "[kindle] front light: white " << white << "%, amber " << warm << "%" << std::endl;
+  lastWhite = white;
+  lastWarm = warm;
 }
 
 // Kindle: powerd owns the frontlight. Its flIntensity range is
 // 0..flMaxIntensity (24 on the PW3 and Scribe), passed by the launcher as
 // CPK_KINDLE_LIGHT_MAX. Runs lipc-set-prop in the background so a slider drag never
 // stalls the UI; skipped under CPK_FAKE_FB (PC test runs).
-void applyKindleFrontlight(bool on, uint8_t percent) {
+void applyKindleFrontlight(bool on, uint8_t percent, uint8_t warmPercent) {
   if (kindle_system::bare()) {
-    applySysfsFrontlight(on, percent);
+    applySysfsFrontlight(on, percent, warmPercent);
     return;
   }
   static int lastLevel = -1;
@@ -113,7 +122,7 @@ void HalFrontlight::begin(uint8_t brightness, uint8_t warmth, bool on) {
   lastBrightness = std::min<uint8_t>(brightness, 100);
   lastWarmth = hasColorTemperature() ? std::min<uint8_t>(warmth, 100) : 0;
   lit = on;
-  applyKindleFrontlight(lit, lastBrightness);
+  applyKindleFrontlight(lit, lastBrightness, lastWarmth);
   std::cerr << "[kindle] Frontlight: " << (lit ? "on" : "off")
             << ", brightness=" << static_cast<unsigned>(lastBrightness)
             << "%, warmth=" << static_cast<unsigned>(lastWarmth) << "%"
@@ -133,7 +142,7 @@ bool HalFrontlight::present() const {
     }
     if (std::getenv("CPK_FAKE_FB")) return true;
     glob_t g{};
-    const bool found = glob("/sys/class/backlight/*", 0, nullptr, &g) == 0 && g.gl_pathc > 0;
+    const bool found = glob((backlightRoot() + "*").c_str(), 0, nullptr, &g) == 0 && g.gl_pathc > 0;
     globfree(&g);
     if (!found) std::cerr << "[kindle] no front light on this Kindle" << std::endl;
     return found;
@@ -148,7 +157,10 @@ bool HalFrontlight::present() const {
 }
 
 bool HalFrontlight::hasColorTemperature() const {
-  // The Paperwhite 3 light has no colour temperature control.
+  // The Paperwhite 3 light has no colour temperature control. Kindle, bare
+  // system: an amber channel (Oasis 3) gives the warmth slider.
+  if (sysfsHasWarm())
+    return present();
   return BoardConfig::isX4Pro() ||
          ((BoardConfig::isEegoA4() || BoardConfig::isPicco()) && present());
 }
@@ -156,17 +168,20 @@ bool HalFrontlight::hasColorTemperature() const {
 void HalFrontlight::setBrightness(uint8_t percent) {
   lastBrightness = std::min<uint8_t>(percent, 100);
   if (lit)
-    applyKindleFrontlight(lit, lastBrightness);
+    applyKindleFrontlight(lit, lastBrightness, lastWarmth);
 }
 
 void HalFrontlight::setWarmth(uint8_t warmPercent) {
-  if (hasColorTemperature())
-    lastWarmth = std::min<uint8_t>(warmPercent, 100);
+  if (!hasColorTemperature())
+    return;
+  lastWarmth = std::min<uint8_t>(warmPercent, 100);
+  if (lit)
+    applyKindleFrontlight(lit, lastBrightness, lastWarmth);
 }
 
 void HalFrontlight::setOn(bool on) {
   lit = present() && on;
-  applyKindleFrontlight(lit, lastBrightness);
+  applyKindleFrontlight(lit, lastBrightness, lastWarmth);
 }
 
 uint8_t HalFrontlight::brightness() const { return lastBrightness; }
