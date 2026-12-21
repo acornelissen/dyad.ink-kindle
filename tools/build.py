@@ -705,6 +705,84 @@ SOURCE_PATCHES = {
     # setting. Double tap stays configurable; long press never fires (longer
     # two-finger holds do nothing), so Settings > Controls > Home button
     # shows only "Double tap".
+    # The selection highlight is a black bar with white text (InvertFill),
+    # not Lyra's light pill: that is a 1-bit LightGray dither, and scaled up
+    # to the panel (125% PW3, 200% Scribe) it turns to a muddy moire behind
+    # the text. Pure black and white also suits the fast (GL16) refresh a
+    # tap uses. Lyra Extended copies these metrics; popups and confirm
+    # dialogs follow with a black pill.
+    "src/components/themes/lyra/LyraTheme.h": [
+        ("                                 .listSelectionStyle = 1,  // light pill\n",
+         "                                 .listSelectionStyle = 0,  // Kindle: invert fill (a dither blurs when scaled)\n"),
+    ],
+    # Home draws its own selection (rows and the recent-book tile), also a
+    # LightGray dither: black there too, with white text and icons
+    # (drawIcon gains a colour, default black, so other callers keep theirs).
+    "lib/GfxRenderer/GfxRenderer.h": [
+        ("  void drawIcon(const uint8_t bitmap[], int x, int y, int size) const;\n",
+         "  void drawIcon(const uint8_t bitmap[], int x, int y, int size, bool black = true) const;  // Kindle: colour\n"),
+    ],
+    "lib/GfxRenderer/GfxRenderer.cpp": [
+        ("void GfxRenderer::drawIcon(const uint8_t bitmap[], const int x, const int y, const int size) const {\n",
+         "void GfxRenderer::drawIcon(const uint8_t bitmap[], const int x, const int y, const int size, const bool black) const {\n"),
+        ("        drawPixel(x + (size - 1 - row), y + col, true);\n",
+         "        drawPixel(x + (size - 1 - row), y + col, black);\n"),
+    ],
+    "src/components/themes/lyra/LyraTheme.cpp": [
+        ("      renderer.fillRoundedRect(tileX, tileY, tileWidth, hPaddingInSelection, cornerRadius, true, true, false, false,\n"
+         "                               Color::LightGray);\n"
+         "      renderer.fillRectDither(tileX, tileY + hPaddingInSelection, hPaddingInSelection,\n"
+         "                              LyraMetrics::values.homeCoverHeight, Color::LightGray);\n"
+         "      renderer.fillRectDither(tileX + hPaddingInSelection + coverWidth, tileY + hPaddingInSelection,\n"
+         "                              tileWidth - hPaddingInSelection - coverWidth, LyraMetrics::values.homeCoverHeight,\n"
+         "                              Color::LightGray);\n"
+         "      renderer.fillRoundedRect(tileX, tileY + LyraMetrics::values.homeCoverHeight + hPaddingInSelection, tileWidth,\n"
+         "                               hPaddingInSelection, cornerRadius, false, false, true, true, Color::LightGray);\n",
+         "      // Kindle: black, not a LightGray dither (it blurs when scaled).\n"
+         "      renderer.fillRoundedRect(tileX, tileY, tileWidth, hPaddingInSelection, cornerRadius, true, true, false, false,\n"
+         "                               Color::Black);\n"
+         "      renderer.fillRect(tileX, tileY + hPaddingInSelection, hPaddingInSelection,\n"
+         "                        LyraMetrics::values.homeCoverHeight, true);\n"
+         "      renderer.fillRect(tileX + hPaddingInSelection + coverWidth, tileY + hPaddingInSelection,\n"
+         "                        tileWidth - hPaddingInSelection - coverWidth, LyraMetrics::values.homeCoverHeight, true);\n"
+         "      renderer.fillRoundedRect(tileX, tileY + LyraMetrics::values.homeCoverHeight + hPaddingInSelection, tileWidth,\n"
+         "                               hPaddingInSelection, cornerRadius, false, false, true, true, Color::Black);\n"),
+        ("      renderer.drawText(UI_12_FONT_ID, textX, titleY, line.c_str(), true, EpdFontFamily::BOLD);\n",
+         "      renderer.drawText(UI_12_FONT_ID, textX, titleY, line.c_str(), !bookSelected, EpdFontFamily::BOLD);\n"),
+        ("      renderer.drawText(UI_10_FONT_ID, textX, titleY, author.c_str(), true);\n",
+         "      renderer.drawText(UI_10_FONT_ID, textX, titleY, author.c_str(), !bookSelected);\n"),
+        ("      renderer.drawText(UI_10_FONT_ID, textX, progressY, label, true, EpdFontFamily::BOLD);\n",
+         "      renderer.drawText(UI_10_FONT_ID, textX, progressY, label, !bookSelected, EpdFontFamily::BOLD);\n"),
+        ("      renderer.fillRoundedRect(tileRect.x, tileRect.y, tileRect.width, tileRect.height, cornerRadius, Color::LightGray);\n",
+         "      renderer.fillRoundedRect(tileRect.x, tileRect.y, tileRect.width, tileRect.height, cornerRadius, Color::Black);\n"),
+        ("        renderer.drawIcon(iconBitmap, textX, textY, mainMenuIconSize);\n",
+         "        renderer.drawIcon(iconBitmap, textX, textY, mainMenuIconSize, !selected);\n"),
+        ("    renderer.drawText(UI_12_FONT_ID, textX, textY, label, true);\n",
+         "    renderer.drawText(UI_12_FONT_ID, textX, textY, label, !selected);\n"),
+    ],
+    "src/components/themes/lyra/Lyra3CoversTheme.cpp": [
+        ("        renderer.fillRoundedRect(tileX, tileY, tileWidth, hPaddingInSelection, cornerRadius, true, true, false, false,\n"
+         "                                 Color::LightGray);\n"
+         "        renderer.fillRectDither(tileX, tileY + hPaddingInSelection, hPaddingInSelection,\n"
+         "                                Lyra3CoversMetrics::values.homeCoverHeight, Color::LightGray);\n"
+         "        renderer.fillRectDither(tileX + tileWidth - hPaddingInSelection, tileY + hPaddingInSelection,\n"
+         "                                hPaddingInSelection, Lyra3CoversMetrics::values.homeCoverHeight, Color::LightGray);\n"
+         "        renderer.fillRoundedRect(tileX, tileY + Lyra3CoversMetrics::values.homeCoverHeight + hPaddingInSelection,\n"
+         "                                 tileWidth, dynamicTitleBoxHeight, cornerRadius, false, false, true, true,\n"
+         "                                 Color::LightGray);\n",
+         "        // Kindle: black, not a LightGray dither (it blurs when scaled).\n"
+         "        renderer.fillRoundedRect(tileX, tileY, tileWidth, hPaddingInSelection, cornerRadius, true, true, false, false,\n"
+         "                                 Color::Black);\n"
+         "        renderer.fillRect(tileX, tileY + hPaddingInSelection, hPaddingInSelection,\n"
+         "                          Lyra3CoversMetrics::values.homeCoverHeight, true);\n"
+         "        renderer.fillRect(tileX + tileWidth - hPaddingInSelection, tileY + hPaddingInSelection,\n"
+         "                          hPaddingInSelection, Lyra3CoversMetrics::values.homeCoverHeight, true);\n"
+         "        renderer.fillRoundedRect(tileX, tileY + Lyra3CoversMetrics::values.homeCoverHeight + hPaddingInSelection,\n"
+         "                                 tileWidth, dynamicTitleBoxHeight, cornerRadius, false, false, true, true,\n"
+         "                                 Color::Black);\n"),
+        ("        renderer.drawText(SMALL_FONT_ID, tileX + hPaddingInSelection, currentY, line.c_str(), true);\n",
+         "        renderer.drawText(SMALL_FONT_ID, tileX + hPaddingInSelection, currentY, line.c_str(), !bookSelected);\n"),
+    ],
     "src/MappedInputManager.cpp": [
         ("                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonTapAction),\n",
          "                                        HomeButtonAction::Home,  // Kindle: two-finger tap is always Home\n"),
