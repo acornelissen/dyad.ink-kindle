@@ -63,7 +63,7 @@ void KindleMaintenanceActivity::activateIndex(const int index) {
     switch (kindle_maint::view().state) {
       case kindle_maint::State::Off:
       case kindle_maint::State::Failed:
-        kindle_maint::setOn(true);
+        confirmAccessOn();  // opens access: confirm first (turning off does not)
         break;
       case kindle_maint::State::Starting:  // a tap while connecting cancels
       case kindle_maint::State::On:
@@ -76,6 +76,22 @@ void KindleMaintenanceActivity::activateIndex(const int index) {
     return;
   }
   confirmBootStock();
+}
+
+void KindleMaintenanceActivity::confirmAccessOn() {
+  auto confirm = makeUniqueNoThrow<ConfirmationActivity>(
+      renderer, mappedInput, "Turn on maintenance access?",
+      "The Kindle accepts maintenance logins on this network until you turn it off or it sleeps.", "Cancel",
+      "Turn on");
+  if (!confirm) return;
+  startActivityForResult(std::move(confirm), [this](const ActivityResult& result) {
+    if (result.isCancelled) return;
+    // The state may have moved while the question showed; only Off or
+    // Failed turn on, as a tap on the row would.
+    const auto s = kindle_maint::view().state;
+    if (s == kindle_maint::State::Off || s == kindle_maint::State::Failed) kindle_maint::setOn(true);
+    requestUpdate();
+  });
 }
 
 void KindleMaintenanceActivity::confirmBootStock() {

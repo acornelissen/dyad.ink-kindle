@@ -89,8 +89,14 @@
 #define FREEINK_DEVICE_METALIO_EINK4_PLUS 0
 #endif
 
+// Kindle: builds as the Metalio E-Ink 4 Plus but has no vibration motor, so
+// the Vibration and Haptic intensity rows stay out of Settings > Controls.
+#if defined(CROSSPOINT_KINDLE_PW3)
+#define FREEINK_CAP_HAPTIC 0
+#else
 #define FREEINK_CAP_HAPTIC                                                     \
   (FREEINK_DEVICE_METALIO_EINK4 || FREEINK_DEVICE_METALIO_EINK4_PLUS)
+#endif
 
 #if defined(SIMULATOR_DEVICE_PICCO)
 #define FREEINK_DEVICE_X4 0

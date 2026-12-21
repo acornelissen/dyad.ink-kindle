@@ -273,7 +273,7 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | --- | --- | --- |
 | Top strip | Centre third: **light**. Corners: like the page below | Left: header **←** back. Centre third: **light** |
 | Bottom strip | Centre third: **reader menu**. Corners: like the page above | — |
-| Left side | Left third: **previous page** | Left 10%: **Back** |
+| Left side | Left third: **previous page** | Left 10%: **Back** (not on Home) |
 | Everything else | **Next page** | Tap a row |
 
 | Gesture | |
@@ -283,7 +283,7 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | Pull down from the top edge | Light |
 | Swipe up from the bottom edge | Reader menu |
 | Long press | Select text (copy, dictionary), as in stock CrossPoint |
-| Two-finger tap | Home |
+| Two-finger tap | Home (always; Settings → Controls → Home Button Gestures sets only the double tap) |
 | Power button, or close the cover | Sleep. Press again, or open the cover, to wake |
 | Home → Exit CrossPoint… | Leave CrossPoint (asks first). Bare system: Settings → System → Restart (and Restart Kindle with `CPK_KINDLE_RESTART=1`; Home → USB transfer with `CPK_USB_TRANSFER=1`), Settings → System → Maintenance → Boot stock Kindle |
 

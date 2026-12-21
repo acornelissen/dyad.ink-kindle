@@ -27,7 +27,11 @@ private:
 
 public:
   void begin() {
-#if defined(SIMULATOR_DEVICE_X3) || defined(SIMULATOR_DEVICE_X4_CLASSIC) ||    \
+    // Kindle: no tilt page turn (the Oasis 3 accelerometer only drives the
+    // auto flip, KindleFlip.h), so Settings hides "Tilt page turn".
+#if defined(CROSSPOINT_KINDLE_PW3)
+    _available = false;
+#elif defined(SIMULATOR_DEVICE_X3) || defined(SIMULATOR_DEVICE_X4_CLASSIC) ||    \
     defined(SIMULATOR_DEVICE_STICKY) ||                                        \
     defined(SIMULATOR_DEVICE_METALIO_EINK4) ||                                \
     defined(SIMULATOR_DEVICE_METALIO_EINK4_PLUS) || defined(SIMULATOR_DEVICE_PICCO)

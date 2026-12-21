@@ -700,6 +700,29 @@ SOURCE_PATCHES = {
         ("const uint16_t byteIndex = static_cast<uint16_t>(sy * displayWidthBytes + (phyX >> 3));",
          "const uint32_t byteIndex = static_cast<uint32_t>(sy * displayWidthBytes + (phyX >> 3));"),
     ],
+    # Two-finger tap (the Home key here, KindleInput.cpp) is always Home: it
+    # is the one way back from any screen, so its tap action is not a
+    # setting. Double tap stays configurable; long press never fires (longer
+    # two-finger holds do nothing), so Settings > Controls > Home button
+    # shows only "Double tap".
+    "src/MappedInputManager.cpp": [
+        ("                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonTapAction),\n",
+         "                                        HomeButtonAction::Home,  // Kindle: two-finger tap is always Home\n"),
+    ],
+    "src/activities/settings/HomeButtonSettingsActivity.h": [
+        ("  int listCount() const override { return GESTURE_COUNT; }\n",
+         "  int listCount() const override { return 1; }  // Kindle: Double tap only (FIELDS[1])\n"),
+    ],
+    "src/activities/settings/HomeButtonSettingsActivity.cpp": [
+        ("  const auto field = home_button::FIELDS[index];\n",
+         "  const auto field = home_button::FIELDS[index + 1];  // Kindle: Double tap only\n"),
+        ("  optionPopup.show(home_button::GESTURE_LABELS[index],",
+         "  optionPopup.show(home_button::GESTURE_LABELS[index + 1],"),
+        ("    rows[i].label = I18N.get(home_button::GESTURE_LABELS[i]);\n",
+         "    rows[i].label = I18N.get(home_button::GESTURE_LABELS[i + 1]);  // Kindle: Double tap only\n"),
+        ("    const uint8_t value = SETTINGS.*home_button::FIELDS[i];\n",
+         "    const uint8_t value = SETTINGS.*home_button::FIELDS[i + 1];\n"),
+    ],
 }
 
 MIRROR_SKIP = {".git", "test", ".pio", "docs"}

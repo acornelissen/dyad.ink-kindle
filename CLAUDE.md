@@ -61,7 +61,10 @@ hooks (`ActivityManager.cpp`) and the refused-fetch text
 credential store (`KOReaderCredentialStore.h/.cpp`), the account key
 (`SyncRequest.cpp`), the refusal on the sync and sign-in screens
 (`KOReaderSyncActivity.cpp`, `KOReaderAuthActivity.cpp`) and Sync on sleep
-(`main.cpp`). An
+(`main.cpp`); two-finger tap always Home
+(`MappedInputManager.cpp`, `HomeButtonSettingsActivity.h/.cpp`). No
+vibration motor or tilt page turn: `src/BoardConfig.h` and
+`src/HalTiltSensor.h` turn both off, so Settings hides their rows. An
 `old` string that no longer matches stops the build.
 
 Off-device runs: `qemu-arm build/crosspoint` with `CPK_FAKE_FB=<dir>` (frames
@@ -163,8 +166,10 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 
 - Touch layout is in the README table. `HalGPIO::wasSwipe` passes swipes in
   every direction. Menus' left 10% = Back (synthesized in `kindleTouchUp`,
-  not in the reader or keyboards). Two-finger tap = Home (`KindleInput.cpp`);
-  longer two-finger holds do nothing. The only exit is Home > "Exit
+  not on Home, in the reader or keyboards). Two-finger tap = Home
+  (`KindleInput.cpp`), always: its tap action is not a setting
+  (`MappedInputManager.cpp` patch; Home Button Gestures lists only Double
+  tap); longer two-finger holds do nothing. The only exit is Home > "Exit
   CrossPoint..." (patched `HomeActivity.cpp`, with confirmation); bare, see
   "Bare system".
 - Page taps always work (`gestureAllowsTap` patched): the firmware default
@@ -244,7 +249,8 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   The caller offers the storage over USB; CrossPoint does nothing with USB.
 - Maintenance access (bare; `src/KindleMaint.h` contract and checks,
   `KindleMaintAccess.cpp` state): the first row of Settings > System >
-  Maintenance, shown only when `CPK_MAINT_CMD` names a trusted helper
+  Maintenance (turning it on confirms, "Turn on maintenance access?";
+  turning it off does not), shown only when `CPK_MAINT_CMD` names a trusted helper
   (absolute; lstat: regular file, uid 0, not group/world-writable, owner-x,
   no set-id; checked again before every run). Environment only: both
   launchers refuse it from crosspoint.conf; `crosspoint-bare.sh` defaults it

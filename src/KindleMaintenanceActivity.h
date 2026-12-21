@@ -31,6 +31,7 @@ class KindleMaintenanceActivity final : public UiListActivity {
   void activateIndex(int index) override;
   const char* headerTitle() const override { return "Maintenance"; }
 
+  void confirmAccessOn();
   void confirmBootStock();
 
   enum class Row { Access, BootStock };

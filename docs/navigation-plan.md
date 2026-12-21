@@ -133,7 +133,7 @@ Each step ships alone and updates README and CLAUDE.md for what it moves.
 | # | Step | Size | Notes |
 |---|---|---|---|
 | A | Security and data safety | S each | Port files only; see below. First. |
-| 1 | Back strip off on Home; confirm Maintenance access; hide haptics and tilt; lock two-finger tap | S | No new patches |
+| 1 | Back strip off on Home; confirm Maintenance access; hide haptics and tilt; lock two-finger tap | S | Done. The lock needed patches (`MappedInputManager.cpp`, `HomeButtonSettingsActivity`) |
 | 2 | English overrides file and build check | S | `tools/build.py` step before `gen_i18n.py`; fail on an unknown key or a changed printf specifier |
 | 3 | Power screen, Home "Power" row, Maintenance submenu dissolved, Sleep row | M | New `src/KindlePowerActivity`; Sleep needs a device test on powerd-owned models |
 | 4 | Wi-Fi and Maintenance access into Connectivity; hide dead rows by capability | M | Removes both `SettingsListActivity` patches; one patch in `isHiddenOnDevice()` |
