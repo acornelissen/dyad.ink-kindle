@@ -72,16 +72,36 @@ SOURCE_PATCHES = {
     # confirmation (it sits under Settings and is easy to hit). Firmware on a
     # real e-reader never exits; an app on a Kindle has to. On a bare system
     # (no Kindle UI to go back to, exiting leaves a dead screen) the entry is
-    # "Restart": the process exits the same way and starts again.
+    # "Restart": the process exits the same way and starts again. Bare with
+    # CPK_USB_TRANSFER=1 (environment only) there is also "USB transfer" just
+    # above Restart: after a confirmation and a last frame (KindleUsbTransfer.cpp)
+    # the process exits with status 12, kindle_system::kUsbTransferExitStatus;
+    # the system that started it offers the storage over USB.
     "src/activities/home/HomeActivity.cpp": [
         ('#include "fontIds.h"\n',
          '#include "fontIds.h"\n#include "activities/util/ConfirmationActivity.h"\n'
          '\nvoid kindleRequestExit();     // Kindle HAL (HalGPIO.cpp)\n'
          'void kindleRequestRestart();  // Kindle HAL, bare system only\n'
-         'bool kindleBare();            // Kindle HAL: no Amazon framework\n'),
+         'bool kindleBare();            // Kindle HAL: no Amazon framework\n'
+         'bool kindleUsbTransfer();     // Kindle HAL: bare and CPK_USB_TRANSFER=1\n'
+         'void kindleShowUsbTransferAndExit(GfxRenderer&);  // src/KindleUsbTransfer.cpp\n'),
         ("  int count = 4;  // File Browser, Library, File transfer, Settings\n",
-         "  int count = 5;  // File Browser, Library, File transfer, Settings, Exit/Restart (Kindle)\n"),
+         "  // File Browser, Library, File transfer, Settings, [USB transfer], Exit/Restart (Kindle)\n"
+         "  int count = kindleUsbTransfer() ? 6 : 5;\n"),
         ("    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n",
+         "    if (kindleUsbTransfer() && static_cast<int>(selectorIndex) == getMenuItemCount() - 2) {\n"
+         "      // Bare system with CPK_USB_TRANSFER=1 only; sits just above Restart.\n"
+         "      auto confirm = makeUniqueNoThrow<ConfirmationActivity>(\n"
+         '          renderer, mappedInput, "USB transfer?",\n'
+         '          "The reader stops. The Kindle restarts by itself when the computer ejects it.",\n'
+         '          "Cancel", "Continue");\n'
+         "      if (!confirm) return;\n"
+         "      startActivityForResult(std::move(confirm), [this](const ActivityResult& result) {\n"
+         "        if (result.isCancelled) return;\n"
+         "        kindleShowUsbTransferAndExit(renderer);\n"
+         "      });\n"
+         "      return;\n"
+         "    }\n"
          "    if (static_cast<int>(selectorIndex) == getMenuItemCount() - 1) {\n"
          "      // Ask first: the row sits under Settings and is easy to hit.\n"
          "      const bool bare = kindleBare();\n"
@@ -103,6 +123,10 @@ SOURCE_PATCHES = {
          "    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n"),
         ("  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};\n",
          "  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};\n"
+         '  if (kindleUsbTransfer()) {\n'
+         '    menuItems.push_back("USB transfer");\n'
+         "    menuIcons.push_back(None);\n"
+         "  }\n"
          '  menuItems.push_back(kindleBare() ? "Restart" : "Exit CrossPoint...");\n'
          "  menuIcons.push_back(None);\n"),
     ],

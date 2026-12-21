@@ -49,6 +49,12 @@ inline bool bare() {
 // the system that started it. Startup failures use 3 and 4.
 constexpr int kBootStockExitStatus = 10;
 
+// Exit status of Home > "USB transfer" (bare only, and only with CPK_USB_TRANSFER=1
+// in the environment): the launcher passes it on; the system that started it
+// offers the storage to a computer over USB and restarts the Kindle when the
+// computer ejects it. CrossPoint itself does nothing with USB.
+constexpr int kUsbTransferExitStatus = 12;
+
 // Boolean environment switch: unset or empty = fallback, 1/y/t = on.
 inline bool envOn(const char* name, bool fallback) {
   const char* v = std::getenv(name);

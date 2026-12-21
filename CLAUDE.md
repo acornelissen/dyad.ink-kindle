@@ -120,7 +120,8 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   FULL_REFRESH sends the whole panel with a flash.
 - Exit statuses: 3 = no display, 4 = no touch, 10 = "Boot stock Kindle"
   (bare, `kindle_system::kBootStockExitStatus`; `crosspoint-bare.sh`
-  passes it on as its own). Startup failures exit so the launcher
+  passes it on as its own), 12 = Home > "USB transfer" (bare,
+  `kUsbTransferExitStatus`, passed on the same way). Startup failures exit so the launcher
   restores the Kindle UI. Never leave the user on a frozen screen: the
   launcher's start-up watchdog (`CPK_START_TIMEOUT`, 45 s) waits for the
   `[kindle] first frame shown` log line and otherwise kills CrossPoint and
@@ -205,7 +206,13 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   draws "Restarting into the stock Kindle…" under the render lock,
   `kindleRequestBootStock()` freezes the panel (`kindleFreezeScreen`, so the
   menu's repaint never shows) and exits with status 10. CrossPoint never
-  reboots the device; the launcher logs one line and exits 10 too.
+  reboots the device; the launcher logs one line and exits 10 too. Home's
+  "USB transfer" (above Restart; only with `CPK_USB_TRANSFER=1` in the
+  environment, refused from crosspoint.conf by both launchers;
+  `kindleUsbTransfer()`) confirms, draws its last frame
+  (`KindleUsbTransfer.cpp`), freezes it and exits 12 the same way;
+  `offBeforeLeaving("usb transfer")` runs at the end of `simulator_main.cpp`.
+  The caller offers the storage over USB; CrossPoint does nothing with USB.
 - Maintenance access (bare; `src/KindleMaint.h` contract and checks,
   `KindleMaintAccess.cpp` state): the first row of Settings > System >
   Maintenance, shown only when `CPK_MAINT_CMD` names a trusted helper

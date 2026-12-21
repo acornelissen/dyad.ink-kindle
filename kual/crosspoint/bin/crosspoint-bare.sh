@@ -8,13 +8,15 @@
 # Home > Restart starts CrossPoint again (same process). Leave it with
 # Settings > System > Maintenance > "Boot stock Kindle" (exit status 10,
 # passed on as this script's own: the caller decides what to boot) or Ctrl-C.
+# With CPK_USB_TRANSFER=1, Home > "USB transfer" exits with status 12, also
+# passed on as this script's own.
 # With no Amazon power daemon, CrossPoint itself powers the Kindle off when
 # the battery is empty (below 4% or at most 3460 mV, no charger); if that
 # power-off fails it exits with status 10 too.
 #
 # Settings: environment variables, or NAME=value lines in crosspoint.conf
 # next to bin/ (the variables below; see crosspoint.conf for the rest).
-# CPK_NETWORK, CPK_SUSPEND_CMD, CPK_MAINT_CMD, CPK_COVER_GPIO,
+# CPK_NETWORK, CPK_SUSPEND_CMD, CPK_MAINT_CMD, CPK_USB_TRANSFER, CPK_COVER_GPIO,
 # CPK_COVER_GPIO_CLOSED, CPK_AUTO_FLIP, the test hooks (CPK_TEST_*, among
 # them CPK_TEST_POWEROFF, which replaces the empty-battery power-off), and
 # CPK_COVER_KEEP, CPK_AUTO_FLIP_STATE and CPK_BATTERY_WARNED (internal:
@@ -42,6 +44,12 @@
 #                      no one else (never true on the FAT drive); CrossPoint
 #                      checks the same before every run. Unset and no
 #                      trusted bin/maint.sh: the row is not shown.
+#   CPK_USB_TRANSFER   1 = Home shows "USB transfer" (above Restart): after a
+#                      confirmation CrossPoint draws a last screen and exits
+#                      with status 12. The caller handles that status by
+#                      offering the storage over USB and restarting the
+#                      Kindle when the computer ejects it; CrossPoint does
+#                      nothing with USB itself. Anything but 1 = not shown.
 #   CPK_SUSPEND        1 = sleep writes "mem" to /sys/power/state itself
 #                      (Wi-Fi must already be down); default 0: the sleep
 #                      screen stays up, the CPU idles
@@ -85,9 +93,9 @@ if [ -f "$CONF" ]; then
             # Not from a file: turning the network on, the test hooks that
             # redirect writes, the suspend program (run as root) and the
             # cover's GPIO line (exported as root), the maintenance helper
-            # (run as root) and the auto flip take a deliberate environment
-            # variable.
-            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE|CPK_BATTERY_WARNED) continue ;;
+            # (run as root), the USB transfer entry and the auto flip take a
+            # deliberate environment variable.
+            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_USB_TRANSFER|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE|CPK_BATTERY_WARNED) continue ;;
             CPK_*|CROSSPOINT_*) ;;
             *) continue ;;
         esac
@@ -138,6 +146,7 @@ case "$STATUS" in
     3) echo "CrossPoint could not open the screen (/dev/fb0)" ;;
     4) echo "CrossPoint found no touchscreen (set CPK_TOUCH_DEVICE)" ;;
     10) echo "CrossPoint asked to boot the stock Kindle, or its empty-battery power-off failed (exit status 10)" ;;
+    12) echo "CrossPoint asked for a USB transfer (exit status 12)" ;;
     *) echo "CrossPoint exited with status $STATUS" ;;
 esac
 exit "$STATUS"

@@ -15,7 +15,7 @@
 //     (KindleBatteryWatch.cpp; the frame loop's check is in simulator_main);
 //   - hooks the patched firmware calls: kindleSetActivity, kindleRequestExit,
 //     and on a bare system kindleBare, kindleRequestRestart,
-//     kindleRequestBootStock.
+//     kindleRequestBootStock, kindleUsbTransfer, kindleRequestUsbTransfer.
 // The simulator's scripted input (CROSSPOINT_SIM_INPUT_SCRIPT) is kept for
 // tests run under qemu.
 
@@ -815,6 +815,29 @@ void kindleRequestBootStock() {
                kindle_system::kBootStockExitStatus);
   kindleFreezeScreen();
   SimulatorLifecycle::setExitCode(kindle_system::kBootStockExitStatus);
+  quitRequested.store(true);
+}
+
+// Home > "USB transfer" (bare, CPK_USB_TRANSFER=1 in the environment only, never
+// crosspoint.conf): shown only then. The launcher's caller handles exit status
+// kUsbTransferExitStatus by offering the storage over USB; CrossPoint does
+// nothing with USB itself.
+bool kindleUsbTransfer() {
+  if (!kindle_system::bare()) return false;
+  const char* v = std::getenv("CPK_USB_TRANSFER");
+  return v && std::strcmp(v, "1") == 0;
+}
+
+// Like kindleRequestBootStock: the caller has drawn the last frame while
+// holding the render lock; no later frame replaces it. simulator_main.cpp
+// turns Maintenance access off ("usb transfer") before the process exits.
+std::atomic<bool> kindleUsbTransferRequested{false};
+void kindleRequestUsbTransfer() {
+  std::fprintf(stderr, "[kindle] USB transfer requested from Home (exit status %d)\n",
+               kindle_system::kUsbTransferExitStatus);
+  kindleUsbTransferRequested.store(true);
+  kindleFreezeScreen();
+  SimulatorLifecycle::setExitCode(kindle_system::kUsbTransferExitStatus);
   quitRequested.store(true);
 }
 

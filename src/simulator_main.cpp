@@ -28,6 +28,7 @@ extern std::atomic<bool> quitRequested;
 extern std::atomic<bool> kindleScreensaverUp;  // HalGPIO.cpp
 extern std::atomic<unsigned> kindleScreensaverRaised;  // HalGPIO.cpp
 extern std::atomic<bool> kindleRestartRequested;  // HalGPIO.cpp (Home > Restart)
+extern std::atomic<bool> kindleUsbTransferRequested;  // HalGPIO.cpp (Home > USB transfer)
 
 namespace {
 volatile sig_atomic_t redrawRequested = 0;
@@ -85,9 +86,11 @@ int main(int argc, char **argv) {
     // blocks on the input devices instead (kindleIdleWait in HalGPIO.cpp).
     usleep(1000);
   }
-  // Bare: Maintenance access off before Exit, Restart and Boot stock Kindle
-  // (and a signal): the next process starts with it off.
-  kindle_maint::offBeforeLeaving(kindleRestartRequested.load() ? "restart" : "exit");
+  // Bare: Maintenance access off before Exit, Restart, Boot stock Kindle and
+  // USB transfer (and a signal): the next process starts with it off.
+  kindle_maint::offBeforeLeaving(kindleRestartRequested.load()       ? "restart"
+                                 : kindleUsbTransferRequested.load() ? "usb transfer"
+                                                                     : "exit");
   kindle_input::end();
   // Home > Restart (bare system): start again as a fresh process, the same
   // way the launcher started this one (no wake markers; see SimulatorLifecycle).

@@ -68,8 +68,8 @@ if [ -f "$EXT_DIR/crosspoint.conf" ]; then
     while IFS= read -r line; do
         case "$line" in
             ''|'#'*) continue ;;
-            # Runs as root (bare system only): environment only, never this file.
-            CPK_MAINT_CMD=*) continue ;;
+            # CPK_MAINT_CMD runs as root; both are bare system only: environment only, never this file.
+            CPK_MAINT_CMD=*|CPK_USB_TRANSFER=*) continue ;;
             [A-Za-z_]*=*) export "$line" ;;
         esac
     done < "$EXT_DIR/crosspoint.conf"
