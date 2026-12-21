@@ -34,6 +34,10 @@ static std::atomic<bool> pendingPresent{false};
 // Set by HalGPIO (exit gesture, Exit menu item, scripted QUIT) and the signal
 // handlers; read by shouldQuit().
 std::atomic<bool> quitRequested{false};
+// Kindle: set once a last message is on the panel before an exit (Boot stock
+// Kindle); later frames (the menu repainting behind it) are not shown.
+static std::atomic<bool> screenFrozen{false};
+void kindleFreezeScreen() { screenFrozen.store(true); }
 
 
 namespace {
@@ -253,6 +257,8 @@ static HalDisplay::RefreshMode pendingBaseMode = HalDisplay::FAST_REFRESH;
 
 static void presentToPanel(kindle_screen::Waveform waveform) {
   extern GfxRenderer renderer;
+  if (screenFrozen.load())
+    return;
   const std::lock_guard<std::mutex> lock(pixelBufMutex);
   kindle_screen::present(pixelBuf, panelMapping(renderer.getOrientation()),
                          waveform);
@@ -375,8 +381,10 @@ void HalDisplay::refreshDisplay(RefreshMode mode, bool /*turnOffScreen*/) {
   renderBwPixels(fb);
   pendingPresent.store(false);
   basePending = false;
+  const bool frozen = screenFrozen.load();
   presentToPanel(waveformFor(mode));
-  sim_screen_text::flush();
+  if (!frozen)
+    sim_screen_text::flush();
 }
 
 // Kindle: frames are pushed from refreshDisplay()/displayGrayBuffer() on the

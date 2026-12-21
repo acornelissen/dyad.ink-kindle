@@ -97,6 +97,12 @@ edge mode and the two light channels are not yet run on the device.
   After the program returns: a power press or a cover event wakes; with
   neither (a timer) it suspends again if the cover started this sleep, at
   most once every 10 s, on the sleep screen in between; otherwise it wakes.
+  With the cover GPIO line (the default when bare): the button and the
+  cover opening both wake through the power-key circuit (`key=1` in the
+  `resumed after` line), so any resume without a key press suspends again
+  ("no key press: unexplained wake, suspending again"), whatever the cover
+  reads and whatever started the sleep, except a cover sleep that resumes
+  with the cover open (a missed key event).
   The kernel's suspended time (`CLOCK_BOOTTIME` - `CLOCK_MONOTONIC`) read 2-3
   s for a 17 s sleep timed by the suspend script, so the log reports the
   wall clock across the program and prints all clocks on one line

@@ -25,11 +25,16 @@ extern HalDisplay display;  // defined in main.cpp
 extern std::atomic<bool> quitRequested;
 extern std::atomic<bool> kindleScreensaverUp;  // HalGPIO.cpp
 extern std::atomic<unsigned> kindleScreensaverRaised;  // HalGPIO.cpp
+extern std::atomic<bool> kindleRestartRequested;  // HalGPIO.cpp (Home > Restart)
 
 namespace {
 volatile sig_atomic_t redrawRequested = 0;
 
-void onQuitSignal(int) { quitRequested.store(true); }
+// A signal (shutdown, Ctrl-C) always ends the process, even after Restart.
+void onQuitSignal(int) {
+  kindleRestartRequested.store(false);
+  quitRequested.store(true);
+}
 // Sent by the launcher when powerd reports the Kindle left its screensaver
 // (the stock UI may have drawn over the panel): repaint the last frame.
 void onRedrawSignal(int) {
@@ -76,6 +81,12 @@ int main(int argc, char **argv) {
     usleep(1000);
   }
   kindle_input::end();
+  // Home > Restart (bare system): start again as a fresh process, the same
+  // way the launcher started this one (no wake markers; see SimulatorLifecycle).
+  if (kindleRestartRequested.load()) {
+    std::fprintf(stderr, "[kindle] restarting\n");
+    SimulatorLifecycle::restartProcess();
+  }
   std::fprintf(stderr, "[kindle] bye\n");
   // Skip global destructors: the render task never returns (see the
   // simulator's notes on _exit).

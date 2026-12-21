@@ -7,7 +7,9 @@
 //   - power key and cover = sleep; kernel suspend and wake
 //     (kindleSleepUntilWake);
 //   - the idle main-loop wait (kindleIdleWait) and the power log hooks;
-//   - hooks the patched firmware calls: kindleSetActivity, kindleRequestExit.
+//   - hooks the patched firmware calls: kindleSetActivity, kindleRequestExit,
+//     and on a bare system kindleBare, kindleRequestRestart,
+//     kindleRequestBootStock.
 // The simulator's scripted input (CROSSPOINT_SIM_INPUT_SCRIPT) is kept for
 // tests run under qemu.
 
@@ -782,6 +784,31 @@ void kindleRequestExit() {
   quitRequested.store(true);
 }
 
+// Bare system (no Amazon framework): the patched Home menu offers Restart
+// instead of Exit, and Settings > System offers "Boot stock Kindle".
+bool kindleBare() { return kindle_system::bare(); }
+
+// Home > Restart (bare): leave the frame loop like an exit, then the process
+// re-executes itself as a fresh start (simulator_main.cpp).
+std::atomic<bool> kindleRestartRequested{false};
+void kindleRequestRestart() {
+  std::fprintf(stderr, "[kindle] restart requested from the menu\n");
+  kindleRestartRequested.store(true);
+  quitRequested.store(true);
+}
+
+// Settings > System > "Boot stock Kindle" (bare): exit like Exit, with status
+// kBootStockExitStatus. The caller has drawn a last message while holding the
+// render lock; no later frame replaces it.
+void kindleFreezeScreen();  // HalDisplay.cpp
+void kindleRequestBootStock() {
+  std::fprintf(stderr, "[kindle] boot stock Kindle requested from the menu (exit status %d)\n",
+               kindle_system::kBootStockExitStatus);
+  kindleFreezeScreen();
+  SimulatorLifecycle::setExitCode(kindle_system::kBootStockExitStatus);
+  quitRequested.store(true);
+}
+
 // millis() at startup when this process is the restart after a wake; 0 otherwise.
 static unsigned long kindleWokeAt = 0;
 // Power key: the frame its press was reported, and a release held back to
@@ -1074,6 +1101,7 @@ void HalGPIO::begin() {
   if (std::getenv("CPK_JUST_WOKE")) {
     unsetenv("CPK_JUST_WOKE");
     kindleWokeAt = std::max<unsigned long>(1, millis());
+    std::fprintf(stderr, "[kindle] wake restart: power presses ignored for 3 s\n");
   }
   kindle_input::Orientation quirks;
   kindle_screen::touchQuirks(quirks.swapAxes, quirks.mirrorX, quirks.mirrorY);
@@ -1685,7 +1713,8 @@ static double suspendOnce() {
 // after the resume; they are read here, and the wake restart opens the
 // devices afresh and ignores presses for 3 s), the cover opening (read from
 // the sensor now, not from queued events), or something else (a timer).
-// With the cover still closed and no press, it suspends again; with
+// With the cover still closed and no press, it suspends again (GPIO cover
+// with CPK_SUSPEND_CMD: with no press at all, see resuspendAfterResume); with
 // CPK_SUSPEND_CMD at most once every kResuspendGapSec (each suspend there
 // takes Wi-Fi down and up), waiting on the sleep screen in between.
 // The lid switch in edge mode (coverEdges) has no state to read: any cover
@@ -1721,6 +1750,20 @@ static bool waitOnSleepScreen(long ms) {
     lastCover = cover;
   }
   return false;
+}
+
+// Tests (no power key device off-device): CPK_TEST_RESUME_KEY=<n> reports a
+// power press with the n-th resume of this process (1 = the first).
+static bool testResumeKey() {
+  static const long wanted = [] {
+    const char *v = std::getenv("CPK_TEST_RESUME_KEY");
+    return v && *v ? std::atol(v) : 0L;
+  }();
+  static long resumes = 0;
+  if (wanted <= 0 || ++resumes != wanted)
+    return false;
+  std::fprintf(stderr, "[kindle] test: power key with resume %ld\n", resumes);
+  return true;
 }
 
 static void kindleSleepUntilWake(bool fromCover) {
@@ -1768,7 +1811,7 @@ static void kindleSleepUntilWake(bool fromCover) {
       return;
     }
     // Resumed after a real suspend. Find out why.
-    const bool key = kindle_input::waitForPowerPress(300);
+    const bool key = kindle_input::waitForPowerPress(300) || testResumeKey();
     if (edges) {
       // Edge mode: a key press or any cover event is the user. Neither: a
       // spurious wake (e.g. a timer); back to sleep if the cover started
@@ -1787,6 +1830,19 @@ static void kindleSleepUntilWake(bool fromCover) {
     const int cover = coverClosed();
     std::fprintf(stderr, "[kindle] resumed after %.0f s suspended (key=%d cover=%d)\n",
                  slept, key ? 1 : 0, cover);
+    // GPIO cover with the suspend command (bare Oasis 3): the button and the
+    // cover opening both wake through the power key, so a resume without a
+    // press is unexplained, whatever the cover reads (resuspendAfterResume).
+    // The rate limit and the sleep-screen wait above still apply.
+    if (coverGpioOn && suspendCommand()) {
+      if (kindle_cover_gpio::resuspendAfterResume(key, cover, fromCover)) {
+        std::fprintf(stderr, "[kindle] no key press: unexplained wake, suspending again\n");
+        continue;
+      }
+      std::fprintf(stderr, "[kindle] woken (%s)\n",
+                   key ? "power key" : "cover open, no key press");
+      return;
+    }
     // A wake with the cover still closed and no power press is spurious
     // (e.g. a timer): go back to sleep. Anything else is the user. Without
     // the command's rate limit, give up after 50 in a row.

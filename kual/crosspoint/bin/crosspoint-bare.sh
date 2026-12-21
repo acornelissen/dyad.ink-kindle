@@ -5,7 +5,9 @@
 # iptables, and restores nothing: there is no Kindle UI to give back.
 #
 # Run it from a shell, in the foreground:  sh crosspoint-bare.sh
-# Leave CrossPoint with Home > "Exit CrossPoint..." or Ctrl-C.
+# Home > Restart starts CrossPoint again (same process). Leave it with
+# Settings > System > "Boot stock Kindle" (exit status 10, passed on as this
+# script's own: the caller decides what to boot) or Ctrl-C.
 #
 # Settings: environment variables, or NAME=value lines in crosspoint.conf
 # next to bin/ (the variables below; see crosspoint.conf for the rest).
@@ -95,6 +97,7 @@ case "$STATUS" in
     0) echo "CrossPoint exited normally" ;;
     3) echo "CrossPoint could not open the screen (/dev/fb0)" ;;
     4) echo "CrossPoint found no touchscreen (set CPK_TOUCH_DEVICE)" ;;
+    10) echo "CrossPoint asked to boot the stock Kindle (exit status 10)" ;;
     *) echo "CrossPoint exited with status $STATUS" ;;
 esac
 exit "$STATUS"

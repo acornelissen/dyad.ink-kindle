@@ -3,7 +3,8 @@
 // CPK_COVER_GPIO_CLOSED, reading the value file (bounded, regular files
 // only, anything but 0/1 = unknown), the export, and when the level means
 // "sleep" (open -> closed held for the debounce; never from a closed start,
-// a wake baseline or an unknown value). Works in a fresh folder under
+// a wake baseline or an unknown value), and when a resume after a suspend
+// goes back to sleep (no power-key press). Works in a fresh folder under
 // KCG_DIR (default: the current directory).
 //   g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o /tmp/kcg && /tmp/kcg
 #include "KindleCoverGpio.h"
@@ -215,6 +216,21 @@ int main() {
         any = any || t.sample(coverFromLevel(readLevel(value.c_str()), 1), ms);
     }
     expect(!any, "garbage in the value file never sleeps");
+  }
+
+  {
+    // After a suspend (CPK_SUSPEND_CMD): the button and the cover opening
+    // both wake through the power key, so no key = unexplained.
+    expect(!resuspendAfterResume(true, 1, false), "key, cover closed, button sleep: awake");
+    expect(!resuspendAfterResume(true, 0, false), "key, cover open, button sleep: awake");
+    expect(!resuspendAfterResume(true, 1, true), "key, cover closed, cover sleep: awake");
+    expect(!resuspendAfterResume(true, 0, true), "key, cover open, cover sleep: awake");
+    expect(resuspendAfterResume(false, 1, false), "no key, cover closed, button sleep: suspend again");
+    expect(resuspendAfterResume(false, 0, false), "no key, cover open, button sleep: suspend again");
+    expect(resuspendAfterResume(false, -1, false), "no key, cover unknown, button sleep: suspend again");
+    expect(resuspendAfterResume(false, 1, true), "no key, cover closed, cover sleep: suspend again");
+    expect(!resuspendAfterResume(false, 0, true), "no key, cover open, cover sleep: awake (missed key)");
+    expect(!resuspendAfterResume(false, -1, true), "no key, cover unknown, cover sleep: awake (as open)");
   }
 
   std::printf(failures ? "%d FAILED\n" : "ALL PASS\n", failures);

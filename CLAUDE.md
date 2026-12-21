@@ -37,7 +37,9 @@ No PlatformIO: `tools/build.py` reproduces the simulator's source set and
 flags. It compiles from `build/fw`, a hard-link mirror of the firmware in
 which only `SOURCE_PATCHES` files are edited copies (headers included); the
 firmware checkout is never modified. Each patch carries its reason. They
-cover: board tag; Home menu "Exit CrossPoint..." (with confirmation); one-time
+cover: board tag; Home menu "Exit CrossPoint..." (with confirmation; "Restart"
+when bare); Settings > System "Boot stock Kindle" (bare only,
+`SettingsActivity.h/.cpp`); one-time
 Kindle steps after settings load and the idle wait (`main.cpp`); reader touch
 zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
 (`ActivityManager.cpp`); hidden Kindle/jailbreak folders (`LibraryBuilder.cpp`,
@@ -103,7 +105,9 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `cleanupGrayscaleBuffers()` must still present a pending base if the gray
   pass never happens. `KindleScreen` refreshes only the changed rectangle;
   FULL_REFRESH sends the whole panel with a flash.
-- Startup failures exit (3 = no display, 4 = no touch) so the launcher
+- Exit statuses: 3 = no display, 4 = no touch, 10 = "Boot stock Kindle"
+  (bare, `kindle_system::kBootStockExitStatus`; `crosspoint-bare.sh`
+  passes it on as its own). Startup failures exit so the launcher
   restores the Kindle UI. Never leave the user on a frozen screen: the
   launcher's start-up watchdog (`CPK_START_TIMEOUT`, 45 s) waits for the
   `[kindle] first frame shown` log line and otherwise kills CrossPoint and
@@ -126,7 +130,8 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   every direction. Menus' left 10% = Back (synthesized in `kindleTouchUp`,
   not in the reader or keyboards). Two-finger tap = Home (`KindleInput.cpp`);
   longer two-finger holds do nothing. The only exit is Home > "Exit
-  CrossPoint..." (patched `HomeActivity.cpp`, with confirmation).
+  CrossPoint..." (patched `HomeActivity.cpp`, with confirmation); bare, see
+  "Bare system".
 - Page taps always work (`gestureAllowsTap` patched): the firmware default
   for both page-turn gestures is SWIPE_ONLY, and a reset settings file once
   left tap page turns off. Swipes follow the setting.
@@ -165,9 +170,27 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   crosspoint.conf. Without it, `CPK_SUSPEND=1` writes "mem" itself (Wi-Fi
   must already be down). After a command wake with the cover still closed
   and no press it suspends again, at most once per 10 s
-  (`kResuspendGapSec`). The "resumed after N s" figure on the command path
+  (`kResuspendGapSec`). With the GPIO cover source the rule is stricter
+  (`kindle_cover_gpio::resuspendAfterResume`): the Oasis 3's button and
+  cover opening both wake through the power key, so a resume with no key
+  press suspends again whatever the cover reads or what started the sleep,
+  except a cover sleep resuming with the cover open (or unreadable).
+  `CPK_TEST_RESUME_KEY=<n>` fakes a key with the n-th resume (tests). The "resumed after N s" figure on the command path
   is the wall clock across the program (the Oasis 3 kernel's
   BOOTTIME - MONOTONIC under-counts); log only, the gap uses CLOCK_BOOTTIME.
+- Leaving when bare (nothing else draws on the panel): Home's last row is
+  "Restart" ("Restart CrossPoint?"): `kindleRequestRestart()` ends the frame
+  loop as Exit does, then `simulator_main.cpp` closes the input devices and
+  `SimulatorLifecycle::restartProcess()` re-executes the binary (same pid,
+  same environment, minus the wake markers: no `CROSSPOINT_SIM_WAKE_REASON`,
+  no `CPK_JUST_WOKE`, no `CPK_COVER_KEEP`, so a cold start with no 3 s
+  power-press ignore; test scripts move to their `_AFTER_WAKE` values as on
+  the wake restart). Settings > System, last row after About: "Boot stock
+  Kindle" ("The Kindle restarts into Amazon's software."); on confirm it
+  draws "Restarting into the stock Kindle…" under the render lock,
+  `kindleRequestBootStock()` freezes the panel (`kindleFreezeScreen`, so the
+  menu's repaint never shows) and exits with status 10. CrossPoint never
+  reboots the device; the launcher logs one line and exits 10 too.
 - Network features (`kindle_net::networkAllowed()`, `CPK_NETWORK`; default
   on under the framework, off when bare) gate `WiFi.begin/softAP`,
   `WebServer`/`WebSocketsServer::begin`, mDNS, `NetworkClient::connect` and

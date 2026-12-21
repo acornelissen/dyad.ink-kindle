@@ -74,7 +74,8 @@ A summary of everything changed on top of CrossPoint and its simulator.
   status bar (no clock drawn over CrossPoint), keeps the Kindle screensaver
   away, and opens the firewall for file transfer. When CrossPoint exits or
   crashes, it puts all of that back.
-- Leave from Home → **Exit CrossPoint…** (asks first).
+- Leave from Home → **Exit CrossPoint…** (asks first). On a bare system
+  (below) that row is **Restart** instead.
 
 **Screen**
 - Draws on the e-ink panel through [FBInk](https://github.com/NiLuJe/FBInk).
@@ -132,11 +133,21 @@ A summary of everything changed on top of CrossPoint and its simulator.
   never from `crosspoint.conf`; exit 0 = slept and woke, anything else =
   stay on the sleep screen), or `CPK_SUSPEND=1` writes `mem` to
   `/sys/power/state` itself.
+- Leaving, on a bare system: there is no Kindle UI to go back to, so Home's
+  last row is **Restart** (asks first): CrossPoint closes as on an exit and
+  starts again as a fresh process. Settings → System → **Boot stock Kindle**
+  (last row, asks first) shows "Restarting into the stock Kindle…" and exits
+  with status 10, which `crosspoint-bare.sh` passes on as its own; what
+  happens next is up to whatever started it. CrossPoint does not reboot the
+  device itself.
 - Cover on the Oasis 3: the hall sensor's GPIO line
   (`/sys/class/gpio/gpio54/value`, exported by CrossPoint if needed), which
   always reads the true state: closing the cover (held 1 s) sleeps, and a
   power-key wake with the cover still closed stays awake until the cover is
-  opened and closed again. `CPK_COVER_GPIO=<n>` picks another line,
+  opened and closed again. The Oasis 3 wakes through the power key for both
+  the button and the cover opening, so with `CPK_SUSPEND_CMD` a wake with
+  no key press is unexplained and suspends again (at most once every 10 s),
+  unless the cover started that sleep and now reads open. `CPK_COVER_GPIO=<n>` picks another line,
   `CPK_COVER_GPIO=off` uses the input device below, `CPK_COVER_GPIO_CLOSED=0`
   if the line reads 0 when closed (environment only, never from
   `crosspoint.conf`).
@@ -211,7 +222,7 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | Long press | Select text (copy, dictionary), as in stock CrossPoint |
 | Two-finger tap | Home |
 | Power button, or close the cover | Sleep. Press again, or open the cover, to wake |
-| Home → Exit CrossPoint… | Leave CrossPoint (asks first) |
+| Home → Exit CrossPoint… | Leave CrossPoint (asks first). Bare system: Home → Restart, Settings → System → Boot stock Kindle |
 
 If something goes badly wrong, holding the power button for 20–40 seconds
 restarts the Kindle.
@@ -470,6 +481,8 @@ To release by hand instead: build, run `tools/package.sh`, and attach
   - `CPK_TEST_SLEEP=1` with `CPK_POWER_STATE_PATH`/`CPK_HALL_PATH` exercises
     sleep against fake sysfs files.
   - `CPK_TEST_POWER_TAP_MS=<ms>` injects a quick power-button tap.
+  - `CPK_TEST_RESUME_KEY=<n>` reports a power-key press with the n-th
+    resume from a suspend (there is no key device off-device).
   - `CPK_TEST_COVER=<ms>:<0|1>,...` sets the lid switch (1 = closed) as if
     the cover device had reported it, where no sysfs hall sensor is found
     (first process only, not after the wake restart).

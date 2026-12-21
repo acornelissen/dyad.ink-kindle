@@ -170,4 +170,18 @@ class Tracker {
   unsigned long closedAtMs_ = 0;
 };
 
+// After a suspend through CPK_SUSPEND_CMD with this cover source: true when
+// the Kindle should suspend again. On the Oasis 3 both the power button and
+// the cover opening wake it through the power-key circuit, so every wake the
+// user caused comes with a power-key press. A resume without one is
+// unexplained (e.g. a timer), whatever the cover reads and whatever started
+// the sleep. One exception keeps a missed key event on a cover opening from
+// putting the Kindle back to sleep: the cover started this sleep and now
+// reads open (or unreadable, which counts as open everywhere else).
+inline bool resuspendAfterResume(bool key, int closed, bool sleepFromCover) {
+  if (key) return false;
+  if (sleepFromCover && closed != 1) return false;
+  return true;
+}
+
 }  // namespace kindle_cover_gpio

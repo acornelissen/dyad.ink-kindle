@@ -70,31 +70,87 @@ SOURCE_PATCHES = {
     ],
     # Home menu: add "Exit CrossPoint..." as the last entry, behind a
     # confirmation (it sits under Settings and is easy to hit). Firmware on a
-    # real e-reader never exits; an app on a Kindle has to.
+    # real e-reader never exits; an app on a Kindle has to. On a bare system
+    # (no Kindle UI to go back to, exiting leaves a dead screen) the entry is
+    # "Restart": the process exits the same way and starts again.
     "src/activities/home/HomeActivity.cpp": [
         ('#include "fontIds.h"\n',
          '#include "fontIds.h"\n#include "activities/util/ConfirmationActivity.h"\n'
-         '\nvoid kindleRequestExit();  // Kindle HAL (HalGPIO.cpp)\n'),
+         '\nvoid kindleRequestExit();     // Kindle HAL (HalGPIO.cpp)\n'
+         'void kindleRequestRestart();  // Kindle HAL, bare system only\n'
+         'bool kindleBare();            // Kindle HAL: no Amazon framework\n'),
         ("  int count = 4;  // File Browser, Library, File transfer, Settings\n",
-         "  int count = 5;  // File Browser, Library, File transfer, Settings, Exit (Kindle)\n"),
+         "  int count = 5;  // File Browser, Library, File transfer, Settings, Exit/Restart (Kindle)\n"),
         ("    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n",
          "    if (static_cast<int>(selectorIndex) == getMenuItemCount() - 1) {\n"
          "      // Ask first: the row sits under Settings and is easy to hit.\n"
+         "      const bool bare = kindleBare();\n"
          "      auto confirm = makeUniqueNoThrow<ConfirmationActivity>(\n"
-         '          renderer, mappedInput, "Exit CrossPoint?",\n'
-         '          "Go back to the Kindle home screen. Your reading position is saved.",\n'
-         '          "Cancel", "Exit");\n'
+         '          renderer, mappedInput, bare ? "Restart CrossPoint?" : "Exit CrossPoint?",\n'
+         '          bare ? "CrossPoint closes and starts again. Your reading position is saved."\n'
+         '               : "Go back to the Kindle home screen. Your reading position is saved.",\n'
+         '          "Cancel", bare ? "Restart" : "Exit");\n'
          "      if (!confirm) return;\n"
-         "      startActivityForResult(std::move(confirm), [](const ActivityResult& result) {\n"
-         "        if (!result.isCancelled) kindleRequestExit();\n"
+         "      startActivityForResult(std::move(confirm), [bare](const ActivityResult& result) {\n"
+         "        if (result.isCancelled) return;\n"
+         "        if (bare)\n"
+         "          kindleRequestRestart();\n"
+         "        else\n"
+         "          kindleRequestExit();\n"
          "      });\n"
          "      return;\n"
          "    }\n"
          "    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n"),
         ("  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};\n",
          "  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};\n"
-         '  menuItems.push_back("Exit CrossPoint...");\n'
+         '  menuItems.push_back(kindleBare() ? "Restart" : "Exit CrossPoint...");\n'
          "  menuIcons.push_back(None);\n"),
+    ],
+    # Bare system only: "Boot stock Kindle" as the last row of Settings >
+    # System (SettingsSection::General, after About; kept off Home). After a
+    # confirmation it shows a full-screen message and exits with status 10
+    # (kindle_system::kBootStockExitStatus); bin/crosspoint-bare.sh passes it
+    # on and whatever started it boots Amazon's software. CrossPoint itself
+    # never reboots the device.
+    "src/activities/settings/SettingsActivity.h": [
+        ("  ControlsTouch,\n  About,\n};\n",
+         "  ControlsTouch,\n  About,\n  KindleBootStock,  // Kindle (tools/build.py)\n};\n"),
+    ],
+    "src/activities/settings/SettingsActivity.cpp": [
+        ('#include "fontIds.h"\n',
+         '#include "fontIds.h"\n#include "activities/util/ConfirmationActivity.h"\n'
+         '\nbool kindleBare();              // Kindle HAL: no Amazon framework\n'
+         'void kindleRequestBootStock();  // Kindle HAL: exit with status 10\n'),
+        ("constexpr size_t EXTRA_ROWS_PER_SECTION = 6;\n",
+         "constexpr size_t EXTRA_ROWS_PER_SECTION = 7;  // Kindle: + Boot stock Kindle\n"),
+        ("  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n  rebuildRowItems();\n",
+         "  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n"
+         "  if (kindleBare()) addAction(SettingsSection::General, StrId::STR_NONE_OPT, SettingAction::KindleBootStock);\n"
+         "  rebuildRowItems();\n"),
+        ("    item.label = I18N.get(settings[i].nameId);\n",
+         "    item.label = settings[i].action == SettingAction::KindleBootStock ? \"Boot stock Kindle\"\n"
+         "                                                                     : I18N.get(settings[i].nameId);\n"),
+        ("      case SettingAction::About:\n",
+         "      case SettingAction::KindleBootStock: {\n"
+         "        auto confirm = makeUniqueNoThrow<ConfirmationActivity>(\n"
+         '            renderer, mappedInput, "Boot stock Kindle?", "The Kindle restarts into Amazon\'s software.",\n'
+         '            "Cancel", "Restart");\n'
+         "        if (!confirm) break;\n"
+         "        startActivityForResult(std::move(confirm), [this](const ActivityResult& result) {\n"
+         "          if (result.isCancelled) return;\n"
+         "          // Drawn under the render lock; kindleRequestBootStock() freezes the\n"
+         "          // panel before it is released, so the menu never repaints over it.\n"
+         "          RenderLock lock;\n"
+         "          const int top = (renderer.getScreenHeight() - renderer.getLineHeight(UI_10_FONT_ID)) / 2;\n"
+         "          renderer.clearScreen();\n"
+         '          renderer.drawCenteredText(UI_10_FONT_ID, top, "Restarting into the stock Kindle\u2026", true,\n'
+         "                                    EpdFontFamily::BOLD);\n"
+         "          renderer.displayBuffer(HalDisplay::FULL_REFRESH);\n"
+         "          kindleRequestBootStock();\n"
+         "        });\n"
+         "        break;\n"
+         "      }\n"
+         "      case SettingAction::About:\n"),
     ],
     # Kindle one-time steps (tap page-turn defaults, Library re-index; see
     # src/KindleSettings.cpp) right after the saved settings load.
