@@ -52,7 +52,7 @@ jobs:
           tools/build.py --firmware "$WORK/crosspoint-reader" --deps "$WORK/deps"
           --sysroot "$WORK/kindle-sysroot" --tc "$WORK/kindle-tc/kindle-" -j"$(nproc)"
 
-      - name: Unit tests (touch parser, log privacy filter, mDNS responder, network switch, suspend command, front light)
+      - name: Unit tests (touch parser, log privacy filter, mDNS responder, network switch, suspend command, front light, cover GPIO)
         run: |
           g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o kit && ./kit
           g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o kpt && ./kpt
@@ -60,6 +60,7 @@ jobs:
           g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o knt && ./knt
           g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o kst && ./kst
           g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o klt && ./klt
+          g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o kcg && ./kcg
 
       - name: Start-up tests under qemu (PW3, PW2, Scribe and Oasis 3 screens)
         # Start the app with a fake screen and storage for each supported

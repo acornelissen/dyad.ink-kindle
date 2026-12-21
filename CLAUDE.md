@@ -30,6 +30,7 @@ g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o /
 g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o /tmp/knt && /tmp/knt
 g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o /tmp/kst && /tmp/kst
 g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o /tmp/klt && /tmp/klt
+g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o /tmp/kcg && /tmp/kcg
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -203,7 +204,14 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   soft sleep if refused. Queued power events are dropped before sleeping;
   power presses are ignored for 3 s after the wake restart (CPK_JUST_WOKE).
   The cover is the hall sensor sysfs file (`wario_hall0/hall_detect` on PW3,
-  1 = closed), polled 2x/s; with no such file, an input device with SW_LID
+  1 = closed), polled 2x/s; on a bare Oasis 3 the hall sensor's GPIO line
+  (`src/KindleCoverGpio.h`: `/sys/class/gpio/gpio54/value`, 1 = closed,
+  exported by CrossPoint if missing, never `direction` or unexport; polled
+  2x/s; sleeps on open -> closed held `kCoverDebounceMs`, never from the
+  start-up baseline, so a key wake with the cover closed stays awake;
+  unreadable = open; `CPK_COVER_GPIO=<n>|off`, `CPK_COVER_GPIO_CLOSED`,
+  environment only; `CPK_TEST_COVER_GPIO_PATH` for tests); otherwise (or
+  `CPK_COVER_GPIO=off`, or the line unusable) an input device with SW_LID
   (Oasis 3 `hall_sensor_disp`; `kindle_input::openCover`, never grabbed).
   That one defaults to edge mode (`coverEvents`, `coverEdges()`): its state
   goes stale across a suspend, so every SW_LID event is a move (awake =

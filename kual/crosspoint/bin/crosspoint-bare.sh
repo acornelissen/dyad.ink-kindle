@@ -9,9 +9,9 @@
 #
 # Settings: environment variables, or NAME=value lines in crosspoint.conf
 # next to bin/ (the variables below; see crosspoint.conf for the rest).
-# CPK_NETWORK, CPK_SUSPEND_CMD, the test hooks and CPK_COVER_KEEP (internal:
-# passed from CrossPoint to itself across the wake restart) are only taken
-# from the environment.
+# CPK_NETWORK, CPK_SUSPEND_CMD, CPK_COVER_GPIO, CPK_COVER_GPIO_CLOSED, the
+# test hooks and CPK_COVER_KEEP (internal: passed from CrossPoint to itself
+# across the wake restart) are only taken from the environment.
 #   CROSSPOINT_SIM_SD  folder CrossPoint treats as its SD card (default /mnt/us)
 #   CPK_DATA_DIR       settings, caches and crosspoint.log (default /mnt/us/crosspoint)
 #   CPK_NETWORK        1 allows file transfer, OPDS, sync and every network
@@ -27,7 +27,12 @@
 #   CPK_SUSPEND        1 = sleep writes "mem" to /sys/power/state itself
 #                      (Wi-Fi must already be down); default 0: the sleep
 #                      screen stays up, the CPU idles
-#   CPK_COVER_LEVEL    1 = act on the cover switch's reported state; default:
+#   CPK_COVER_GPIO     Oasis 3: the hall sensor's GPIO line, read as the
+#                      cover (default 54; CrossPoint exports it if needed),
+#                      or off = use the cover switch input device instead
+#   CPK_COVER_GPIO_CLOSED  the line level that means closed (default 1)
+#   CPK_COVER_LEVEL    cover switch input device (CPK_COVER_GPIO=off or not
+#                      an Oasis 3): 1 = act on its reported state; default:
 #                      every change is a move (close when awake, open when
 #                      asleep), as the Oasis 3's state goes stale in suspend
 #   CPK_COVER_INVERT   1 = the cover switch reads the other way round (with
@@ -56,9 +61,10 @@ if [ -f "$CONF" ]; then
         case "$name" in
             *[!A-Za-z0-9_]*) continue ;;
             # Not from a file: turning the network on, the test hooks that
-            # redirect writes, and the suspend program (run as root) take a
-            # deliberate environment variable.
-            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_COVER_KEEP) continue ;;
+            # redirect writes, the suspend program (run as root) and the
+            # cover's GPIO line (exported as root) take a deliberate
+            # environment variable.
+            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED) continue ;;
             CPK_*|CROSSPOINT_*) ;;
             *) continue ;;
         esac

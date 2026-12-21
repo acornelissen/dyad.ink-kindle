@@ -62,6 +62,14 @@ edge mode and the two light channels are not yet run on the device.
   after start-up). `CPK_COVER_LEVEL=1` uses the reported state instead (for
   a model whose switch tells the truth; SW_LID 1 = closed,
   `CPK_COVER_INVERT=1` reverses it, and only matters in that mode).
+- Cover GPIO: the sensor's line is GPIO 54 (bank 2 at 30210000, line 22;
+  device tree `int-gpios = <&gpio2 22 0>`). The driver does not request it,
+  so it exports (`direction` reads `in`), and
+  `/sys/class/gpio/gpio54/value` tracks the real cover at all times, 0 open,
+  1 closed, also across the closes and opens the input device dropped;
+  wake on open still works with it exported. On a bare system CrossPoint
+  reads this line by default (exporting it if needed) instead of the input
+  device's edge mode, which slept on every second open.
 - Front light, each channel lit alone: `max77796-bl` (0..4095) = white,
   even at every level from 1 up; `lm3697-bl1` (0..2047) = amber, nothing
   visible below 256; `lm3697-bl0` (0..2047) = no visible light alone, and

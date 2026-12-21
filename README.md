@@ -132,7 +132,15 @@ A summary of everything changed on top of CrossPoint and its simulator.
   never from `crosspoint.conf`; exit 0 = slept and woke, anything else =
   stay on the sleep screen), or `CPK_SUSPEND=1` writes `mem` to
   `/sys/power/state` itself.
-- Cover: where there is no hall sensor file in sysfs, an input device with
+- Cover on the Oasis 3: the hall sensor's GPIO line
+  (`/sys/class/gpio/gpio54/value`, exported by CrossPoint if needed), which
+  always reads the true state: closing the cover (held 1 s) sleeps, and a
+  power-key wake with the cover still closed stays awake until the cover is
+  opened and closed again. `CPK_COVER_GPIO=<n>` picks another line,
+  `CPK_COVER_GPIO=off` uses the input device below, `CPK_COVER_GPIO_CLOSED=0`
+  if the line reads 0 when closed (environment only, never from
+  `crosspoint.conf`).
+- Cover elsewhere: where there is no hall sensor file in sysfs, an input device with
   a lid switch (SW_LID; the Oasis 3's `hall_sensor_disp`) is used, found by
   capability. Its reported state is not trusted (the Oasis 3's goes stale
   across a suspend): each change while awake sleeps, each change while
@@ -420,6 +428,13 @@ To release by hand instead: build, run `tools/package.sh`, and attach
 
   ```sh
   g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o /tmp/klt && /tmp/klt
+  ```
+
+- **Cover GPIO unit test** (Oasis 3: `CPK_COVER_GPIO` parsing, the value
+  file, the export, and when the level means sleep):
+
+  ```sh
+  g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o /tmp/kcg && /tmp/kcg
   ```
 
 - **Suspend command unit test** (`CPK_SUSPEND_CMD` checks and how the

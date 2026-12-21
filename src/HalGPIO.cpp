@@ -15,6 +15,7 @@
 
 #include <BoardConfig.h>
 #include <GfxRenderer.h>
+#include "KindleCoverGpio.h"
 #include "KindleInput.h"
 #include "KindleNet.h"
 #include "KindlePowerLog.h"
@@ -1413,9 +1414,35 @@ static std::string hallPath() {
   return path;
 }
 
-// -1 = no sensor, 0 = open, 1 = closed. The sysfs file where there is one,
-// else the lid switch input device (Oasis 3; see chooseCoverSource).
+// Bare Oasis 3: the hall sensor's GPIO line (KindleCoverGpio.h), when
+// chooseCoverSource set it up. Its value file is read, never its events.
+static bool coverGpioOn = false;
+static int coverGpioLine = -1;
+static std::string coverGpioPath;
+static int coverGpioClosedLevel = 1;
+static kindle_cover_gpio::Tracker coverGpioTracker{kindle_input::kCoverDebounceMs};
+
+// -1 = unknown (logged once: it never sleeps, and wakes like an open cover),
+// 0 = open, 1 = closed.
+static int coverGpioClosed() {
+  const int level = kindle_cover_gpio::readLevel(coverGpioPath.c_str());
+  if (level < 0) {
+    static bool logged = false;
+    if (!logged) {
+      logged = true;
+      std::fprintf(stderr, "[kindle] cover: GPIO %d value unreadable or not 0/1; "
+                           "treated as open\n", coverGpioLine);
+    }
+  }
+  return kindle_cover_gpio::coverFromLevel(level, coverGpioClosedLevel);
+}
+
+// -1 = no sensor, 0 = open, 1 = closed. The GPIO line or the sysfs file
+// where there is one, else the lid switch input device (Oasis 3 with
+// CPK_COVER_GPIO=off; see chooseCoverSource).
 static int coverClosed() {
+  if (coverGpioOn)
+    return coverGpioClosed();
   const std::string &path = hallPath();
   if (path.empty())
     return kindle_input::coverState();
@@ -1432,10 +1459,59 @@ static int coverClosed() {
 // (kindle_input::coverEvents): its reported state is never used.
 static bool coverEdges() { return hallPath().empty() && kindle_input::coverEdgeMode(); }
 
+// Bare Oasis 3: sets up the cover's GPIO line (exported if needed) and takes
+// its level now as the baseline, so a cover closed at start-up (or at the
+// restart after a wake) never sleeps by itself. False, logged, when it is
+// off or cannot be used: then the input device is used (edge mode).
+static bool setUpCoverGpio() {
+  if (!kindle_system::bare() || std::strcmp(kindle_screen::deviceName(), "Oasis 3") != 0)
+    return false;
+  kindle_cover_gpio::Config config;
+  if (const char *problem = kindle_cover_gpio::readConfig(std::getenv("CPK_COVER_GPIO"),
+                                                          std::getenv("CPK_COVER_GPIO_CLOSED"),
+                                                          config)) {
+    std::fprintf(stderr, "[kindle] cover: GPIO not used (%s)\n", problem);
+    return false;
+  }
+  if (!config.enabled) {
+    std::fprintf(stderr, "[kindle] cover: GPIO off (CPK_COVER_GPIO=off)\n");
+    return false;
+  }
+  const char *testPath = std::getenv("CPK_TEST_COVER_GPIO_PATH");
+  const bool testing = testPath && *testPath;
+  std::string path;
+  if (testing) {
+    path = testPath;
+  } else {
+    if (const char *problem = kindle_cover_gpio::ensureExported(config.line)) {
+      std::fprintf(stderr, "[kindle] cover: GPIO %d not used (%s)\n", config.line, problem);
+      return false;
+    }
+    path = kindle_cover_gpio::valuePath(config.line);
+  }
+  const int level = kindle_cover_gpio::readLevel(path.c_str());
+  if (level < 0) {
+    std::fprintf(stderr, "[kindle] cover: GPIO %d not used (value unreadable or not 0/1)\n",
+                 config.line);
+    return false;
+  }
+  coverGpioOn = true;
+  coverGpioLine = config.line;
+  coverGpioPath = path;
+  coverGpioClosedLevel = config.closedLevel;
+  const int closed = kindle_cover_gpio::coverFromLevel(level, config.closedLevel);
+  coverGpioTracker.start(closed);
+  std::fprintf(stderr, "[kindle] cover: GPIO %d (%s), level mode, %d = closed; %s\n",
+               config.line, testing ? "test path, CPK_TEST_COVER_GPIO_PATH" : path.c_str(),
+               config.closedLevel, closed ? "closed" : "open");
+  return true;
+}
+
 // Kindle: where the cover state comes from, chosen once at start-up and
-// logged: the hall sensor's sysfs file where there is one (PW3, Scribe), else
-// an input device with a lid switch (Oasis 3: hall_sensor_disp), else none.
-// Where powerd owns sleep it owns the cover too, and neither is read.
+// logged: the hall sensor's sysfs file where there is one (PW3, Scribe), the
+// hall sensor's GPIO line on a bare Oasis 3 (setUpCoverGpio), else an input
+// device with a lid switch (Oasis 3: hall_sensor_disp), else none. Where
+// powerd owns sleep it owns the cover too, and none is read.
 static void chooseCoverSource() {
   if (powerdOwnsSleep()) {
     std::fprintf(stderr, "[kindle] cover: left to powerd\n");
@@ -1448,6 +1524,8 @@ static void chooseCoverSource() {
                  state == 1 ? "closed" : state == 0 ? "open" : "state unknown");
     return;
   }
+  if (setUpCoverGpio())
+    return;
   if (!kindle_input::openCover())  // logs the device it found
     std::fprintf(stderr, "[kindle] cover: not found\n");
 }
@@ -1664,6 +1742,13 @@ static void kindleSleepUntilWake(bool fromCover) {
       std::fprintf(stderr, "[kindle] woken (cover event before suspending)\n");
       return;
     }
+    // Level sources: the cover closed to start this sleep and is open again
+    // before the suspend (the open's wake signal came while still awake and
+    // would be lost): that is a wake too.
+    if (!edges && fromCover && coverClosed() == 0) {
+      std::fprintf(stderr, "[kindle] woken (cover opened before suspending)\n");
+      return;
+    }
     if (lastStart >= 0 && suspendCommand()) {
       const double wait = kResuspendGapSec - (bootSeconds() - lastStart);
       if (wait > 0) {
@@ -1793,25 +1878,43 @@ static void pollKindleScreensaver() {
   seen = up;
 }
 
+// The cover asks for sleep (edge mode or the GPIO line): a power press, held
+// up to kCoverHoldMs so a close just after a wake is not lost.
+static void coverSleepPress() {
+  pressedThisFrame[HalGPIO::BTN_POWER] = true;
+  syntheticButtonDown[HalGPIO::BTN_POWER] = true;
+  buttonPressTime[HalGPIO::BTN_POWER] = std::max<uint32_t>(1, SDL_GetTicks() - 600);
+  coverPressPending = true;
+  coverPressFrame = frameNo;
+  coverHoldUntil = millis() + kCoverHoldMs;
+  sleepFromCover = true;
+}
+
 // Cover closed while CrossPoint is running: same as a power press (sleep).
-// Called from HalGPIO::update(); reads the sysfs sensor twice a second, the
-// lid switch every frame (cheap, and its events end the idle wait, so they
-// must be drained).
+// Called from HalGPIO::update(); reads the sysfs sensor and the GPIO line
+// twice a second, the lid switch every frame (cheap, and its events end the
+// idle wait, so they must be drained).
 static void pollCover() {
   // powerd handles the cover itself where it owns sleep (see powerdOwnsSleep).
   if (powerdOwnsSleep())
     return;
+  if (coverGpioOn) {
+    // Open -> closed, then closed for kCoverDebounceMs (coverGpioTracker).
+    static unsigned long lastRead = 0;
+    if (lastRead != 0 && millis() - lastRead < 500)
+      return;
+    lastRead = std::max<unsigned long>(1, millis());
+    if (coverGpioTracker.sample(coverGpioClosed(), millis())) {
+      std::fprintf(stderr, "[kindle] cover closed (GPIO): sleeping\n");
+      coverSleepPress();
+    }
+    return;
+  }
   if (coverEdges()) {
     // Edge mode: any cover event while awake means it was closed.
     if (kindle_input::coverEvents() > 0) {
       std::fprintf(stderr, "[kindle] cover event while awake: sleeping\n");
-      pressedThisFrame[HalGPIO::BTN_POWER] = true;
-      syntheticButtonDown[HalGPIO::BTN_POWER] = true;
-      buttonPressTime[HalGPIO::BTN_POWER] = std::max<uint32_t>(1, SDL_GetTicks() - 600);
-      coverPressPending = true;
-      coverPressFrame = frameNo;
-      coverHoldUntil = millis() + kCoverHoldMs;
-      sleepFromCover = true;
+      coverSleepPress();
     }
     return;
   }
