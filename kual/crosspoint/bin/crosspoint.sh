@@ -63,18 +63,24 @@ if [ ! -x "$BIN" ]; then
     chmod +x "$BIN" 2>/dev/null
 fi
 
-# Optional settings: plain NAME=value lines only.
-if [ -f "$EXT_DIR/crosspoint.conf" ]; then
+CONF_FILE="$EXT_DIR/crosspoint.conf"
+# conf filter: begin
+# Optional settings from crosspoint.conf: only the documented ones (an allow
+# list). The file may sit on the shared drive, where anyone with a USB cable
+# can write it; everything else (helpers that run as root, LD_PRELOAD, PATH, test hooks) comes from the environment only.
+# The environment wins.
+if [ -f "$CONF_FILE" ]; then
     while IFS= read -r line; do
-        case "$line" in
-            ''|'#'*) continue ;;
-            # CPK_MAINT_CMD and CPK_WIFI_CMD run as root; all of these are bare system only: environment only, never this file.
-            # CPK_TEST_CRED_DIR (tests) would move the private credential files (sync, OPDS).
-            CPK_MAINT_CMD=*|CPK_WIFI_CMD=*|CPK_USB_TRANSFER=*|CPK_KINDLE_RESTART=*|CPK_RESTART_EXIT=*|CPK_BARE_INNER=*|CPK_TEST_CRED_DIR=*) continue ;;
-            [A-Za-z_]*=*) export "$line" ;;
+        case "$line" in *=*) ;; *) continue ;; esac
+        name="${line%%=*}"
+        case "$name" in
+            CPK_COVER_INVERT|CPK_COVER_LEVEL|CPK_DEBUG_TOUCH|CPK_FAST_WAVEFORM|CPK_KEEP_WIFI|CPK_LIGHT_SYSFS|CPK_LIGHT_WARM_SYSFS|CPK_PAGE_KEYS_SWAP|CPK_POWER_LOG|CPK_SUSPEND|CPK_TOUCH_MIRROR_X|CPK_TOUCH_MIRROR_Y|CPK_TOUCH_SWAP_XY|CPK_ZOOM|CROSSPOINT_SIM_SD|CPK_TOUCH_DEVICE|CPK_START_TIMEOUT|CROSSPOINT_SIM_HTTP_PORT|CPK_PAUSE_KINDLE_UI|CPK_NETWORK) ;;
+            *) continue ;;
         esac
-    done < "$EXT_DIR/crosspoint.conf"
+        eval "[ -n \"\${$name+set}\" ]" || export "$line"
+    done < "$CONF_FILE"
 fi
+# conf filter: end
 export CROSSPOINT_SIM_SD="${CROSSPOINT_SIM_SD:-/mnt/us}"
 HTTP_PORT="${CROSSPOINT_SIM_HTTP_PORT:-80}"
 WS_PORT=$((HTTP_PORT + 1))

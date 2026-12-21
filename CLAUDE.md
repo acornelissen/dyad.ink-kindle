@@ -40,6 +40,7 @@ g++ -std=c++17 -Isrc tests/kindle_kosync_test.cpp -o /tmp/kko && /tmp/kko
 python3 tests/i18n_overrides_test.py
 g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o /tmp/kop && /tmp/kop
 g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o /tmp/krw && /tmp/krw
+dash tests/launcher_conf_test.sh
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and

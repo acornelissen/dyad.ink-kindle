@@ -121,31 +121,24 @@ BIN_DIR="$(cd "$(dirname "$0")" && pwd)"
 BIN="$BIN_DIR/crosspoint"
 CONF="$BIN_DIR/../crosspoint.conf"
 
-# Optional settings: CPK_* and CROSSPOINT_* NAME=value lines only (the file
-# may sit on the shared drive: nothing else, such as PATH, is taken from it).
+CONF_FILE="$CONF"
+# conf filter: begin
+# Optional settings from crosspoint.conf: only the documented ones (an allow
+# list). The file may sit on the shared drive, where anyone with a USB cable
+# can write it; everything else (helpers that run as root, the storage root, the network switch, input devices, test hooks) comes from the environment only.
 # The environment wins.
-if [ -f "$CONF" ]; then
+if [ -f "$CONF_FILE" ]; then
     while IFS= read -r line; do
-        name="${line%%=*}"
         case "$line" in *=*) ;; *) continue ;; esac
+        name="${line%%=*}"
         case "$name" in
-            *[!A-Za-z0-9_]*) continue ;;
-            # Not from a file: turning the network on, the test hooks that
-            # redirect writes, the suspend program (run as root) and the
-            # cover's GPIO line (exported as root), the maintenance and
-            # Wi-Fi helpers (run as root), the USB transfer and Kindle restart
-            # entries and the auto flip take a deliberate environment variable. The
-            # screen text log would put network names and a shown password
-            # in crosspoint.log.
-            # CROSSPOINT_SIM_HTTP_* (test hooks) would let a catalogue
-            # read local files.
-            CPK_NETWORK|CPK_BARE|CPK_BARE_INNER|CPK_RESTART_EXIT|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_WIFI_CMD|CROSSPOINT_SIM_SCREEN_TEXT|CROSSPOINT_SIM_HTTP_*|CPK_USB_TRANSFER|CPK_KINDLE_RESTART|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE|CPK_BATTERY_WARNED) continue ;;
-            CPK_*|CROSSPOINT_*) ;;
+            CPK_COVER_INVERT|CPK_COVER_LEVEL|CPK_DEBUG_TOUCH|CPK_FAST_WAVEFORM|CPK_KEEP_WIFI|CPK_LIGHT_SYSFS|CPK_LIGHT_WARM_SYSFS|CPK_PAGE_KEYS_SWAP|CPK_POWER_LOG|CPK_SUSPEND|CPK_TOUCH_MIRROR_X|CPK_TOUCH_MIRROR_Y|CPK_TOUCH_SWAP_XY|CPK_ZOOM) ;;
             *) continue ;;
         esac
         eval "[ -n \"\${$name+set}\" ]" || export "$line"
-    done < "$CONF"
+    done < "$CONF_FILE"
 fi
+# conf filter: end
 
 # Maintenance access helper: by default bin/maint.sh, but only if it is as
 # trusted as this script's own install (a root-owned file nobody else can
