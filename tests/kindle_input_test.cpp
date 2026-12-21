@@ -186,5 +186,40 @@ int main() {
     assert(out.size() == 2 && out[0].type == T::PowerDown && out[1].type == T::PowerUp);
   }
   std::puts("page keys ok");
+
+  // Cover switch, with the Oasis 3's hall_sensor_disp as measured: EV_SW
+  // only, switch bits "1" (SW_LID). Linux convention: SW_LID 1 = closed.
+  {
+    auto bits = [](std::initializer_list<int> on) {
+      std::vector<unsigned long> v((KEY_MAX + 1) / (sizeof(unsigned long) * 8) + 1, 0);
+      for (int b : on) v[b / (sizeof(unsigned long) * 8)] |= 1UL << (b % (sizeof(unsigned long) * 8));
+      return v;
+    };
+    assert(isCoverSwitch(bits({EV_SYN, EV_SW}).data(), bits({SW_LID}).data()));
+    // The touchscreen and the key devices have no switches.
+    assert(!isCoverSwitch(bits({EV_SYN, EV_KEY, EV_ABS}).data(), bits({}).data()));
+    // A switch device without the lid switch (e.g. a headphone jack).
+    assert(!isCoverSwitch(bits({EV_SYN, EV_SW}).data(), bits({SW_HEADPHONE_INSERT}).data()));
+    assert(coverFromLid(true, false) == 1 && coverFromLid(false, false) == 0);
+    assert(coverFromLid(true, true) == 0 && coverFromLid(false, true) == 1);
+  }
+  std::puts("cover switch choice ok");
+
+  // Cover state through the test hook, which feeds the same state as the
+  // device: closed at once, open after 100 ms; read once per process.
+  {
+    assert(coverState() == -1);  // nothing opened yet: no cover
+    setenv("CPK_TEST_COVER", "0:1,100:0", 1);
+    assert(openCover());
+    assert(std::getenv("CPK_TEST_COVER") == nullptr);  // not replayed after the wake restart
+    assert(coverState() == 1);
+    std::this_thread::sleep_for(std::chrono::milliseconds(150));
+    assert(coverState() == 0);
+    coverInverted = true;  // CPK_COVER_INVERT=1: SW_LID 0 now means closed
+    assert(coverState() == 1);
+    coverInverted = false;
+    assert(openCover() && coverState() == 0);  // a second call opens nothing new
+  }
+  std::puts("cover state ok");
   std::puts("ALL PASS");
 }

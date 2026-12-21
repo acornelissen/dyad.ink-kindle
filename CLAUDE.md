@@ -28,6 +28,7 @@ g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o /tmp/kit && /tmp/kit
 g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o /tmp/kpt && /tmp/kpt
 g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o /tmp/kmt && /tmp/kmt
 g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o /tmp/knt && /tmp/knt
+g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o /tmp/kst && /tmp/kst
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -50,7 +51,8 @@ as PGM; `CPK_FAKE_PANEL=1860x2480` for a Scribe-sized panel, default PW3), `CROS
 starts a segment and matches a log-line regex). Scripted input bypasses
 `KindleInput` (the unit test covers that) and keeps the stock idle timing
 unless `CPK_TEST_IDLE_WAIT=1`. Other test hooks: `CPK_TEST_SLEEP=1` with
-`CPK_POWER_STATE_PATH`/`CPK_HALL_PATH`, `CPK_TEST_POWER_TAP_MS`,
+`CPK_POWER_STATE_PATH`/`CPK_HALL_PATH` or `CPK_TEST_COVER` (lid switch
+events, e.g. `5000:1,9000:0` = close at 5 s, open at 9 s), `CPK_TEST_POWER_TAP_MS`,
 `CPK_TEST_IP_DELAY_MS`, `CPK_POWER_LOG_SEC`, `CPK_TEST_KEYS` (key taps through
 the real key path, e.g. `12000:109` = next page at 12 s).
 
@@ -138,8 +140,17 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 - When bare, the binary never runs lipc: front light through sysfs
   (`CPK_LIGHT_SYSFS`, `HalFrontlight.cpp`), `powerdOwnsSleep()` is false,
   no preventScreenSaver calls, the radio is never managed, SIGUSR2 is
-  ignored, and kernel suspend only with `CPK_SUSPEND=1` (Wi-Fi is managed
-  outside and must be down first; otherwise soft sleep).
+  ignored, and kernel suspend only when told to (otherwise soft sleep):
+  `CPK_SUSPEND_CMD` (`src/KindleSuspend.h`) runs a root-owned program that
+  takes Wi-Fi down, suspends and brings it back (fork + execve, no shell,
+  argv[0] only, stdin /dev/null, other fds closed, env `PATH` only; refused
+  unless an absolute path to an executable regular file owned by root or
+  this user and not group/world-writable; exit 0 = slept and woke, else soft
+  sleep). Environment only: the bare launcher's deny list keeps it out of
+  crosspoint.conf. Without it, `CPK_SUSPEND=1` writes "mem" itself (Wi-Fi
+  must already be down). After a command wake with the cover still closed
+  and no press it suspends again, at most once per 10 s
+  (`kResuspendGapSec`).
 - Network features (`kindle_net::networkAllowed()`, `CPK_NETWORK`; default
   on under the framework, off when bare) gate `WiFi.begin/softAP`,
   `WebServer`/`WebSocketsServer::begin`, mDNS, `NetworkClient::connect` and
@@ -178,7 +189,10 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   soft sleep if refused. Queued power events are dropped before sleeping;
   power presses are ignored for 3 s after the wake restart (CPK_JUST_WOKE).
   The cover is the hall sensor sysfs file (`wario_hall0/hall_detect` on PW3,
-  1 = closed), polled 2x/s. The log records every power-key event and the
+  1 = closed), polled 2x/s; with no such file, an input device with SW_LID
+  (Oasis 3 `hall_sensor_disp`; `kindle_input::openCover`, never grabbed),
+  read with EVIOCGSW every frame and in sleep (`CPK_COVER_INVERT=1` flips
+  it). `chooseCoverSource()` logs one `[kindle] cover:` line at start. The log records every power-key event and the
   interrupts that changed across each suspend.
 - Wi-Fi radio (`KindleNet.h setRadio`) is managed only when the launcher
   exports `CPK_WIFI_WAS_TURNED_OFF=1`. `WiFi.mode()` and `ESP.restart()` (a

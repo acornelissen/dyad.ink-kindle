@@ -415,7 +415,103 @@ void pollKeys(std::vector<Event>& out) {
   }
 }
 
+// Cover switch (openCover, coverState). Not grabbed: powerd reads it under
+// the Kindle framework, and on a bare system nothing else does.
+int coverFd = -1;
+bool coverFound = false;
+bool coverInverted = false;  // CPK_COVER_INVERT=1: SW_LID 1 = open
+int coverLast = -1;          // last state reported, for the debug log
+// CPK_TEST_COVER: (ms after openCover, SW_LID value), and the value so far.
+bool coverTesting = false;
+std::vector<std::pair<long, int>> coverTestEvents;
+unsigned long coverTestStart = 0;
+int coverTestLid = 0;
+
+bool isCoverSwitch(const unsigned long* evBits, const unsigned long* swBits) {
+  return testBit(evBits, EV_SW) && testBit(swBits, SW_LID);
+}
+
+// 1 = closed, 0 = open, from the SW_LID value.
+int coverFromLid(bool lid, bool inverted) { return lid != inverted ? 1 : 0; }
+
 }  // namespace
+
+bool openCover() {
+  static bool tried = false;
+  if (tried) return coverFound;
+  tried = true;
+  coverInverted = envFlag("CPK_COVER_INVERT", false);
+  if (const char* v = std::getenv("CPK_TEST_COVER"); v && *v) {
+    long ms = 0;
+    int lid = 0;
+    int used = 0;
+    while (std::sscanf(v, "%ld:%d%n", &ms, &lid, &used) == 2) {
+      coverTestEvents.push_back({ms, lid});
+      v += used;
+      if (*v != ',') break;
+      ++v;
+    }
+    // Not again after the wake restart (it would close the cover again).
+    unsetenv("CPK_TEST_COVER");
+    coverTesting = true;
+    coverFound = true;
+    coverTestStart = nowMs();
+    coverLast = coverState();
+    std::fprintf(stderr, "[kindle] cover: test events (CPK_TEST_COVER)%s, %s\n",
+                 coverInverted ? ", inverted" : "", coverLast == 1 ? "closed" : "open");
+    return true;
+  }
+  for (int i = 0; i < 16; ++i) {
+    const std::string path = "/dev/input/event" + std::to_string(i);
+    const int f = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (f < 0) continue;
+    unsigned long evBits[EV_MAX / (sizeof(unsigned long) * 8) + 1] = {};
+    unsigned long swBits[SW_MAX / (sizeof(unsigned long) * 8) + 1] = {};
+    if (ioctl(f, EVIOCGBIT(0, sizeof(evBits)), evBits) < 0 ||
+        ioctl(f, EVIOCGBIT(EV_SW, sizeof(swBits)), swBits) < 0 || !isCoverSwitch(evBits, swBits)) {
+      close(f);
+      continue;
+    }
+    char name[128] = "?";
+    ioctl(f, EVIOCGNAME(sizeof(name)), name);
+    coverFd = f;
+    coverFound = true;
+    coverLast = coverState();
+    std::fprintf(stderr, "[kindle] cover: %s (%s), SW_LID%s, %s\n", path.c_str(), name,
+                 coverInverted ? " inverted" : "",
+                 coverLast == 1 ? "closed" : coverLast == 0 ? "open" : "state unknown");
+    return true;
+  }
+  return false;
+}
+
+int coverState() {
+  if (!coverFound) return -1;
+  bool lid = false;
+  if (coverTesting) {
+    for (auto& e : coverTestEvents) {
+      if (e.first < 0 || nowMs() - coverTestStart < static_cast<unsigned long>(e.first)) continue;
+      e.first = -1;
+      std::fprintf(stderr, "[kindle] test: cover switch %d\n", e.second);
+      coverTestLid = e.second != 0;
+    }
+    lid = coverTestLid != 0;
+  } else {
+    if (coverFd < 0) return -1;
+    // The events only wake waitForInput(); the state comes from the kernel.
+    input_event junk[16];
+    while (read(coverFd, junk, sizeof(junk)) > 0) {
+    }
+    unsigned long swBits[SW_MAX / (sizeof(unsigned long) * 8) + 1] = {};
+    if (ioctl(coverFd, EVIOCGSW(sizeof(swBits)), swBits) < 0) return -1;
+    lid = testBit(swBits, SW_LID);
+  }
+  const int state = coverFromLid(lid, coverInverted);
+  if (state != coverLast && coverLast >= 0 && debugTouch())
+    std::fprintf(stderr, "[kindle] cover %s (SW_LID=%d)\n", state ? "closed" : "opened", lid ? 1 : 0);
+  coverLast = state;
+  return state;
+}
 
 bool hasPowerKey() {
   for (const KeyDevice& d : keyDevices)
@@ -449,6 +545,7 @@ void waitForInput(int timeoutMs) {
   std::vector<pollfd> fds;
   if (fd >= 0) fds.push_back({fd, POLLIN, 0});
   for (const KeyDevice& d : keyDevices) fds.push_back({d.fd, POLLIN, 0});
+  if (coverFd >= 0) fds.push_back({coverFd, POLLIN, 0});
   if (fds.empty()) {
     usleep(static_cast<useconds_t>(timeoutMs) * 1000);
     return;
@@ -539,6 +636,10 @@ void end() {
     close(d.fd);
   }
   keyDevices.clear();
+  if (coverFd >= 0) {
+    close(coverFd);
+    coverFd = -1;
+  }
   if (fd >= 0) {
     ioctl(fd, EVIOCGRAB, 0);
     close(fd);

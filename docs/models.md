@@ -23,12 +23,15 @@ Facts per model for the port, from `crosspoint --probe` / `bin/probe.sh`
 | Kindle UI | `cvm` (paused by the launcher) | no `cvm`: `KPPMainApp` draws through `Xorg`; `awesome` (window manager, paused like KOReader does on 5.19.4), `pillowd`, `JunoStatusBarDriver` (statusbar job, stopped). `Xorg` reads touch, pen and accelerometer; `WetInkHandler` reads the raw pen and draws ink into fb0 |
 | Waveforms | GL16, GC16 | MTK; FBInk reports eclipse (night) waveforms, `can_wait_for_submission` |
 
-## Oasis 3 (10th gen, Stinger): bare system, not yet run on the device
+## Oasis 3 (10th gen, Stinger): bare system
 
 Facts measured on a unit running an Alpine Linux 3.25 chroot with no Amazon
 userspace (no powerd, lipc, cvm, X, `eips`), kernel 4.1.15-lab126; CrossPoint
 runs there through `bin/crosspoint-bare.sh` (no Kindle framework mode
-tested). i.MX7D, Cortex-A7, 494 MB RAM.
+tested). i.MX7D, Cortex-A7, 494 MB RAM. On the device: touch, the page keys
+and the power key work; sleep is a soft sleep (sleep screen, CPU idle)
+unless suspend is turned on (below). Cover sleep and `CPK_SUSPEND_CMD` are
+not yet run on the device.
 
 - Display: `mxc_epdc_v2_fb`, 1264 x 1680 portrait, 8 bpp, stride 1280,
   rota 0. FBInk: "Oasis 3", platform Zelda (from `/proc/usid`). Default zoom
@@ -38,7 +41,15 @@ tested). i.MX7D, Cortex-A7, 494 MB RAM.
   (`CPK_PAGE_KEYS_SWAP=1` reverses them); `cyttsp5_mt` touch (multitouch);
   `30370000.snvs:snvs-powerkey` and `max77796-key` both report KEY_POWER
   (which one the button uses is not confirmed; both are read);
-  `hall_sensor_disp` cover (EV_SW, not read yet); `bma2x2` accelerometer.
+  `hall_sensor_disp` cover; `bma2x2` accelerometer.
+- Cover: `hall_sensor_disp` (`/dev/input/event2`), EV_SW only, switch bits
+  `1` (SW_LID); interrupt `gpio-mxc 22 Edge`. No sysfs `hall_detect` (the
+  sysfs search finds nothing), so CrossPoint reads this device, found by
+  capability (EV_SW with SW_LID), never grabbed; state from `EVIOCGSW` at
+  start and on every read. Closed = sleep, opened = wake, as with the sysfs
+  sensor on other models. Assumed polarity: SW_LID 1 = closed (Linux
+  convention), not yet confirmed; `CPK_COVER_INVERT=1` reverses it. Whether
+  it wakes the SoC from suspend is not known yet.
 - Front light: `/sys/class/backlight/lm3697-bl0` and `lm3697-bl1`
   (0..2047; white and amber, which is which not confirmed) and
   `max77796-bl` (0..4095). Bare system: `CPK_LIGHT_SYSFS`, default the first
@@ -46,8 +57,18 @@ tested). i.MX7D, Cortex-A7, 494 MB RAM.
 - Battery: `/sys/class/power_supply/max77796-battery/capacity` (already in
   the battery search).
 - Sleep: `/sys/power/state` mem works, RTC wake works. Wi-Fi must be down
-  before a suspend; that is managed outside CrossPoint, so on a bare system
-  CrossPoint suspends only with `CPK_SUSPEND=1`.
+  before a suspend and brought back after (or it loses its address and
+  route); that is managed outside CrossPoint. On a bare system CrossPoint
+  suspends only when told to: `CPK_SUSPEND_CMD=/abs/path` (environment
+  only, never crosspoint.conf) runs that root-owned program for each sleep
+  (no shell, argv[0] only, stdin /dev/null, environment `PATH` only) and
+  waits; exit 0 = slept and woke, anything else = soft sleep. It is refused
+  unless it is an absolute path to an executable regular file owned by root
+  (or the user CrossPoint runs as) and not group- or world-writable.
+  `CPK_SUSPEND=1` instead writes `mem` itself (Wi-Fi must already be down).
+  After the program returns: a power press wakes; the cover state is read
+  again (`EVIOCGSW`), open wakes; cover still closed and no press (a timer)
+  suspends again, at most once every 10 s, on the sleep screen in between.
 
 ## Paperwhite 2 (6th gen, Pinot): first report
 

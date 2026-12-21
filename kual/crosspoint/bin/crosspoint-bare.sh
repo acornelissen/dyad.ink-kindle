@@ -9,15 +9,24 @@
 #
 # Settings: environment variables, or NAME=value lines in crosspoint.conf
 # next to bin/ (the variables below; see crosspoint.conf for the rest).
-# CPK_NETWORK and the test hooks are only taken from the environment.
+# CPK_NETWORK, CPK_SUSPEND_CMD and the test hooks are only taken from the
+# environment.
 #   CROSSPOINT_SIM_SD  folder CrossPoint treats as its SD card (default /mnt/us)
 #   CPK_DATA_DIR       settings, caches and crosspoint.log (default /mnt/us/crosspoint)
 #   CPK_NETWORK        1 allows file transfer, OPDS, sync and every network
 #                      request; default 0 (off). The file transfer server has
 #                      no password and serves the whole SD folder.
 #   CPK_PAGE_KEYS_SWAP 1 = the page-turn buttons the other way round
-#   CPK_SUSPEND        1 = sleep suspends the Kindle (Wi-Fi must be down);
-#                      default 0: the sleep screen stays up, the CPU idles
+#   CPK_SUSPEND_CMD    absolute path of a root-owned program that takes Wi-Fi
+#                      down, suspends (echo mem > /sys/power/state), brings
+#                      Wi-Fi back and exits 0 after the wake. CrossPoint runs
+#                      it, without a shell or arguments, for each sleep; on
+#                      any other exit it keeps the sleep screen up instead.
+#                      Unset (default): see CPK_SUSPEND.
+#   CPK_SUSPEND        1 = sleep writes "mem" to /sys/power/state itself
+#                      (Wi-Fi must already be down); default 0: the sleep
+#                      screen stays up, the CPU idles
+#   CPK_COVER_INVERT   1 = the cover switch reads the other way round
 #   CPK_LIGHT_SYSFS    backlight folders for the front light, ':'-separated
 #                      (default: the first /sys/class/backlight entry)
 #   CPK_LOG            - = log to this terminal instead of crosspoint.log
@@ -35,9 +44,10 @@ if [ -f "$CONF" ]; then
         case "$line" in *=*) ;; *) continue ;; esac
         case "$name" in
             *[!A-Za-z0-9_]*) continue ;;
-            # Not from a file: turning the network on, and the test hooks
-            # that redirect writes, take a deliberate environment variable.
-            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH) continue ;;
+            # Not from a file: turning the network on, the test hooks that
+            # redirect writes, and the suspend program (run as root) take a
+            # deliberate environment variable.
+            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD) continue ;;
             CPK_*|CROSSPOINT_*) ;;
             *) continue ;;
         esac

@@ -42,10 +42,23 @@ bool waitForPowerPress(int timeoutMs);
 // False on Kindles whose power button is not an input device (Kindle 8th
 // gen: powerd reads it from the PMIC). Valid after begin().
 bool hasPowerKey();
-// Blocks until the touchscreen or a key device has an event to read, or
+// Blocks until the touchscreen, a key device or the cover switch has an event to read, or
 // timeoutMs pass (a signal also ends the wait). Events are left queued.
 void waitForInput(int timeoutMs);
 // Releases the grab so the Kindle UI gets touches again.
 void end();
+
+// Cover switch: an input device with EV_SW and SW_LID (Oasis 3:
+// hall_sensor_disp), found by capability and never grabbed (powerd reads it
+// under the Kindle framework). Linux convention: SW_LID 1 = cover closed;
+// CPK_COVER_INVERT=1 reads it the other way round. Opens it (once); false if
+// there is none. Tests: CPK_TEST_COVER=<ms>:<0|1>[,...] sets SW_LID that many
+// ms after openCover(), as if the device had reported it (no device needed;
+// used by the first process only, not again after the wake restart).
+bool openCover();
+// -1 = no cover switch, 0 = open, 1 = closed. Reads the kernel's current
+// state (EVIOCGSW) each time, after draining queued events, so a state
+// missed while suspended cannot linger. Logs changes with CPK_DEBUG_TOUCH.
+int coverState();
 
 }  // namespace kindle_input

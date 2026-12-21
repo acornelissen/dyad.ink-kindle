@@ -20,6 +20,7 @@
 #include "KindlePowerLog.h"
 #include "KindleScreen.h"
 #include "KindleSdlCompat.h"
+#include "KindleSuspend.h"
 #include "KindleSystem.h"
 
 #include <algorithm>
@@ -734,6 +735,7 @@ static unsigned long frameNo = 0;
 static bool coverPressPending = false;  // see pollCover()
 static unsigned long coverPressFrame = 0;
 static void pollCover();
+static void chooseCoverSource();
 static void pollKindleScreensaver();
 static unsigned long backPressedFrame = 0;
 static bool backPending = false;
@@ -1080,6 +1082,7 @@ void HalGPIO::begin() {
     if (std::system("lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1") != 0)
       std::fprintf(stderr, "[kindle] could not re-enable powerd's screensaver\n");
   }
+  chooseCoverSource();
   // A key a script presses at 0 ms is held at power-on, so setup() sees it
   // the way the device sees a held button (Back skips reopening the book).
   processSyntheticEvents();
@@ -1367,6 +1370,13 @@ static double suspendedSeconds() {
   return (boot.tv_sec - mono.tv_sec) + (boot.tv_nsec - mono.tv_nsec) / 1e9;
 }
 
+// Seconds since boot, suspended time included.
+static double bootSeconds() {
+  timespec boot{};
+  clock_gettime(CLOCK_BOOTTIME, &boot);
+  return boot.tv_sec + boot.tv_nsec / 1e9;
+}
+
 // Cover (hall sensor): 1 = magnet present = cover closed. The PW3 exposes it
 // as /sys/devices/system/wario_hall/wario_hall0/hall_detect; other models use
 // the same name under their own board prefix or a platform device, so search.
@@ -1386,18 +1396,17 @@ static std::string hallPath() {
       if (!found.empty())
         break;
     }
-    std::fprintf(stderr, "[kindle] cover sensor: %s\n",
-                 found.empty() ? "not found" : found.c_str());
     return found;
   }();
   return path;
 }
 
-// -1 = no sensor, 0 = open, 1 = closed.
+// -1 = no sensor, 0 = open, 1 = closed. The sysfs file where there is one,
+// else the lid switch input device (Oasis 3; see chooseCoverSource).
 static int coverClosed() {
   const std::string &path = hallPath();
   if (path.empty())
-    return -1;
+    return kindle_input::coverState();
   int value = -1;
   if (FILE *f = std::fopen(path.c_str(), "r")) {
     if (std::fscanf(f, "%d", &value) != 1)
@@ -1405,6 +1414,26 @@ static int coverClosed() {
     std::fclose(f);
   }
   return value < 0 ? -1 : (value ? 1 : 0);
+}
+
+// Kindle: where the cover state comes from, chosen once at start-up and
+// logged: the hall sensor's sysfs file where there is one (PW3, Scribe), else
+// an input device with a lid switch (Oasis 3: hall_sensor_disp), else none.
+// Where powerd owns sleep it owns the cover too, and neither is read.
+static void chooseCoverSource() {
+  if (powerdOwnsSleep()) {
+    std::fprintf(stderr, "[kindle] cover: left to powerd\n");
+    return;
+  }
+  const std::string &path = hallPath();
+  if (!path.empty()) {
+    const int state = coverClosed();
+    std::fprintf(stderr, "[kindle] cover: %s (sysfs), %s\n", path.c_str(),
+                 state == 1 ? "closed" : state == 0 ? "open" : "state unknown");
+    return;
+  }
+  if (!kindle_input::openCover())  // logs the device it found
+    std::fprintf(stderr, "[kindle] cover: not found\n");
 }
 
 // Interrupt counts from /proc/interrupts, keyed by the line's name part.
@@ -1463,15 +1492,52 @@ static void logInterruptChanges(const std::vector<std::pair<std::string, long lo
                changed.empty() ? " (none changed)" : changed.c_str());
 }
 
+// Bare system: the program that suspends the Kindle (CPK_SUSPEND_CMD,
+// KindleSuspend.h), or nullptr. Never used under the Kindle framework.
+static const char *suspendCommand() {
+  const char *cmd = std::getenv("CPK_SUSPEND_CMD");
+  return kindle_system::bare() && cmd && *cmd ? cmd : nullptr;
+}
+
+// Bare system with CPK_SUSPEND_CMD: run it; it takes Wi-Fi down, suspends,
+// and returns after the wake with Wi-Fi back. Same result as suspendOnce().
+// The path is not logged (it may hold a user name).
+static double suspendByCommand(const char *cmd) {
+  if (const char *problem = kindle_suspend::commandProblem(cmd)) {
+    std::fprintf(stderr, "[kindle] CPK_SUSPEND_CMD refused (%s); soft sleep\n", problem);
+    return -1;
+  }
+  const double before = suspendedSeconds();
+  kindlePowerLogNote("going to sleep");
+  const auto irqBefore = readInterrupts();
+  std::fprintf(stderr, "[kindle] running CPK_SUSPEND_CMD\n");
+  const int rc = kindle_suspend::runCommand(cmd);
+  const double slept = suspendedSeconds() - before;
+  if (rc != 0) {
+    std::fprintf(stderr, "[kindle] CPK_SUSPEND_CMD failed (exit %d); soft sleep\n", rc);
+    return -1;
+  }
+  std::fprintf(stderr, "[kindle] CPK_SUSPEND_CMD done (exit 0)\n");
+  logInterruptChanges(irqBefore);
+  kindlePowerLogNote("woke up");
+  // Two clock reads apart, "no time suspended" can come out a hair below 0,
+  // which would read as a failure.
+  return std::max(0.0, slept);
+}
+
 // Suspend the SoC directly: write "mem" to /sys/power/state. Blocks until a
 // wake source (power button, cover) resumes the system. Returns the seconds
 // spent suspended, or a negative value if the kernel refused.
 static double suspendOnce() {
+  if (const char *cmd = suspendCommand())
+    return suspendByCommand(cmd);
   // Bare system: Wi-Fi is managed outside CrossPoint and must be down before
-  // a suspend, so CrossPoint suspends only when told to (CPK_SUSPEND=1);
-  // otherwise it stays on its sleep screen ("soft sleep").
+  // a suspend, so CrossPoint suspends only when told to (CPK_SUSPEND_CMD, or
+  // CPK_SUSPEND=1 to write the state itself); otherwise it stays on its sleep
+  // screen ("soft sleep").
   if (kindle_system::bare() && !kindle_system::envOn("CPK_SUSPEND", false)) {
-    std::fprintf(stderr, "[kindle] kernel suspend off on a bare system (CPK_SUSPEND=1 turns it on)\n");
+    std::fprintf(stderr, "[kindle] kernel suspend off on a bare system "
+                         "(CPK_SUSPEND_CMD or CPK_SUSPEND=1 turns it on)\n");
     return -1;
   }
   const char *statePath = std::getenv("CPK_POWER_STATE_PATH");  // tests
@@ -1507,6 +1573,38 @@ static double suspendOnce() {
 // If the kernel will not suspend, the sleep screen stays up ("soft sleep")
 // and the first power press or cover opening wakes it. No input is ignored
 // except what was queued before the sleep started.
+//
+// What woke it, after a suspend: a power press (its events may come just
+// after the resume; they are read here, and the wake restart opens the
+// devices afresh and ignores presses for 3 s), the cover opening (read from
+// the sensor now, not from queued events), or something else (a timer).
+// With the cover still closed and no press, it suspends again; with
+// CPK_SUSPEND_CMD at most once every kResuspendGapSec (each suspend there
+// takes Wi-Fi down and up), waiting on the sleep screen in between.
+static constexpr double kResuspendGapSec = 10.0;
+
+// Soft sleep: the sleep screen stays up until a power press or the cover
+// opening (or quit), or until ms pass (ms < 0: no limit). True when woken.
+static bool waitOnSleepScreen(long ms) {
+  const unsigned long start = millis();
+  int lastCover = coverClosed();
+  while (ms < 0 || millis() - start < static_cast<unsigned long>(ms)) {
+    if (quitRequested.load())
+      return true;
+    if (kindle_input::waitForPowerPress(250)) {
+      std::fprintf(stderr, "[kindle] woken (power key)\n");
+      return true;
+    }
+    const int cover = coverClosed();
+    if (lastCover == 1 && cover == 0) {
+      std::fprintf(stderr, "[kindle] woken (cover opened)\n");
+      return true;
+    }
+    lastCover = cover;
+  }
+  return false;
+}
+
 static void kindleSleepUntilWake() {
   std::fprintf(stderr, "[kindle] going to sleep\n");
   // Let the panel finish drawing the sleep screen before the EPDC loses
@@ -1515,29 +1613,27 @@ static void kindleSleepUntilWake() {
   kindle_input::waitForPowerPress(0);
 
   int spurious = 0;
+  double lastStart = -1;  // bootSeconds() when the last suspend began
   for (;;) {
     if (quitRequested.load())
       return;
+    if (lastStart >= 0 && suspendCommand()) {
+      const double wait = kResuspendGapSec - (bootSeconds() - lastStart);
+      if (wait > 0) {
+        std::fprintf(stderr, "[kindle] suspending again in %.0f s\n", wait);
+        if (waitOnSleepScreen(static_cast<long>(wait * 1000)))
+          return;
+      }
+    }
+    lastStart = bootSeconds();
     const double slept = suspendOnce();
-    if (slept < 0.5) {
+    // CPK_SUSPEND_CMD's exit 0 means it slept, however short it looked.
+    if (slept < 0 || (slept < 0.5 && !suspendCommand())) {
       // Refused or returned at once: soft sleep, wait for a press or the cover.
       std::fprintf(stderr, "[kindle] no suspend (%.1f s); waiting on the sleep screen\n",
                    slept < 0 ? 0.0 : slept);
-      int lastCover = coverClosed();
-      for (;;) {
-        if (quitRequested.load())
-          return;
-        if (kindle_input::waitForPowerPress(250)) {
-          std::fprintf(stderr, "[kindle] woken (power key)\n");
-          return;
-        }
-        const int cover = coverClosed();
-        if (lastCover == 1 && cover == 0) {
-          std::fprintf(stderr, "[kindle] woken (cover opened)\n");
-          return;
-        }
-        lastCover = cover;
-      }
+      waitOnSleepScreen(-1);
+      return;
     }
     // Resumed after a real suspend. Find out why.
     const bool key = kindle_input::waitForPowerPress(300);
@@ -1545,8 +1641,9 @@ static void kindleSleepUntilWake() {
     std::fprintf(stderr, "[kindle] resumed after %.0f s suspended (key=%d cover=%d)\n",
                  slept, key ? 1 : 0, cover);
     // A wake with the cover still closed and no power press is spurious
-    // (e.g. a timer): go back to sleep. Anything else is the user.
-    if (!key && cover == 1 && ++spurious < 50)
+    // (e.g. a timer): go back to sleep. Anything else is the user. Without
+    // the command's rate limit, give up after 50 in a row.
+    if (!key && cover == 1 && (suspendCommand() || ++spurious < 50))
       continue;
     std::fprintf(stderr, "[kindle] woken (%s)\n",
                  key ? "power key" : cover == 0 ? "cover open" : "resume");
@@ -1635,16 +1732,20 @@ static void pollKindleScreensaver() {
 }
 
 // Cover closed while CrossPoint is running: same as a power press (sleep).
-// Called from HalGPIO::update(); reads the sensor twice a second.
+// Called from HalGPIO::update(); reads the sysfs sensor twice a second, the
+// lid switch every frame (cheap, and its events end the idle wait, so they
+// must be drained).
 static void pollCover() {
   // powerd handles the cover itself where it owns sleep (see powerdOwnsSleep).
   if (powerdOwnsSleep())
     return;
   static unsigned long lastRead = 0;
   static int last = -2;
-  if (millis() - lastRead < 500)
-    return;
-  lastRead = millis();
+  if (!hallPath().empty()) {
+    if (millis() - lastRead < 500)
+      return;
+    lastRead = millis();
+  }
   const int now = coverClosed();
   if (last == 0 && now == 1) {
     std::fprintf(stderr, "[kindle] cover closed: sleeping\n");

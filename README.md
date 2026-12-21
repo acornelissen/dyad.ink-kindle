@@ -120,11 +120,19 @@ A summary of everything changed on top of CrossPoint and its simulator.
 **Bare system (no Amazon userspace)**
 - `bin/crosspoint-bare.sh` runs CrossPoint on Kindle hardware with no
   Kindle framework, e.g. an Alpine chroot with `/dev`, `/proc` and `/sys`
-  from the host (made for the Oasis 3; untested on the device so far). It
-  pauses and restores nothing. CrossPoint notices the missing `lipc` (or
-  `CPK_BARE=1`): the front light is written to sysfs (`CPK_LIGHT_SYSFS`),
-  nothing calls powerd, sleep keeps the sleep screen up unless
-  `CPK_SUSPEND=1`, and network features are off unless `CPK_NETWORK=1`.
+  from the host (made for the Oasis 3; touch, page keys and power key
+  tested there). It pauses and restores nothing. CrossPoint notices the
+  missing `lipc` (or `CPK_BARE=1`): the front light is written to sysfs
+  (`CPK_LIGHT_SYSFS`), nothing calls powerd, and network features are off
+  unless `CPK_NETWORK=1`. Sleep keeps the sleep screen up (CPU idle) unless
+  told to suspend: `CPK_SUSPEND_CMD=/abs/path` runs a root-owned program
+  that takes Wi-Fi down, suspends and brings Wi-Fi back (environment only,
+  never from `crosspoint.conf`; exit 0 = slept and woke, anything else =
+  stay on the sleep screen), or `CPK_SUSPEND=1` writes `mem` to
+  `/sys/power/state` itself.
+- Cover: where there is no hall sensor file in sysfs, an input device with
+  a lid switch (SW_LID; the Oasis 3's `hall_sensor_disp`) is used, found by
+  capability. `CPK_COVER_INVERT=1` if it reads the wrong way round.
 
 **Wi-Fi file transfer**
 - Uses the Kindle's own Wi-Fi connection. The upload page works from any
@@ -266,7 +274,7 @@ Remove the `#` to turn one on.
 | `CPK_IDLE_WAIT_MS` | `500` | Longest idle wait for input. `0` restores the stock loop (wakes every 10 ms). |
 | `CPK_TOUCH_SWAP_XY`, `CPK_TOUCH_MIRROR_X`, `CPK_TOUCH_MIRROR_Y` | from FBInk | Manual touch fixes. Not needed on the PW3. |
 | `CPK_TOUCH_DEVICE` | auto | Force a touchscreen device, e.g. `/dev/input/event1`. |
-| `CPK_DEBUG_TOUCH` | off | `1` logs every touch release. |
+| `CPK_DEBUG_TOUCH` | off | `1` logs every touch release, page key and cover open/close. |
 | `CPK_START_TIMEOUT` | `45` | Seconds to wait for CrossPoint's first screen. If nothing shows by then, the launcher stops it and gives the Kindle UI back. `0` waits forever. |
 | `CROSSPOINT_SIM_HTTP_PORT` | `80` | File transfer port (WebSocket uses the next one). |
 
@@ -399,7 +407,14 @@ To release by hand instead: build, run `tools/package.sh`, and attach
   ```
 
   Covers tap, swipe, two-finger tap and hold, axis transforms,
-  `SYN_DROPPED`, and the key devices and page-turn buttons.
+  `SYN_DROPPED`, the key devices and page-turn buttons, and the cover switch.
+
+- **Suspend command unit test** (`CPK_SUSPEND_CMD` checks and how the
+  program is run):
+
+  ```sh
+  g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o /tmp/kst && /tmp/kst
+  ```
 
 - **Network switch unit test** (`CPK_NETWORK` and the bare-system default):
 
@@ -427,6 +442,9 @@ To release by hand instead: build, run `tools/package.sh`, and attach
   - `CPK_TEST_SLEEP=1` with `CPK_POWER_STATE_PATH`/`CPK_HALL_PATH` exercises
     sleep against fake sysfs files.
   - `CPK_TEST_POWER_TAP_MS=<ms>` injects a quick power-button tap.
+  - `CPK_TEST_COVER=<ms>:<0|1>,...` sets the lid switch (1 = closed) as if
+    the cover device had reported it, where no sysfs hall sensor is found
+    (first process only, not after the wake restart).
   - `CPK_TEST_KEYS=<ms>:<code>,...` taps key codes through the real key path
     (109 = next page, 104 = previous page).
   - `CPK_TEST_IP_DELAY_MS=<ms>` pretends the Kindle is still rejoining Wi-Fi.
