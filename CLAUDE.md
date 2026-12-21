@@ -126,7 +126,12 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `cleanupGrayscaleBuffers()` must still present a pending base if the gray
   pass never happens. `KindleScreen` refreshes only the changed rectangle;
   FULL_REFRESH sends the whole panel with a flash.
-- Exit statuses: 3 = no display, 4 = no touch, 10 = "Boot stock Kindle"
+- Exit statuses: 3 = no display, 4 = no touch, 11 = Settings > System >
+  Restart when the launcher restarts CrossPoint (bare, `CPK_RESTART_EXIT=1`
+  set by `crosspoint-bare.sh`, environment only; `kRestartExitStatus`: the
+  launcher's outer loop runs the script again from disk with its first
+  environment, so a new launcher, helper or default takes effect; without
+  the variable Restart re-executes the binary as before), 10 = "Boot stock Kindle"
   (bare, `kindle_system::kBootStockExitStatus`; `crosspoint-bare.sh`
   passes it on as its own), 12 = Home > "USB transfer" (bare,
   `kUsbTransferExitStatus`, passed on the same way). Startup failures exit so the launcher

@@ -69,7 +69,7 @@ if [ -f "$EXT_DIR/crosspoint.conf" ]; then
         case "$line" in
             ''|'#'*) continue ;;
             # CPK_MAINT_CMD and CPK_WIFI_CMD run as root; all three are bare system only: environment only, never this file.
-            CPK_MAINT_CMD=*|CPK_WIFI_CMD=*|CPK_USB_TRANSFER=*) continue ;;
+            CPK_MAINT_CMD=*|CPK_WIFI_CMD=*|CPK_USB_TRANSFER=*|CPK_RESTART_EXIT=*|CPK_BARE_INNER=*) continue ;;
             [A-Za-z_]*=*) export "$line" ;;
         esac
     done < "$EXT_DIR/crosspoint.conf"

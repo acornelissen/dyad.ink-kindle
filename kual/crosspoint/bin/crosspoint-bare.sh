@@ -5,7 +5,8 @@
 # iptables, and restores nothing: there is no Kindle UI to give back.
 #
 # Run it from a shell, in the foreground:  sh crosspoint-bare.sh
-# Settings > System > Restart starts CrossPoint again (same process). Leave it with
+# Settings > System > Restart starts CrossPoint again through this script
+# (exit status 11, see the loop below). Leave it with
 # Settings > System > Maintenance > "Boot stock Kindle" (exit status 10,
 # passed on as this script's own: the caller decides what to boot) or Ctrl-C.
 # With CPK_USB_TRANSFER=1, Home > "USB transfer" exits with status 12, also
@@ -94,6 +95,19 @@
 #                      and max_brightness, and only writes brightness.
 #   CPK_LOG            - = log to this terminal instead of crosspoint.log
 
+# Settings > System > Restart: CrossPoint exits with status 11 and this
+# script runs again from the top, read from disk again and with the
+# environment it was first given. So an updated launcher, helper or default
+# takes effect, not only an updated binary. The loop below is all that an
+# old copy of this script still does after an update.
+if [ "${CPK_BARE_INNER:-}" != 1 ]; then
+    while :; do
+        CPK_BARE_INNER=1 /bin/sh "$0" "$@"
+        STATUS=$?
+        [ "$STATUS" = 11 ] || exit "$STATUS"
+    done
+fi
+
 BIN_DIR="$(cd "$(dirname "$0")" && pwd)"
 BIN="$BIN_DIR/crosspoint"
 CONF="$BIN_DIR/../crosspoint.conf"
@@ -116,7 +130,7 @@ if [ -f "$CONF" ]; then
             # in crosspoint.log.
             # CROSSPOINT_SIM_HTTP_* (test hooks) would let a catalogue
             # read local files.
-            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_WIFI_CMD|CROSSPOINT_SIM_SCREEN_TEXT|CROSSPOINT_SIM_HTTP_*|CPK_USB_TRANSFER|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE|CPK_BATTERY_WARNED) continue ;;
+            CPK_NETWORK|CPK_BARE|CPK_BARE_INNER|CPK_RESTART_EXIT|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_WIFI_CMD|CROSSPOINT_SIM_SCREEN_TEXT|CROSSPOINT_SIM_HTTP_*|CPK_USB_TRANSFER|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE|CPK_BATTERY_WARNED) continue ;;
             CPK_*|CROSSPOINT_*) ;;
             *) continue ;;
         esac
@@ -149,6 +163,8 @@ if [ -z "${CPK_WIFI_CMD:-}" ] && maint_trusted "$BIN_DIR/wifi.sh"; then
 fi
 
 export CPK_BARE=1
+# This script restarts CrossPoint itself (status 11, see the top).
+export CPK_RESTART_EXIT=1
 # CPK_NETWORK is left as the environment has it (unset = the helper rule).
 export CROSSPOINT_SIM_SD="${CROSSPOINT_SIM_SD:-/mnt/us}"
 DATA_DIR="${CPK_DATA_DIR:-/mnt/us/crosspoint}"
@@ -172,7 +188,7 @@ STATUS=$?
 # this does (at most 20 s; the helper keeps the link if Maintenance access
 # still uses it).
 case "$STATUS" in
-    0|3|4|10|12) ;;
+    0|3|4|10|11|12) ;;
     *)
         if [ -n "${CPK_WIFI_CMD:-}" ] && maint_trusted "$CPK_WIFI_CMD"; then
             echo "CrossPoint ended abnormally: taking its Wi-Fi link down"
@@ -188,6 +204,7 @@ case "$STATUS" in
     0) echo "CrossPoint exited normally" ;;
     3) echo "CrossPoint could not open the screen (/dev/fb0)" ;;
     4) echo "CrossPoint found no touchscreen (set CPK_TOUCH_DEVICE)" ;;
+    11) echo "CrossPoint asked for a restart (exit status 11)" ;;
     10) echo "CrossPoint asked to boot the stock Kindle, or its empty-battery power-off failed (exit status 10)" ;;
     12) echo "CrossPoint asked for a USB transfer (exit status 12)" ;;
     *) echo "CrossPoint exited with status $STATUS" ;;

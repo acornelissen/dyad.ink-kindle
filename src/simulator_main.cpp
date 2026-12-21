@@ -104,6 +104,13 @@ int main(int argc, char **argv) {
   // Settings > System > Restart (bare system): start again as a fresh process, the same
   // way the launcher started this one (no wake markers; see SimulatorLifecycle).
   if (kindleRestartRequested.load()) {
+    const char* byLauncher = std::getenv("CPK_RESTART_EXIT");
+    if (byLauncher && std::strcmp(byLauncher, "1") == 0) {
+      std::fprintf(stderr, "[kindle] restarting through the launcher (exit status %d)\n",
+                   kindle_system::kRestartExitStatus);
+      std::fflush(nullptr);
+      _exit(kindle_system::kRestartExitStatus);
+    }
     std::fprintf(stderr, "[kindle] restarting\n");
     SimulatorLifecycle::restartProcess();
   }
