@@ -140,9 +140,9 @@ inline bool findFileByBasename(const std::string& dir, const std::string& name, 
 
 // Kindle: the fetch rules for untrusted catalogues (http and https only,
 // no file:// outside test runs, no .curlrc, a size cap, curl's messages
-// kept out of the log). On for the bare system, where this port turns the
-// network on; under the Kindle framework the fetch stays exactly as it was.
-inline bool hardened() { return kindle_system::bare(); }
+// kept out of the log). On in both modes (owner's decision): under the
+// Kindle framework too, a catalogue link must not copy a local file.
+inline bool hardened() { return true; }
 
 // Kindle (hardened): file:// URLs only in test runs
 // (CROSSPOINT_SIM_HTTP_MOCK_ROOT set): a catalogue is untrusted and must not

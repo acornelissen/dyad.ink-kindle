@@ -314,7 +314,7 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `CPK_WIFI_CMD` is trusted; servers never (no File transfer row on Home;
   Calibre is reached only through it; Check for Updates and SD Card
   Firmware Update rows hidden). Rules: `outgoingRule`/`serversRule`,
-  `tests/kindle_net_test.cpp`. Bare fetches are hardened
+  `tests/kindle_net_test.cpp`. Fetches are hardened in both modes
   (`SimHttpFetch.h hardened()`): curl `-q`, `--proto =http,https` (also
   redirects), `--url`, 64 MB cap (`--max-filesize` and a size check before
   reading), curl's stderr to /dev/null with `[kindle] fetch failed:` lines
