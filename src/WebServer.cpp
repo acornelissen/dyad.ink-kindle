@@ -537,7 +537,7 @@ void WebServer::publishArguments() {
 void WebServer::begin() {
   if (impl_->active)
     return;
-  if (!kindle_net::networkAllowed()) {  // Kindle: network features off
+  if (!kindle_net::serversAllowed()) {  // Kindle: servers off (KindleNet.h)
     LOG_ERR("WEB", "WebServer not started: network features are off");
     return;
   }

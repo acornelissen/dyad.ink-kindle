@@ -5,7 +5,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -136,8 +138,19 @@ inline bool findFileByBasename(const std::string& dir, const std::string& name, 
   return false;
 }
 
+// Kindle: the fetch rules for untrusted catalogues (http and https only,
+// no file:// outside test runs, no .curlrc, a size cap, curl's messages
+// kept out of the log). On for the bare system, where this port turns the
+// network on; under the Kindle framework the fetch stays exactly as it was.
+inline bool hardened() { return kindle_system::bare(); }
+
+// Kindle (hardened): file:// URLs only in test runs
+// (CROSSPOINT_SIM_HTTP_MOCK_ROOT set): a catalogue is untrusted and must not
+// make the reader copy local files into the books folder.
 inline bool fetchFromFileUrl(const std::string& url, Response& out) {
   if (!startsWith(url, "file://")) return false;
+  const char* testRoot = std::getenv("CROSSPOINT_SIM_HTTP_MOCK_ROOT");
+  if (hardened() && (!testRoot || !*testRoot)) return false;
 
   std::string path = urlDecode(url.substr(strlen("file://")));
   if (startsWith(path, "localhost/")) path = path.substr(strlen("localhost"));
@@ -177,9 +190,93 @@ inline bool fetchFromMockRoot(const std::string& url, Response& out) {
   return false;
 }
 
+// Kindle: the largest response kept (it is held in memory whole). A server
+// that sends more fails the request instead of filling /tmp and the RAM.
+constexpr long long kMaxResponseBytes = 64LL * 1024 * 1024;
+constexpr size_t kMaxHeaderBytes = 256 * 1024;
+
+// Kindle: only http and https reach curl (no file, ftp, gopher, ... from an
+// untrusted catalogue or redirect).
+inline bool httpOrHttps(const std::string& url) {
+  std::string scheme = url.substr(0, std::min<size_t>(url.find("://"), 8));
+  for (char& c : scheme) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return url.find("://") != std::string::npos && (scheme == "http" || scheme == "https");
+}
+
+// Kindle: the last failure the user can act on (a curl exit code; 0 =
+// none), for the catalogue's error screen (kindleTakeFetchFailure,
+// KindleFetch.cpp). Cleared when a fetch starts.
+inline std::atomic<int>& lastFailure() {
+  static std::atomic<int> code{0};
+  return code;
+}
+
+// Kindle: the screen's words for such a failure (nullptr = none known).
+inline const char* failureText(int exitCode) {
+  switch (exitCode) {
+    case 127:
+      return "curl is not installed";
+    case 77:
+      return "no CA certificates: install ca-certificates";
+    case 60:
+      return "certificate not trusted";
+    case 51:
+      return "certificate does not match the server";
+    case 35:
+      return "secure connection failed";
+    case 63:
+      return "download too large";
+    case 1:
+      return "only http and https links work";
+    default:
+      return nullptr;
+  }
+}
+
+// Kindle: what a failed curl run means, in words without the URL (curl's own
+// messages, which name the host, go to /dev/null). TLS verification is
+// never turned off: a missing CA bundle or an untrusted certificate fails.
+inline void logCurlFailure(int exitCode) {
+  if (failureText(exitCode)) lastFailure().store(exitCode);
+  const char* what = nullptr;
+  switch (exitCode) {
+    case 127:
+      what = "curl not found (bare system: apk add curl)";
+      break;
+    case 77:
+      what = "TLS: no CA certificates to verify with (bare system: apk add ca-certificates)";
+      break;
+    case 60:
+      what = "TLS: certificate not trusted, refused";
+      break;
+    case 35:
+      what = "TLS: handshake failed";
+      break;
+    case 51:
+      what = "TLS: certificate does not match the host, refused";
+      break;
+    case 63:
+      what = "response too large";
+      break;
+    case 1:
+      what = "protocol refused (http and https only)";
+      break;
+    default:
+      return;
+  }
+  std::fprintf(stderr, "[kindle] fetch failed: %s\n", what);
+}
+
 inline bool fetchWithCurl(const std::string& url, const char* method, const std::map<std::string, std::string>& headers,
                           const std::string& basicAuth, const char* body, Response& out, bool followRedirects = true,
                           const Timeouts& timeouts = {}) {
+  const bool hard = hardened();
+  lastFailure().store(0);
+  if (hard && !httpOrHttps(url)) {
+    out.curlExitCode = 1;  // curl's "unsupported protocol"
+    logCurlFailure(1);
+    return false;
+  }
   char tmpTemplate[] = "/tmp/crosspoint-sim-http-XXXXXX";
   int fd = mkstemp(tmpTemplate);
   if (fd < 0) return false;
@@ -190,7 +287,11 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
   char limits[96];
   snprintf(limits, sizeof(limits), "--connect-timeout %.3f --speed-limit 1 --speed-time %lu ",
            timeouts.connectMs / 1000.0, readSeconds);
-  std::string cmd = "curl -sS -D - ";
+  // Kindle (hardened): -q first (no .curlrc, which could turn verification
+  // off), http and https only (also after redirects), a size cap. TLS is
+  // verified with curl's own CA bundle in both modes and never with -k.
+  std::string cmd = hard ? "curl -q -sS --proto =http,https --proto-redir =http,https -D - " : "curl -sS -D - ";
+  if (hard) cmd += "--max-filesize " + std::to_string(kMaxResponseBytes) + " ";
   cmd += limits;
   if (followRedirects) cmd += "-L ";
   cmd += "-o " + shellQuote(tmpTemplate);
@@ -207,7 +308,13 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
   }
   if (!basicAuth.empty()) cmd += " -u " + shellQuote(basicAuth);
   if (body) cmd += " --data-binary " + shellQuote(body);
-  cmd += " " + shellQuote(url);
+  // Kindle (hardened): --url, so a URL can never be read as an option;
+  // curl's messages (they name the host) never reach the log.
+  if (hard) {
+    cmd += " --url " + shellQuote(url) + " 2>/dev/null";
+  } else {
+    cmd += " " + shellQuote(url);
+  }
 
   FILE* pipe = popen(cmd.c_str(), "r");
   if (!pipe) {
@@ -218,11 +325,24 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
   std::string statusText;
   std::array<char, 64> statusBuffer{};
   while (fgets(statusBuffer.data(), static_cast<int>(statusBuffer.size()), pipe)) {
-    statusText += statusBuffer.data();
+    if (!hard || statusText.size() < kMaxHeaderBytes) statusText += statusBuffer.data();  // Kindle: bounded
   }
   const int rc = pclose(pipe);
   if (rc >= 0 && WIFEXITED(rc)) out.curlExitCode = WEXITSTATUS(rc);
+  if (hard && rc != 0 && !(rc >= 0 && WIFEXITED(rc))) out.curlExitCode = 128;  // Kindle: killed = not complete
+  if (hard && out.curlExitCode != 0) logCurlFailure(out.curlExitCode);
 
+  // Kindle (hardened): never read more than the cap into memory (an old
+  // curl only checks a declared size).
+  struct stat st{};
+  if (hard && stat(tmpTemplate, &st) == 0 && st.st_size > kMaxResponseBytes) {
+    unlink(tmpTemplate);
+    logCurlFailure(63);
+    out.curlExitCode = 63;
+    out.statusCode = 0;
+    out.body.clear();
+    return false;
+  }
   bool readOk = readFile(tmpTemplate, out.body);
   unlink(tmpTemplate);
   // --head writes the headers to the output file too; a HEAD response has no body.

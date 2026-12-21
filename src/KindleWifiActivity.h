@@ -1,12 +1,14 @@
 #pragma once
-// Kindle, bare system: Settings > System > Maintenance > "Wi-Fi networks"
-// (KindleMaintenanceActivity shows the row only when CPK_WIFI_CMD names a
-// trusted helper; KindleWifi.h has the contract). Scans through the helper,
-// lists saved networks in range, saved ones not in range and the others;
-// a tap on a new network adds it (secured: the on-screen keyboard asks for
-// the password, which goes to the helper's stdin and is then wiped; open:
-// after a confirmation), a tap on a saved one forgets it (after a
-// confirmation). Nothing here turns on CrossPoint's own network features.
+// Kindle, bare system: Settings > "Wi-Fi" (a top-level Settings entry,
+// SettingsListActivity patched in tools/build.py; shown only when
+// CPK_WIFI_CMD names a trusted helper; KindleWifi.h has the contract). Scans
+// through the helper, lists saved networks in range, saved ones not in range
+// and the others; a tap on a new network adds it (secured: the on-screen
+// keyboard asks for the password, which goes to the helper's stdin and is
+// then wiped; open: after a confirmation), a tap on a saved one forgets it
+// (after a confirmation). These are the networks the reader's own link
+// (KindleLink.h) and Maintenance access join; while one of them uses Wi-Fi
+// the helper may refuse with "Wi-Fi is in use", shown as any other reason.
 //
 // One helper run at a time, started and polled from the main loop (never
 // blocking it). Leaving the screen (Back, Home, sleep) kills a run still
@@ -43,7 +45,7 @@ class KindleWifiActivity final : public UiListActivity {
   int listCount() const override { return static_cast<int>(items.size()); }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
-  const char* headerTitle() const override { return "Wi-Fi networks"; }
+  const char* headerTitle() const override { return "Wi-Fi"; }
 
   void startScan();
   // Starts the next helper run of the current step; false = could not.

@@ -137,8 +137,9 @@ A summary of everything changed on top of CrossPoint and its simulator.
   missing `lipc` (or `CPK_BARE=1`): the front light is written to sysfs
   (Oasis 3: brightness = white `max77796-bl`, warmth = amber `lm3697-bl1`;
   `CPK_LIGHT_SYSFS` and `CPK_LIGHT_WARM_SYSFS` override them, each a
-  `/sys/class/backlight/<name>` folder), nothing calls powerd, and network features are off
-  unless `CPK_NETWORK=1`. Sleep keeps the sleep screen up (CPU idle) unless
+  `/sys/class/backlight/<name>` folder), nothing calls powerd, and the
+  network works as described under "Networking on a bare system" below.
+  Sleep keeps the sleep screen up (CPU idle) unless
   told to suspend: `CPK_SUSPEND_CMD=/abs/path` runs a root-owned program
   that takes Wi-Fi down, suspends and brings Wi-Fi back (environment only,
   never from `crosspoint.conf`; exit 0 = slept and woke, anything else =
@@ -182,8 +183,31 @@ A summary of everything changed on top of CrossPoint and its simulator.
   asleep wakes, with a 1 s debounce. `CPK_COVER_LEVEL=1` uses the reported
   state instead; then `CPK_COVER_INVERT=1` if it reads the wrong way round.
 
+**Networking on a bare system**
+- CrossPoint has its own Wi-Fi controls there, through a root-owned helper
+  named by `CPK_WIFI_CMD` (environment only; `crosspoint-bare.sh` uses
+  `bin/wifi.sh` when it is owned by root and writable by nobody else).
+  Without a trusted helper there is no Wi-Fi and no network feature.
+- Settings → **Wi-Fi** lists, scans, adds and forgets the saved networks.
+- OPDS catalogues, KOReader sync and the other features that fetch from the
+  network show "Connecting to Wi-Fi…" (seconds counting, Back cancels)
+  while the helper joins a saved network, then carry on. With no saved
+  network: "No saved Wi-Fi network. Add one in Settings > Wi-Fi."
+  Wi-Fi goes down again when that screen closes, before every sleep and
+  when CrossPoint ends (the launcher also takes it down after a crash).
+- Only outgoing connections: File Transfer, Calibre wireless and
+  `crosspoint.local` are not offered (Home has no File Transfer row), and
+  Check for Updates and SD Card Firmware Update are not in Settings →
+  System. `CPK_NETWORK=0` in the environment turns every network feature
+  off; `CPK_NETWORK=1` allows fetching without a helper (Wi-Fi managed
+  elsewhere).
+- HTTPS is always verified, with the CA bundle curl finds
+  (`apk add curl ca-certificates` on Alpine). A missing bundle or an
+  untrusted certificate fails with that reason on screen; only http and
+  https links are followed, and a download stops at 64 MB.
+
 **Wi-Fi file transfer**
-- Uses the Kindle's own Wi-Fi connection. The upload page works from any
+- Uses the Kindle's own Wi-Fi connection (not on a bare system). The upload page works from any
   browser on the same network, at the address CrossPoint shows.
 
 **Build**
@@ -506,10 +530,18 @@ To release by hand instead: build, run `tools/package.sh`, and attach
   g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o /tmp/kst && /tmp/kst
   ```
 
-- **Network switch unit test** (`CPK_NETWORK` and the bare-system default):
+- **Network switch unit test** (`CPK_NETWORK`, the bare-system rule:
+  outgoing only with a trusted Wi-Fi helper, servers never):
 
   ```sh
   g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o /tmp/knt && /tmp/knt
+  ```
+
+- **Wi-Fi link unit test** (bare system: the helper's `up`, `down` and
+  `status` answers, hostile output, time limits and the link's states):
+
+  ```sh
+  g++ -std=c++17 -Isrc tests/kindle_link_test.cpp -o /tmp/klk && /tmp/klk
   ```
 
 - **The whole app under `qemu-arm`**, without a Kindle. `CPK_FAKE_FB=<dir>`

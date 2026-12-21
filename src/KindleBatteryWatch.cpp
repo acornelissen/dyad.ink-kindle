@@ -28,6 +28,7 @@
 #include "KindleBattery.h"
 #include "KindleFlip.h"  // readSmallFile
 #include "KindleInput.h"
+#include "KindleLink.h"
 #include "KindleMaintAccess.h"
 #include "KindleScreen.h"
 #include "KindleSystem.h"
@@ -179,11 +180,13 @@ void writeSysrq(char c) {
   close(f);
 }
 
-// Draws the last frame, turns Maintenance access off, closes the input
-// devices (what Exit does), then powers off. Never returns.
+// Draws the last frame, takes the reader's Wi-Fi link down and turns
+// Maintenance access off, closes the input devices (what Exit does), then
+// powers off. Never returns.
 [[noreturn]] void powerOff(const Reading& r) {
   std::fprintf(stderr, "[kindle] battery empty (%s): powering off\n", describe(r).c_str());
   drawEmptyFrame();
+  kindle_link::downBeforeLeaving("power off");
   kindle_maint::offBeforeLeaving("power off");
   kindle_input::end();
   sync();

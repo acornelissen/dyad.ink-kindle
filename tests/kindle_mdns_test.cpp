@@ -51,8 +51,10 @@ static ssize_t ask(const char* host, uint8_t* reply, size_t size) {
 }
 
 int main() {
-  // The responder runs only while network features are allowed (KindleNet.h);
-  // a build machine has no lipc, so it would count as a bare system.
+  // The responder runs only while servers are allowed (KindleNet.h): never
+  // on a bare system, which a build machine (no lipc) would count as. Test it
+  // as under the Kindle framework.
+  setenv("CPK_BARE", "0", 1);
   setenv("CPK_NETWORK", "1", 1);
   if (!MDNS.begin("CrossPoint")) {
     std::puts("FAIL: begin");

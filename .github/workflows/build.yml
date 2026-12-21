@@ -65,6 +65,7 @@ jobs:
           g++ -std=c++17 -Isrc tests/kindle_maint_test.cpp -o kma && ./kma
           g++ -std=c++17 -Isrc tests/kindle_battery_test.cpp -o kba && ./kba
           g++ -std=c++17 -Isrc tests/kindle_wifi_test.cpp -o kwt && ./kwt
+          g++ -std=c++17 -Isrc tests/kindle_link_test.cpp -o klk && ./klk
 
       - name: Start-up tests under qemu (PW3, PW2, Scribe and Oasis 3 screens)
         # Start the app with a fake screen and storage for each supported

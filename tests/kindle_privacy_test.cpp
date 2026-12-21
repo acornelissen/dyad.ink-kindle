@@ -45,7 +45,17 @@ int main() {
   // Accounts, logins and tokens.
   expect("[1] [DBG] [KRS] Set credentials for user: jane.doe", "[1] [DBG] [KRS] Set credentials for user: <user>");
   expect("[1] [DBG] [HTTP] Fetching: https://jane:s3cret@opds.example.com/catalog?token=abc123&page=2",
-         "[1] [DBG] [HTTP] Fetching: https://<user>@opds.example.com/catalog?token=<redacted>&page=2");
+         "[1] [DBG] [HTTP] Fetching: https://<user>@<host>/catalog?token=<redacted>&page=2");
+  // Host names in URLs (a catalogue or sync server may be someone's home
+  // server; the address rule covers plain IPv4).
+  expect("[1] [ERR] [HTTP] wolfSSL request failed: status 404: https://books.smith-family.net:8443/opds/new",
+         "[1] [ERR] [HTTP] wolfSSL request failed: status 404: https://<host>/opds/new");
+  expect("[1] [DBG] [OPDS] Downloading: http://catalog.test/dl/book.epub -> /Books/A - B.epub",
+         "[1] [DBG] [OPDS] Downloading: http://<host>/dl/book.epub -> /Books/A - B.epub");
+  expect("[1] [DBG] [KOSync] Authenticating: https://sync.koreader.rocks/users/auth (heap: 1048576)",
+         "[1] [DBG] [KOSync] Authenticating: https://<host>/users/auth (heap: 1048576)");
+  expect("[1] [DBG] [HTTP] Fetching: http://[fd00::1]:8080/opds", "[1] [DBG] [HTTP] Fetching: http://<host>/opds");
+  expect("[1] [DBG] [HTTP] Fetching: http://catalog.test?q=x", "[1] [DBG] [HTTP] Fetching: http://<host>?q=x");
   expect("[1] [INF] [LCPDEV] Enrolled as 4f9a-device-77", "[1] [INF] [LCPDEV] Enrolled as <id>");
   expect("[1] [DBG] [OPS] Added server: Jane's library", "[1] [DBG] [OPS] Added server: <server>");
   expect("[1] [DBG] [OPS] Removed server: Jane's library", "[1] [DBG] [OPS] Removed server: <server>");
@@ -54,10 +64,17 @@ int main() {
   expect("[1] [DBG] [KOSync] Create user response: 201", "[1] [DBG] [KOSync] Create user response: 201");
   expect("[1] [ERR] [OPDS] Server requires login but no credentials are configured",
          "[1] [ERR] [OPDS] Server requires login but no credentials are configured");
-  // Lines without personal data stay exactly as they are.
+  // Lines without personal data stay exactly as they are. (Public host names
+  // such as sync.koreader.rocks are scrubbed too now: the rule cannot tell.)
   const char* const kept[] = {
-      "[1] [DBG] [KOSync] Authenticating: https://sync.koreader.rocks/users/auth (heap: 1048576)",
-      "[1] [DBG] [HTTP] Downloading: https://example.com/book.epub -> /Books/book.epub",
+      // The port's own Wi-Fi link and fetch lines carry no values.
+      "[kindle] wifi link: coming up",
+      "[kindle] wifi link: up failed (helper error)",
+      "[kindle] wifi link: going down (screen closed)",
+      "[kindle] wifi connect: failed",
+      "[kindle] network: outgoing on (Wi-Fi helper), servers off (bare system)",
+      "[kindle] fetch failed: TLS: certificate not trusted, refused",
+      "[kindle] fetch failed: TLS: no CA certificates to verify with (bare system: apk add ca-certificates)",
       "[1] [DBG] [MAIN] Starting CrossPoint version kindle-0.3.0",
       "Linux version 4.9.77-lab126 (gcc version 4.9.4 (Linaro GCC 4.9-2017.01) ) #1 SMP",
       "[1] [DBG] [ERS] Page render (tiled): prewarm=5ms bw_render=149ms total=2001ms",

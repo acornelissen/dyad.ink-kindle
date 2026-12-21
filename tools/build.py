@@ -86,9 +86,10 @@ SOURCE_PATCHES = {
          'bool kindleUsbTransfer();     // Kindle HAL: bare and CPK_USB_TRANSFER=1\n'
          'void kindleShowUsbTransferAndExit(GfxRenderer&);  // src/KindleUsbTransfer.cpp\n'),
         ("  int count = 4;  // File Browser, Library, File transfer, Settings\n",
-         "  // File Browser, Library, File transfer, Settings, then one Kindle row:\n"
-         "  // Exit (framework), USB transfer (bare with CPK_USB_TRANSFER=1) or none (bare).\n"
-         "  int count = (kindleBare() && !kindleUsbTransfer()) ? 4 : 5;\n"),
+         "  // File Browser, Library, File transfer (not when bare), Settings, then one\n"
+         "  // Kindle row: Exit (framework), USB transfer (bare with CPK_USB_TRANSFER=1)\n"
+         "  // or none (bare).\n"
+         "  int count = kindleBare() ? (kindleUsbTransfer() ? 4 : 3) : 5;\n"),
         ("    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n",
          "    if (kindleUsbTransfer() && static_cast<int>(selectorIndex) == getMenuItemCount() - 1) {\n"
          "      // Bare system with CPK_USB_TRANSFER=1 only; the last row.\n"
@@ -119,6 +120,10 @@ SOURCE_PATCHES = {
          "    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n"),
         ("  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};\n",
          "  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};\n"
+         "  if (kindleBare()) {  // no File transfer row (servers are off when bare)\n"
+         "    menuItems.erase(menuItems.begin() + 2);\n"
+         "    menuIcons.erase(menuIcons.begin() + 2);\n"
+         "  }\n"
          '  if (kindleUsbTransfer()) {\n'
          '    menuItems.push_back("USB transfer");\n'
          "    menuIcons.push_back(Usb);\n"
@@ -126,6 +131,36 @@ SOURCE_PATCHES = {
          '    menuItems.push_back("Exit CrossPoint...");\n'
          "    menuIcons.push_back(None);\n"
          "  }\n"),
+    ],
+    # Bare system: no File transfer row on Home (its server stays off there,
+    # KindleNet.h), so the row index <-> item mapping skips it. The Cover
+    # Grid theme's tab bar leaves out its File transfer tab the same way.
+    "src/activities/home/HomeActivity.h": [
+        ("#pragma once\n",
+         "#pragma once\n\nbool kindleBare();  // Kindle HAL: no Amazon framework (tools/build.py)\n"),
+        ("    if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;\n    ++i;\n",
+         "    if (item == HomeMenuItem::FILE_TRANSFER && kindleBare()) return 0;  // Kindle: no such row\n"
+         "    if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;\n"
+         "    if (!kindleBare()) ++i;  // Kindle\n"),
+        ("    if (idx == i++) return HomeMenuItem::FILE_TRANSFER;\n",
+         "    if (!kindleBare() && idx == i++) return HomeMenuItem::FILE_TRANSFER;  // Kindle: none when bare\n"),
+    ],
+    "src/components/CoverGridHomeUi.cpp": [
+        ('#include "CoverGridHomeUi.h"\n',
+         '#include "CoverGridHomeUi.h"\n\nbool kindleBare();  // Kindle HAL: no Amazon framework (tools/build.py)\n'),
+        ("    if (i == 2 && slotTab == SlotTab::NONE) continue;\n",
+         "    if ((i == 2 && slotTab == SlotTab::NONE) || (i == 3 && kindleBare())) continue;  // Kindle\n"),
+        ("    const int icon = self.slotTab == SlotTab::NONE && index >= 2 ? index + 1 : index;\n",
+         "    // Kindle: the icon of the index-th tab shown (the slot and, bare, File\n"
+         "    // transfer may be left out).\n"
+         "    int icon = 0;\n"
+         "    for (int i = 0, shown = 0; i < 5; ++i) {\n"
+         "      if ((i == 2 && self.slotTab == SlotTab::NONE) || (i == 3 && kindleBare())) continue;\n"
+         "      if (shown++ == index) {\n"
+         "        icon = i;\n"
+         "        break;\n"
+         "      }\n"
+         "    }\n"),
     ],
     # Bare system only: "Restart" and "Maintenance" as the last rows of
     # Settings > System (SettingsSection::General, after About; kept off
@@ -150,6 +185,13 @@ SOURCE_PATCHES = {
          'void kindleRequestRestart();  // Kindle HAL, bare system only\n'),
         ("constexpr size_t EXTRA_ROWS_PER_SECTION = 6;\n",
          "constexpr size_t EXTRA_ROWS_PER_SECTION = 8;  // Kindle: + Restart, Maintenance\n"),
+        # Bare: the firmware's own Wi-Fi controls go (Settings > "Wi-Fi" is
+        # the port's, SettingsListActivity below), and so do the update rows
+        # (no OTA or SD firmware update on a Kindle).
+        ("  addAction(SettingsSection::Network, StrId::STR_WIFI_NETWORKS, SettingAction::Network);\n",
+         "  if (!kindleBare()) addAction(SettingsSection::Network, StrId::STR_WIFI_NETWORKS, SettingAction::Network);\n"),
+        ("  if (!BoardConfig::isPicco()) {\n    addAction(SettingsSection::General, StrId::STR_CHECK_UPDATES,",
+         "  if (!BoardConfig::isPicco() && !kindleBare()) {\n    addAction(SettingsSection::General, StrId::STR_CHECK_UPDATES,"),
         ("  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n  rebuildRowItems();\n",
          "  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n"
          "  if (kindleBare()) {\n"
@@ -183,6 +225,129 @@ SOURCE_PATCHES = {
          "        }\n"
          "        break;\n"
          "      case SettingAction::About:\n"),
+    ],
+    # Bare system: a top-level Settings entry "Wi-Fi" (last, after Network),
+    # shown when CPK_WIFI_CMD names a trusted helper; it opens the port's
+    # saved-networks screen (src/KindleWifiActivity.cpp) directly.
+    "src/activities/settings/SettingsListActivity.h": [
+        ("  std::array<freeink::ui::ListItem, SETTINGS_SECTION_COUNT> rowItems_{};\n",
+         "  std::array<freeink::ui::ListItem, SETTINGS_SECTION_COUNT + 1> rowItems_{};  // Kindle: + Wi-Fi\n"
+         "  bool kindleWifiRow = false;  // Kindle: bare with a trusted Wi-Fi helper\n"
+         "  void kindleOpenWifi();\n"),
+        ("  int listCount() const override { return static_cast<int>(SETTINGS_SECTION_COUNT); }\n",
+         "  int listCount() const override { return static_cast<int>(SETTINGS_SECTION_COUNT) + (kindleWifiRow ? 1 : 0); }\n"),
+    ],
+    "src/activities/settings/SettingsListActivity.cpp": [
+        ('#include "SettingsActivity.h"\n',
+         '#include "SettingsActivity.h"\n#include "KindleWifiActivity.h"\n'
+         '\nbool kindleBare();  // Kindle HAL: no Amazon framework\n'),
+        ("void SettingsListActivity::onEnter() {\n  UiListActivity::onEnter();\n  rebuildRows();\n",
+         "void SettingsListActivity::onEnter() {\n  UiListActivity::onEnter();\n"
+         "  kindleWifiRow = kindleBare() && kindle_wifi::available();  // Kindle\n"
+         "  rebuildRows();\n"),
+        ("    item.actionValue = static_cast<int16_t>(i);\n  }\n}\n",
+         "    item.actionValue = static_cast<int16_t>(i);\n  }\n"
+         "  if (kindleWifiRow) {  // Kindle: the bare system's Wi-Fi\n"
+         "    auto& item = rowItems_[SETTINGS_SECTION_COUNT];\n"
+         '    item.label = "Wi-Fi";\n'
+         "    item.icon = fui::bitmapFromIcon(icon_wifi_32);\n"
+         "    item.actionValue = static_cast<int16_t>(SETTINGS_SECTION_COUNT);\n"
+         "  }\n}\n"),
+        ("  app.clearTapFlash();\n  openSection(static_cast<SettingsSection>(index));\n}\n",
+         "  app.clearTapFlash();\n"
+         "  if (kindleWifiRow && index == static_cast<int>(SETTINGS_SECTION_COUNT)) {\n"
+         "    kindleOpenWifi();\n"
+         "    return;\n"
+         "  }\n"
+         "  openSection(static_cast<SettingsSection>(index));\n}\n"
+         "\n"
+         "// Kindle: Settings > Wi-Fi (bare): the saved-networks screen itself.\n"
+         "void SettingsListActivity::kindleOpenWifi() {\n"
+         "  nav.selected = static_cast<int>(SETTINGS_SECTION_COUNT);\n"
+         "  if (!kindle_wifi::available()) return;  // checked again: the file may change\n"
+         "  auto activity = makeUniqueNoThrow<KindleWifiActivity>(renderer, mappedInput);\n"
+         "  if (!activity) {\n"
+         '    LOG_ERR("SETTINGS", "OOM: KindleWifiActivity");\n'
+         "    return;\n"
+         "  }\n"
+         "  startActivityForResult(std::move(activity), [this](const ActivityResult&) {\n"
+         "    rebuildRows();\n"
+         "    resetUi();\n"
+         "    requestUpdate();\n"
+         "  });\n"
+         "}\n"),
+    ],
+    # Bare system: the firmware's Wi-Fi picker never shows. Every feature that
+    # opens it (OPDS, KOReader sync, fonts, plugins, clock sync, ...) gets
+    # the port's "Connecting to Wi-Fi…" step instead (src/KindleWifiConnect.cpp:
+    # the reader's link through the CPK_WIFI_CMD helper, KindleLink.h), and
+    # goes on where the picker would have returned "connected". No scan, no
+    # password, no credential store.
+    "src/activities/network/WifiSelectionActivity.cpp": [
+        ('#include "util/PluginEvents.h"\n',
+         '#include "util/PluginEvents.h"\n#include "KindleWifiConnect.h"\n'
+         '\nbool kindleBare();  // Kindle HAL: no Amazon framework\n'),
+        ("void WifiSelectionActivity::onEnter() {\n  Activity::onEnter();\n",
+         "void WifiSelectionActivity::onEnter() {\n  Activity::onEnter();\n"
+         "  if (kindleBare()) {  // Kindle (tools/build.py)\n"
+         "    kindle_connect::enter();\n"
+         "    requestUpdate();\n"
+         "    return;\n"
+         "  }\n"),
+        ("void WifiSelectionActivity::onExit() {\n  Activity::onExit();\n",
+         "void WifiSelectionActivity::onExit() {\n  Activity::onExit();\n"
+         "  if (kindleBare()) {  // Kindle\n"
+         "    kindle_connect::exit();\n"
+         "    return;\n"
+         "  }\n"),
+        ("void WifiSelectionActivity::loop() {\n",
+         "void WifiSelectionActivity::loop() {\n"
+         "  if (kindleBare()) {  // Kindle\n"
+         "    switch (kindle_connect::loop(mappedInput)) {\n"
+         "      case kindle_connect::Step::Connected:\n"
+         "        onComplete(true);\n"
+         "        return;\n"
+         "      case kindle_connect::Step::Cancelled:\n"
+         "        onComplete(false);\n"
+         "        return;\n"
+         "      case kindle_connect::Step::Redraw:\n"
+         "        requestUpdate();\n"
+         "        return;\n"
+         "      case kindle_connect::Step::Waiting:\n"
+         "        return;\n"
+         "    }\n"
+         "    return;\n"
+         "  }\n"),
+        ("void WifiSelectionActivity::render(RenderLock&&) {\n",
+         "void WifiSelectionActivity::render(RenderLock&&) {\n"
+         "  if (kindleBare()) {  // Kindle\n"
+         "    kindle_connect::render(renderer, mappedInput);\n"
+         "    return;\n"
+         "  }\n"),
+    ],
+    # Bare system: the firmware's Wi-Fi credential file (plain text on the
+    # shared FAT drive) is never read or written; the helper keeps the saved
+    # networks in a root-only store. Hides PersistableStore's two calls.
+    "src/WifiCredentialStore.h": [
+        ("  bool fromJson(JsonVariantConst doc);\n",
+         "  bool fromJson(JsonVariantConst doc);\n"
+         "  // Kindle (tools/build.py): refused on a bare system.\n"
+         "  bool loadFromFile();\n"
+         "  bool saveToFile() const;\n"),
+    ],
+    "src/WifiCredentialStore.cpp": [
+        ("#include <algorithm>\n",
+         "#include <algorithm>\n\n"
+         "bool kindleBare();  // Kindle HAL: no Amazon framework\n\n"
+         "// Kindle (tools/build.py): no credential file on a bare system.\n"
+         "bool WifiCredentialStore::loadFromFile() {\n"
+         "  if (kindleBare()) return false;\n"
+         "  return PersistableStore<WifiCredentialStore>::loadFromFile();\n"
+         "}\n\n"
+         "bool WifiCredentialStore::saveToFile() const {\n"
+         "  if (kindleBare()) return false;\n"
+         "  return PersistableStore<WifiCredentialStore>::saveToFile();\n"
+         "}\n"),
     ],
     # Home icon for "USB transfer": the firmware has a UIIcon::Usb (used by
     # the network mode list) but Lyra's Home rows draw only the icons below,
@@ -261,9 +426,39 @@ SOURCE_PATCHES = {
     # stay free for the header back arrow in menus and turn pages in the
     # reader. Also tells the HAL which screen is showing (the left-edge Back
     # strip is for menus only, not the reader or keyboard).
+    #
+    # Bare system: every push and every screen that closes is reported
+    # (src/KindleLink.cpp): the screen a "Connecting to Wi-Fi…" step was
+    # pushed over owns the reader's Wi-Fi link, which goes down when that
+    # screen closes, whether or not the feature disconnected. File transfer
+    # (its server is off when bare) goes Home instead.
     "src/activities/ActivityManager.cpp": [
         ('#include "ActivityManager.h"\n',
-         '#include "ActivityManager.h"\n\nvoid kindleSetActivity(const char* name, bool reader);  // Kindle HAL\n'),
+         '#include "ActivityManager.h"\n\nvoid kindleSetActivity(const char* name, bool reader);  // Kindle HAL\n'
+         'void kindleActivityPushedOver(const void* parent);  // Kindle (KindleLink.cpp)\n'
+         'void kindleActivityExiting(const void* activity);   // Kindle (KindleLink.cpp)\n'
+         'bool kindleBare();                                  // Kindle HAL\n'),
+        ("          stackActivities.back()->onExit();\n",
+         "          kindleActivityExiting(stackActivities.back().get());  // Kindle\n"
+         "          stackActivities.back()->onExit();\n"),
+        ("        stackActivities.push_back(std::move(currentActivity));\n",
+         "        stackActivities.push_back(std::move(currentActivity));\n"
+         "        kindleActivityPushedOver(stackActivities.back().get());  // Kindle\n"),
+        ("    currentActivity->onExit();\n    currentActivity.reset();\n",
+         "    kindleActivityExiting(currentActivity.get());  // Kindle\n"
+         "    currentActivity->onExit();\n    currentActivity.reset();\n"),
+        ("void ActivityManager::goToFileTransfer() {\n",
+         "void ActivityManager::goToFileTransfer() {\n"
+         "  if (kindleBare()) {  // Kindle: no file transfer server on a bare system\n"
+         "    goHome();\n"
+         "    return;\n"
+         "  }\n"),
+        ("void ActivityManager::goToJoinNetwork() {\n",
+         "void ActivityManager::goToJoinNetwork() {\n"
+         "  if (kindleBare()) {  // Kindle: as goToFileTransfer\n"
+         "    goHome();\n"
+         "    return;\n"
+         "  }\n"),
         ("  if (currentActivity && pendingAction == PendingAction::None) {\n    if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {",
          "  if (currentActivity && pendingAction == PendingAction::None) {\n    kindleSetActivity(currentActivity->name.c_str(), isReaderActivity());\n"
          "    if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {"),
@@ -306,8 +501,8 @@ SOURCE_PATCHES = {
          "}\n\n"
          "void FileBrowserActivity::loadFiles() {\n"),
     ],
-    # Password fields (InputType::Password; Settings > System > Maintenance >
-    # "Wi-Fi networks" types a Wi-Fi password here, src/KindleWifiActivity.cpp):
+    # Password fields (InputType::Password; Settings > "Wi-Fi" (bare) types a
+    # Wi-Fi password here, src/KindleWifiActivity.cpp):
     # the typed text is not left behind in freed memory. The field's buffer
     # is reserved up front, so typing never moves it (the copy a move leaves
     # behind is never wiped); on OK the text goes out in one heap buffer
@@ -360,6 +555,28 @@ SOURCE_PATCHES = {
     "src/CrossPointSettings.h": [
         ("static constexpr uint8_t SCREEN_MARGIN_MAX = 40;",
          "static constexpr uint8_t SCREEN_MARGIN_MAX = 250;  // Kindle: 40 upstream (tools/build.py)"),
+    ],
+    # Bare system: a catalogue fetch or download that curl refused (TLS not
+    # trusted, no CA certificates, too large, not http/https) says why on
+    # the error screen instead of the firmware's "Failed to parse feed" (an
+    # empty answer looks like a bad feed). Words only (src/KindleFetch.cpp).
+    # Framework mode keeps the firmware's text.
+    "src/activities/CatalogActivity.cpp": [
+        ("void CatalogActivity::fail(const StrId message, const std::string& detail) {\n"
+         "  state = State::ERROR;\n",
+         "bool kindleBare();                      // Kindle HAL (tools/build.py)\n"
+         "const char* kindleTakeFetchFailure();  // Kindle (src/KindleFetch.cpp)\n"
+         "\n"
+         "void CatalogActivity::fail(const StrId message, const std::string& detail) {\n"
+         "  state = State::ERROR;\n"
+         "  // Kindle: a refused fetch names its reason (bare system only).\n"
+         "  const char* refused = kindleTakeFetchFailure();\n"
+         "  if (refused && kindleBare()) {\n"
+         "    const StrId shown = message == StrId::STR_PARSE_FEED_FAILED ? StrId::STR_FEED_UNREACHABLE : message;\n"
+         "    errorMessage = std::string(I18N.get(shown)) + \" (\" + refused + \")\";\n"
+         "    requestUpdate();\n"
+         "    return;\n"
+         "  }\n"),
     ],
     # The framebuffer byte index was 16-bit: fine for 800x480 (48 KB), but it
     # wraps on the Kindle's larger buffer, scattering book images.

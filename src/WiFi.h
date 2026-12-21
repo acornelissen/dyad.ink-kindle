@@ -1,9 +1,18 @@
 #pragma once
 // Kindle port: the simulator's fake Wi-Fi now reports the Kindle's real
-// network. The Kindle OS joins networks itself (set them up in the stock
-// Kindle UI); the network list shows one entry, "Kindle Wi-Fi", "connected"
-// means the Kindle has an IPv4 address, and mode()/restart switch the radio
-// on and off (KindleNet.h). CROSSPOINT_SIM_WIFI_* test overrides still work.
+// network. Under the Kindle framework the Kindle OS joins networks itself
+// (set them up in the stock Kindle UI); the network list shows one entry,
+// "Kindle Wi-Fi", "connected" means the Kindle has an IPv4 address, and
+// mode()/restart switch the radio on and off (KindleNet.h).
+// CROSSPOINT_SIM_WIFI_* test overrides still work there.
+//
+// Bare system with a trusted CPK_WIFI_CMD (kindle_link::managed()): the
+// reader's own link (KindleLink.h). begin() = "the reader wants the link"
+// (its ssid and password arguments are ignored: never stored or logged; the
+// helper joins one of its saved networks), status() = WL_CONNECTED only
+// while the link is up, disconnect() and mode(WIFI_OFF) = done with it.
+// softAP is refused (servers are off when bare, KindleNet.h).
+#include "KindleLink.h"
 #include "KindleNet.h"
 #include "NetworkClient.h"
 #include "WString.h"
@@ -175,6 +184,22 @@ class WiFiClass {
     return false;
   }
 
+  // Bare system with the Wi-Fi helper: the link's state.
+  static bool linkManaged() { return kindle_system::bare() && kindle_link::managed(); }
+  static wl_status_t linkStatus() {
+    switch (kindle_link::view().state) {
+      case kindle_link::State::Up:
+        return WL_CONNECTED;
+      case kindle_link::State::ComingUp:
+        return WL_IDLE_STATUS;
+      case kindle_link::State::Failed:
+        return WL_CONNECT_FAILED;
+      case kindle_link::State::Down:
+        break;
+    }
+    return WL_DISCONNECTED;
+  }
+
   wl_status_t kindleStatus() const {
     if (kindle_net::ipv4Now())
       return WL_CONNECTED;
@@ -188,10 +213,16 @@ public:
   wl_status_t begin(const char *ssid = nullptr, const char *pass = nullptr) {
     (void)pass;
     currentMode = WIFI_STA;
-    currentSsid = ssid ? ssid : "Kindle Wi-Fi";
+    // Kindle, bare: the arguments are ignored (the helper picks a saved network).
+    currentSsid = linkManaged() || !ssid ? "Kindle Wi-Fi" : ssid;
     // Kindle: network features off (KindleNet.h networkAllowed): never connected.
     if (!kindle_net::networkAllowed()) {
       currentStatus = WL_CONNECT_FAILED;
+      return currentStatus;
+    }
+    if (linkManaged()) {
+      kindle_link::requestUp(nullptr);
+      currentStatus = linkStatus();
       return currentStatus;
     }
     if (simEnvEquals("CROSSPOINT_SIM_WIFI_CONNECT",
@@ -220,12 +251,18 @@ public:
     return currentStatus;
   }
   wl_status_t status() {
+    if (linkManaged()) {
+      // Network features off: whatever begin() said (never connected).
+      if (kindle_net::networkAllowed()) currentStatus = linkStatus();
+      return currentStatus;
+    }
     if (currentStatus == WL_IDLE_STATUS && currentMode != WIFI_OFF)
       currentStatus = kindleStatus();
     return currentStatus;
   }
   IPAddress localIP() {
-    const uint32_t ip = currentStatus == WL_CONNECTED ? kindle_net::ipv4() : 0;
+    const bool connected = linkManaged() ? status() == WL_CONNECTED : currentStatus == WL_CONNECTED;
+    const uint32_t ip = connected ? kindle_net::ipv4() : 0;
     return ip ? IPAddress(ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF)
               : IPAddress();
   }
@@ -235,11 +272,14 @@ public:
     (void)wifioff;  // the firmware uses this to cancel a join, not to save
                     // power; mode(WIFI_OFF) and restart turn the radio off
     currentStatus = WL_DISCONNECTED;
+    // Kindle, bare: done with the link (a cancelled join included).
+    if (linkManaged()) kindle_link::release("disconnect");
   }
   void mode(int mode) {
     currentMode = static_cast<wifi_mode_t>(mode);
     if (mode == WIFI_OFF)
       currentStatus = WL_DISCONNECTED;
+    if (mode == WIFI_OFF && linkManaged()) kindle_link::release("wifi off");
     kindle_net::setRadio(mode != WIFI_OFF);
   }
   bool softAP(const char *ssid, const char *pass = NULL, int channel = 1,
@@ -250,7 +290,7 @@ public:
     (void)max_connection;
     currentMode = WIFI_AP;
     currentSsid = ssid ? ssid : "CrossPoint-Simulator";
-    if (!kindle_net::networkAllowed()) {  // Kindle: network features off
+    if (!kindle_net::serversAllowed()) {  // Kindle: servers off (KindleNet.h)
       currentStatus = WL_CONNECT_FAILED;
       return false;
     }

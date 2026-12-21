@@ -331,7 +331,7 @@ WebSocketsServer::~WebSocketsServer() { close(); }
 void WebSocketsServer::begin() {
   if (impl_->active)
     return;
-  if (!kindle_net::networkAllowed()) {  // Kindle: network features off
+  if (!kindle_net::serversAllowed()) {  // Kindle: servers off (KindleNet.h)
     LOG_ERR("WS", "WebSocket server not started: network features are off");
     return;
   }

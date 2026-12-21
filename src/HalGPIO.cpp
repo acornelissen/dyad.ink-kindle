@@ -9,7 +9,9 @@
 //   - the idle main-loop wait (kindleIdleWait) and the power log hooks;
 //   - bare Oasis 3: the 180-degree auto flip (setUpAutoFlip, pollAutoFlip);
 //   - bare: Maintenance access runs in the background (kindle_maint::poll)
-//     and is turned off before every sleep (startDeepSleep);
+//     and is turned off before every sleep (startDeepSleep); so does the
+//     reader's own Wi-Fi link (kindle_link::poll, downBeforeLeaving), which
+//     also goes on the firmware's restart (kindleRadioOffForRestart);
 //   - the charger state (isUsbConnected, Oasis 3) and, bare, the battery
 //     check after every resume and in the sleep-screen wait
 //     (KindleBatteryWatch.cpp; the frame loop's check is in simulator_main);
@@ -27,6 +29,7 @@
 #include "KindleCoverGpio.h"
 #include "KindleFlip.h"
 #include "KindleInput.h"
+#include "KindleLink.h"
 #include "KindleMaintAccess.h"
 #include "KindleNet.h"
 #include "KindlePowerLog.h"
@@ -1186,7 +1189,12 @@ void kindleIdleWait() {
   kindle_input::waitForInput(waitMs);
 }
 
-void kindleRadioOffForRestart() { kindle_net::setRadio(false); }
+// The firmware's ESP.restart() (after network screens; a no-op here).
+void kindleRadioOffForRestart() {
+  kindle_net::setRadio(false);
+  // Bare: the restart stands for "done with the network": release the link.
+  if (kindle_system::bare()) kindle_link::release("restart");
+}
 
 void HalGPIO::begin() {
   kindle_net::setRadio(false);  // no-op unless the launcher turned Wi-Fi off
@@ -1334,6 +1342,7 @@ void HalGPIO::update() {
   pollCover();
   pollKindleScreensaver();
   kindle_maint::poll();  // bare: Maintenance access helper
+  kindle_link::poll();   // bare: the reader's Wi-Fi link (KindleLink.h)
   // Charger plugged or unplugged: latched for the whole frame, like the
   // button edges (the firmware redraws the battery icon on it).
   static int lastUsb = -1;
@@ -2156,6 +2165,7 @@ void HalGPIO::startDeepSleep() {
   // Bare: Wi-Fi and SSH never stay up across a sleep (nor after the wake
   // restart, which starts with access off).
   kindle_wifi::stopHelper("sleep");  // normally already stopped by leaving the screen
+  kindle_link::downBeforeLeaving("sleep");  // the reader's own link, if up
   kindle_maint::offBeforeLeaving("sleep");
   if (std::getenv("CPK_FAKE_FB") && !std::getenv("CPK_TEST_SLEEP")) {
     // PC test runs have no powerd: behave like the old exit.

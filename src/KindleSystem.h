@@ -5,8 +5,8 @@
 // by kual/crosspoint/bin/crosspoint.sh. Bare: Kindle hardware with no Amazon
 // daemons, e.g. an Alpine chroot on the Oasis 3 (bin/crosspoint-bare.sh).
 // On a bare system nothing calls lipc: the front light is written to sysfs,
-// sleep never goes through powerd, and network features stay off unless
-// CPK_NETWORK=1 (KindleNet.h).
+// sleep never goes through powerd, and network features follow the rule in
+// KindleNet.h (outgoing only, through the CPK_WIFI_CMD helper's link).
 //
 // CPK_BARE=1 or 0 says which; unset, the system is bare when lipc-set-prop
 // is not on PATH.
@@ -55,11 +55,13 @@ constexpr int kBootStockExitStatus = 10;
 // computer ejects it. CrossPoint itself does nothing with USB.
 constexpr int kUsbTransferExitStatus = 12;
 
-// Boolean environment switch: unset or empty = fallback, 1/y/t = on.
-inline bool envOn(const char* name, bool fallback) {
-  const char* v = std::getenv(name);
+// Boolean switch value: null or empty = fallback, 1/y/t = on, else off.
+inline bool switchOn(const char* v, bool fallback) {
   if (!v || !*v) return fallback;
   return v[0] == '1' || v[0] == 'y' || v[0] == 'Y' || v[0] == 't' || v[0] == 'T';
 }
+
+// Boolean environment switch: unset or empty = fallback, 1/y/t = on.
+inline bool envOn(const char* name, bool fallback) { return switchOn(std::getenv(name), fallback); }
 
 }  // namespace kindle_system

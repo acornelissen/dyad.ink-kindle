@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "KindleMaintAccess.h"
-#include "KindleWifiActivity.h"
 #include "MappedInputManager.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/UITheme.h"
@@ -28,7 +27,6 @@ constexpr long kTickSec = 5;
 void KindleMaintenanceActivity::onEnter() {
   UiListActivity::onEnter();
   hasAccess = kindle_maint::available();
-  const bool hasWifi = kindle_wifi::available();
   rowCount = 0;
   auto add = [this](Row kind, const char* label) {
     rowKinds[rowCount] = kind;
@@ -37,7 +35,6 @@ void KindleMaintenanceActivity::onEnter() {
     rowItems[rowCount].actionValue = static_cast<int16_t>(rowCount);
     ++rowCount;
   };
-  if (hasWifi) add(Row::WifiNetworks, "Wi-Fi networks");
   accessRow = hasAccess ? rowCount : -1;
   if (hasAccess) add(Row::Access, "Maintenance access");
   add(Row::BootStock, "Boot stock Kindle");
@@ -62,13 +59,6 @@ void KindleMaintenanceActivity::activateIndex(const int index) {
   nav.selected = index;
   app.clearTapFlash();
   if (index < 0 || index >= rowCount) return;
-  if (rowKinds[index] == Row::WifiNetworks) {
-    // Checked again here and before every helper run (the file may change).
-    if (!kindle_wifi::available()) return;
-    if (auto activity = makeUniqueNoThrow<KindleWifiActivity>(renderer, mappedInput))
-      startActivityForResult(std::move(activity), nullptr);
-    return;
-  }
   if (rowKinds[index] == Row::Access) {
     switch (kindle_maint::view().state) {
       case kindle_maint::State::Off:

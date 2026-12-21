@@ -1,5 +1,5 @@
-// Kindle, bare system: Settings > System > Maintenance > "Wi-Fi networks"
-// (see the header and the helper contract in KindleWifi.h).
+// Kindle, bare system: Settings > "Wi-Fi" (see the header and the helper
+// contract in KindleWifi.h).
 //
 // Log lines carry the step and counts only: never a network name, the
 // password or an address; a failure reason goes through the log scrubber
@@ -381,7 +381,7 @@ void KindleWifiActivity::confirmJoinOpen(const std::string& ssid) {
 void KindleWifiActivity::confirmForget(const std::string& ssid) {
   auto confirm = makeUniqueNoThrow<ConfirmationActivity>(
       renderer, mappedInput, "Forget " + kindle_wifi::displayName(ssid) + "?",
-      "Maintenance access will no longer join this network.", "Cancel", "Forget");
+      "The Kindle will no longer join this network.", "Cancel", "Forget");
   if (!confirm) return;
   startActivityForResult(std::move(confirm), [this, ssid](const ActivityResult& result) {
     if (result.isCancelled || busy != Busy::None) return;

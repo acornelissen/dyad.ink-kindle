@@ -16,7 +16,8 @@ struct Rule {
 
 // Each rule matches a value the firmware logs (see the log calls in
 // WifiSelectionActivity, CrossPointWebServer(Activity), WifiCredentialStore,
-// main.cpp's sleep sync, KOReaderCredentialStore, LcpDevice, HttpDownloader).
+// main.cpp's sleep sync, KOReaderCredentialStore, LcpDevice, HttpDownloader,
+// OpdsBookBrowserActivity).
 const std::vector<Rule>& rules() {
   static const std::vector<Rule> r = [] {
     const auto e = std::regex::ECMAScript | std::regex::optimize;
@@ -40,6 +41,9 @@ const std::vector<Rule>& rules() {
                  "$1<redacted>"});
     v.push_back({std::regex(R"((credentials for user: ).*$)", e), "$1<user>"});
     v.push_back({std::regex(R"((Enrolled as ).*$)", e), "$1<id>"});
+    // Host names in URLs (an OPDS catalogue or sync server can be a home
+    // server); after the user and .local rules, so "<user>@" stays.
+    v.push_back({std::regex(R"(([A-Za-z][A-Za-z0-9+.-]*://(<user>@)?)[^/?#\s<>]+)", e), "$1<host>"});
     // OPDS catalog names are typed by the user ("Jane's library").
     v.push_back({std::regex(R"(((Added|Updated|Removed) server: |Added new OPDS server: ).*$)", e), "$1<server>"});
     return v;

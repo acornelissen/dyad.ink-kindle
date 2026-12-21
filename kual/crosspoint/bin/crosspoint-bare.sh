@@ -24,9 +24,14 @@
 # the environment.
 #   CROSSPOINT_SIM_SD  folder CrossPoint treats as its SD card (default /mnt/us)
 #   CPK_DATA_DIR       settings, caches and crosspoint.log (default /mnt/us/crosspoint)
-#   CPK_NETWORK        1 allows file transfer, OPDS, sync and every network
-#                      request; default 0 (off). The file transfer server has
-#                      no password and serves the whole SD folder.
+#   CPK_NETWORK        unset (default): outgoing network features (OPDS,
+#                      KOReader sync, downloads) are on exactly when
+#                      CPK_WIFI_CMD names a trusted helper, which brings the
+#                      Wi-Fi link up for them and down after. 0 = all off
+#                      whatever else. 1 = outgoing on even without a helper
+#                      (Wi-Fi then managed outside CrossPoint). Servers (file
+#                      transfer, Calibre, mDNS) are always off on a bare
+#                      system; Home has no File transfer row.
 #   CPK_PAGE_KEYS_SWAP 1 = the page-turn buttons the other way round
 #   CPK_SUSPEND_CMD    absolute path of a root-owned program that takes Wi-Fi
 #                      down, suspends (echo mem > /sys/power/state), brings
@@ -44,15 +49,18 @@
 #                      no one else (never true on the FAT drive); CrossPoint
 #                      checks the same before every run. Unset and no
 #                      trusted bin/maint.sh: the row is not shown.
-#   CPK_WIFI_CMD       absolute path of a root-owned helper that lists, scans,
-#                      adds and forgets the Wi-Fi networks Maintenance access
-#                      may join (Settings > System > Maintenance > "Wi-Fi
-#                      networks"). CrossPoint runs it without a shell as
-#                      `<cmd> list|scan|add|forget`; a password goes to its
-#                      stdin only. Unset: this script sets it to bin/wifi.sh
-#                      under the same rule as bin/maint.sh above. Unset and
-#                      no trusted bin/wifi.sh: the row is not shown. It does
-#                      not turn on CPK_NETWORK.
+#   CPK_WIFI_CMD       absolute path of a root-owned helper that keeps the
+#                      saved Wi-Fi networks (Settings > "Wi-Fi": list, scan,
+#                      add, forget) and brings the link up and down for the
+#                      reader's network features (`up`, `down`, `status`).
+#                      CrossPoint runs it without a shell as `<cmd> <op>`; a
+#                      password goes to its stdin only. CrossPoint takes the
+#                      link down when the network screen closes, before
+#                      every sleep and at exit; this script also runs
+#                      `<cmd> down` after CrossPoint ends (a crash included).
+#                      Unset: this script sets it to bin/wifi.sh under the
+#                      same rule as bin/maint.sh above. Unset and no trusted
+#                      bin/wifi.sh: no Wi-Fi entry, network features off.
 #   CPK_USB_TRANSFER   1 = Home shows "USB transfer" (its last row): after a
 #                      confirmation CrossPoint draws a last screen and exits
 #                      with status 12. The caller handles that status by
@@ -102,11 +110,13 @@ if [ -f "$CONF" ]; then
             # Not from a file: turning the network on, the test hooks that
             # redirect writes, the suspend program (run as root) and the
             # cover's GPIO line (exported as root), the maintenance and
-            # Wi-Fi networks helpers (run as root), the USB transfer entry
+            # Wi-Fi helpers (run as root), the USB transfer entry
             # and the auto flip take a deliberate environment variable. The
             # screen text log would put network names and a shown password
             # in crosspoint.log.
-            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_WIFI_CMD|CROSSPOINT_SIM_SCREEN_TEXT|CPK_USB_TRANSFER|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE|CPK_BATTERY_WARNED) continue ;;
+            # CROSSPOINT_SIM_HTTP_* (test hooks) would let a catalogue
+            # read local files.
+            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_WIFI_CMD|CROSSPOINT_SIM_SCREEN_TEXT|CROSSPOINT_SIM_HTTP_*|CPK_USB_TRANSFER|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE|CPK_BATTERY_WARNED) continue ;;
             CPK_*|CROSSPOINT_*) ;;
             *) continue ;;
         esac
@@ -132,13 +142,14 @@ maint_trusted() {
 if [ -z "${CPK_MAINT_CMD:-}" ] && maint_trusted "$BIN_DIR/maint.sh"; then
     export CPK_MAINT_CMD="$BIN_DIR/maint.sh"
 fi
-# Wi-Fi networks helper: bin/wifi.sh under the same rule.
+# Wi-Fi helper (saved networks and the reader's link): bin/wifi.sh under
+# the same rule.
 if [ -z "${CPK_WIFI_CMD:-}" ] && maint_trusted "$BIN_DIR/wifi.sh"; then
     export CPK_WIFI_CMD="$BIN_DIR/wifi.sh"
 fi
 
 export CPK_BARE=1
-export CPK_NETWORK="${CPK_NETWORK:-0}"
+# CPK_NETWORK is left as the environment has it (unset = the helper rule).
 export CROSSPOINT_SIM_SD="${CROSSPOINT_SIM_SD:-/mnt/us}"
 DATA_DIR="${CPK_DATA_DIR:-/mnt/us/crosspoint}"
 LOG="$DATA_DIR/crosspoint.log"
@@ -156,6 +167,23 @@ cat /proc/version 2>/dev/null
 [ -x "$BIN" ] || chmod +x "$BIN" 2>/dev/null
 "$BIN"
 STATUS=$?
+# The reader's Wi-Fi link never outlives it: CrossPoint takes it down on
+# every normal way out (statuses 0, 3, 4, 10, 12); after a crash or a kill
+# this does (at most 20 s; the helper keeps the link if Maintenance access
+# still uses it).
+case "$STATUS" in
+    0|3|4|10|12) ;;
+    *)
+        if [ -n "${CPK_WIFI_CMD:-}" ] && maint_trusted "$CPK_WIFI_CMD"; then
+            echo "CrossPoint ended abnormally: taking its Wi-Fi link down"
+            if command -v timeout >/dev/null 2>&1; then
+                timeout 20 env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin "$CPK_WIFI_CMD" down </dev/null >/dev/null 2>&1
+            else
+                env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin "$CPK_WIFI_CMD" down </dev/null >/dev/null 2>&1
+            fi
+        fi
+        ;;
+esac
 case "$STATUS" in
     0) echo "CrossPoint exited normally" ;;
     3) echo "CrossPoint could not open the screen (/dev/fb0)" ;;

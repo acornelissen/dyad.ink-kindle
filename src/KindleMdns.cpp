@@ -126,7 +126,7 @@ std::vector<uint8_t> buildAnswer(const std::string &name, in_addr ip, bool legac
 bool MDNSClass::begin(const char *hostname) {
   end();
   if (!hostname || !*hostname) return false;
-  if (!kindle_net::networkAllowed()) return false;  // network features off
+  if (!kindle_net::serversAllowed()) return false;  // servers off (KindleNet.h)
   name_ = hostname;
   for (char &c : name_) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
   name_ += ".local";

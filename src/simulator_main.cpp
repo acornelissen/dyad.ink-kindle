@@ -16,6 +16,7 @@
 #include "HalGPIO.h"
 #include "KindleBatteryWatch.h"
 #include "KindleInput.h"
+#include "KindleLink.h"
 #include "KindleMaintAccess.h"
 #include "KindleScreen.h"
 #include "KindleSystem.h"
@@ -92,6 +93,10 @@ int main(int argc, char **argv) {
   // Bare: a Wi-Fi networks helper run still going is killed first (it would
   // be refused while Maintenance access changes anyway).
   kindle_wifi::stopHelper("leaving");
+  // Bare: the reader's own Wi-Fi link goes down too (KindleLink.h).
+  kindle_link::downBeforeLeaving(kindleRestartRequested.load()       ? "restart"
+                                 : kindleUsbTransferRequested.load() ? "usb transfer"
+                                                                     : "exit");
   kindle_maint::offBeforeLeaving(kindleRestartRequested.load()       ? "restart"
                                  : kindleUsbTransferRequested.load() ? "usb transfer"
                                                                      : "exit");

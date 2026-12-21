@@ -1,9 +1,9 @@
 #pragma once
-// Kindle, bare system: "Wi-Fi networks" (Settings > System > Maintenance)
-// lists, adds and forgets the networks that "Maintenance access" may join,
-// through an outside helper. CrossPoint itself never touches Wi-Fi: this
-// does not turn on any of its own network features (CPK_NETWORK stays as it
-// is, WiFi.h keeps refusing).
+// Kindle, bare system: Settings > "Wi-Fi" lists, adds and forgets the saved
+// Wi-Fi networks, and the reader's own network features (OPDS, sync) bring
+// the link up and down, through an outside helper. CrossPoint itself never
+// touches Wi-Fi or the saved networks: the helper joins one of them
+// (KindleLink.h has the up/down state, WiFi.h maps the firmware onto it).
 //
 // The helper is a root-owned program named by CPK_WIFI_CMD (environment
 // only: the launchers never take it from crosspoint.conf;
@@ -15,6 +15,10 @@
 //   <cmd> scan     stdin /dev/null   -> net <ssid-hex> <0..100> <open|secured> <saved|new> ... ok
 //   <cmd> add      stdin "<ssid-hex>\n<passphrase-hex>\n" (empty second line = open)
 //   <cmd> forget   stdin "<ssid-hex>\n"
+//   <cmd> up       stdin /dev/null   -> ok (joined a saved network, has an address)
+//   <cmd> down     stdin /dev/null   -> ok (the reader no longer needs the link)
+//   <cmd> status   stdin /dev/null   -> link up|link down ... ok
+// While the link is up, scan/add/forget may answer "error Wi-Fi is in use".
 // stdout: at most kMaxLines lines of at most kMaxLineBytes bytes; the last
 // is "ok" (exit 0) or "error <reason>" (exit != 0). Hex is lowercase hex of
 // the raw bytes. The passphrase is only ever passed on stdin, never in argv
@@ -56,8 +60,11 @@ constexpr long kListTimeoutMs = 10 * 1000;
 constexpr long kForgetTimeoutMs = 10 * 1000;
 constexpr long kScanTimeoutMs = 40 * 1000;
 constexpr long kAddTimeoutMs = 75 * 1000;
+constexpr long kUpTimeoutMs = 75 * 1000;
+constexpr long kDownTimeoutMs = 20 * 1000;
+constexpr long kStatusTimeoutMs = 10 * 1000;
 
-enum class Op { List, Scan, Add, Forget };
+enum class Op { List, Scan, Add, Forget, Up, Down, Status };
 
 inline const char* opArg(Op op) {
   switch (op) {
@@ -69,6 +76,12 @@ inline const char* opArg(Op op) {
       return "add";
     case Op::Forget:
       return "forget";
+    case Op::Up:
+      return "up";
+    case Op::Down:
+      return "down";
+    case Op::Status:
+      return "status";
   }
   return "list";
 }
@@ -83,6 +96,12 @@ inline long timeoutMs(Op op) {
       return kAddTimeoutMs;
     case Op::Forget:
       return kForgetTimeoutMs;
+    case Op::Up:
+      return kUpTimeoutMs;
+    case Op::Down:
+      return kDownTimeoutMs;
+    case Op::Status:
+      return kStatusTimeoutMs;
   }
   return kListTimeoutMs;
 }
@@ -421,6 +440,7 @@ struct Result {
   std::string reason;                // !ok: "timed out", "failed" or the helper's reason
   std::vector<std::string> saved;    // list: names (raw bytes), each once, in its order
   std::vector<Network> networks;     // scan: merged, strongest first
+  bool linkUp = false;               // status: "link up"
 };
 
 // What one run means. exitStatus: -1 = could not run or killed.
@@ -438,6 +458,16 @@ inline Result judge(Op op, bool timedOut, int exitStatus, const std::vector<std:
     return r;
   }
   if (last.kind != Last::Kind::Ok || exitStatus != 0) return r;
+  if (op == Op::Status) {
+    // Exactly one "link up" or "link down" before "ok"; anything else (none,
+    // two, or another line) is a plain "failed".
+    if (lines.size() != 2) return r;
+    if (lines[0] == "link up") {
+      r.linkUp = true;
+    } else if (lines[0] != "link down") {
+      return r;
+    }
+  }
   r.ok = true;
   r.reason.clear();
   std::vector<Network> nets;

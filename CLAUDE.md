@@ -35,6 +35,7 @@ g++ -std=c++17 -Isrc tests/kindle_flip_test.cpp -o /tmp/kfl && /tmp/kfl
 g++ -std=c++17 -Isrc tests/kindle_maint_test.cpp -o /tmp/kma && /tmp/kma
 g++ -std=c++17 -Isrc tests/kindle_battery_test.cpp -o /tmp/kba && /tmp/kba
 g++ -std=c++17 -Isrc tests/kindle_wifi_test.cpp -o /tmp/kwt && /tmp/kwt
+g++ -std=c++17 -Isrc tests/kindle_link_test.cpp -o /tmp/klk && /tmp/klk
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -49,7 +50,13 @@ zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
 (`ActivityManager.cpp`); hidden Kindle/jailbreak folders (`LibraryBuilder.cpp`,
 `FileBrowserActivity.cpp`, kept in step, plus the `.kindle-library-N` marker in
 `KindleSettings.cpp`); a 32-bit framebuffer index (`DirectPixelWriter.h`); Screen Margin up to 250
-(`CrossPointSettings.h`, for the Scribe's long lines). An
+(`CrossPointSettings.h`, for the Scribe's long lines); bare networking (see
+"Wi-Fi link"): the connect step in `WifiSelectionActivity.cpp`, the
+credential store off (`WifiCredentialStore.h/.cpp`), Settings > "Wi-Fi" and
+hidden rows (`SettingsListActivity.h/.cpp`, `SettingsActivity.cpp`), no File
+transfer on Home (`HomeActivity.h/.cpp`, `CoverGridHomeUi.cpp`), activity
+hooks (`ActivityManager.cpp`) and the refused-fetch text
+(`CatalogActivity.cpp`). An
 `old` string that no longer matches stops the build.
 
 Off-device runs: `qemu-arm build/crosspoint` with `CPK_FAKE_FB=<dir>` (frames
@@ -161,8 +168,9 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 
 - `kindle_system::bare()` (`src/KindleSystem.h`): no Amazon framework,
   from `CPK_BARE=1/0` or `lipc-set-prop` missing from PATH. Launcher:
-  `kual/crosspoint/bin/crosspoint-bare.sh` (sets `CPK_BARE=1`,
-  `CPK_NETWORK=0`, pauses and restores nothing).
+  `kual/crosspoint/bin/crosspoint-bare.sh` (sets `CPK_BARE=1`, leaves
+  `CPK_NETWORK` as the environment has it, pauses and restores nothing; after
+  an abnormal exit it runs `$CPK_WIFI_CMD down`).
 - When bare, the binary never runs lipc: front light through sysfs
   (`src/KindleLight.h`, `HalFrontlight.cpp`): brightness = how much light, warmth = a cross-fade
   between the white and the amber channel (0 = all white, 100 = amber
@@ -202,7 +210,7 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   power-press ignore; test scripts move to their `_AFTER_WAKE` values as on
   the wake restart). Settings > System, last row after About: "Maintenance"
   (`src/KindleMaintenanceActivity.cpp`, a port file built on the firmware's
-  `UiListActivity`), whose last row is "Boot stock
+  `UiListActivity`; rows: Maintenance access, Boot stock Kindle), whose last row is "Boot stock
   Kindle" ("The Kindle restarts into Amazon's software."); on confirm it
   draws "Restarting into the stock Kindle…" under the render lock,
   `kindleRequestBootStock()` freezes the panel (`kindleFreezeScreen`, so the
@@ -212,7 +220,8 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   environment, refused from crosspoint.conf by both launchers;
   `kindleUsbTransfer()`) confirms, draws its last frame
   (`KindleUsbTransfer.cpp`), freezes it and exits 12 the same way;
-  `offBeforeLeaving("usb transfer")` runs at the end of `simulator_main.cpp`.
+  `offBeforeLeaving("usb transfer")` (and `kindle_link::downBeforeLeaving`)
+  runs at the end of `simulator_main.cpp`.
   The caller offers the storage over USB; CrossPoint does nothing with USB.
 - Maintenance access (bare; `src/KindleMaint.h` contract and checks,
   `KindleMaintAccess.cpp` state): the first row of Settings > System >
@@ -230,26 +239,51 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   (`startDeepSleep`) and at the end of `simulator_main.cpp` (Exit, Restart,
   Boot stock Kindle, signals). The address is shown on screen only; log
   lines carry the state and a scrubbed reason.
-- Wi-Fi networks (bare; `src/KindleWifi.h` contract, rules and plumbing,
-  `KindleWifiActivity.cpp` screen): the row above "Maintenance access",
-  shown only when `CPK_WIFI_CMD` names a helper trusted by the same rule
-  (environment only, both launchers refuse it from crosspoint.conf;
+- Wi-Fi (bare; `src/KindleWifi.h` contract, rules and plumbing,
+  `KindleWifiActivity.cpp` screen): Settings > "Wi-Fi", the last top-level
+  section (after Connectivity, same wifi icon; `SettingsListActivity`
+  patch), shown only when `CPK_WIFI_CMD` names a helper trusted by the same
+  rule (environment only, both launchers refuse it from crosspoint.conf;
   `crosspoint-bare.sh` defaults it to `bin/wifi.sh`). Run through
   `kindle_maint::spawn` as `<cmd> list|scan|add|forget`; `add` gets
   `<ssid-hex>\n<passphrase-hex>\n` and `forget` `<ssid-hex>\n` on a stdin
   pipe (the password never in argv, env, files or logs), the others
-  /dev/null; up to 64 lines of 128 bytes, last `ok` | `error <reason>`;
-  timeouts list/forget 10 s, scan 40 s, add 75 s. Only for Maintenance
-  access: no `CPK_NETWORK`, no WiFi.h. Refused while access is on or
-  changing. Leaving the screen kills a run (whole group); also
-  `stopHelper()` before sleep and exit. Names are shown through
-  `displayName()` (invisible/bidi/control code points and bad UTF-8 as
-  `?`) and never logged. The password: `KeyboardEntryActivity`
-  (InputType::Password) is patched in `tools/build.py` to keep it in one
-  reserved buffer, wipe its copies and pass one heap buffer that the
-  screen wipes; `CPK_DEBUG_TOUCH` is quiet while any keyboard shows
-  (`kindle_input::setQuiet`); `CROSSPOINT_SIM_SCREEN_TEXT` is refused
-  from crosspoint.conf by the bare launcher.
+  /dev/null; up to 64 lines of 128 bytes, last `ok` | `error <reason>`
+  (printable ASCII, shown as "Failed: <reason>", e.g. the helper's
+  "Wi-Fi is in use"); timeouts list/forget 10 s, scan 40 s, add 75 s.
+  Refused while Maintenance access is on or changing. Leaving the screen
+  kills a run (whole group); also `stopHelper()` before sleep and exit.
+  Names are shown through `displayName()` (invisible/bidi/control code
+  points and bad UTF-8 as `?`) and never logged. The password:
+  `KeyboardEntryActivity` (InputType::Password) is patched in
+  `tools/build.py` to keep it in one reserved buffer, wipe its copies and
+  pass one heap buffer that the screen wipes; `CPK_DEBUG_TOUCH` is quiet
+  while any keyboard shows (`kindle_input::setQuiet`);
+  `CROSSPOINT_SIM_SCREEN_TEXT` is refused from crosspoint.conf by the bare
+  launcher.
+- Wi-Fi link (bare; `src/KindleLink.h` state machine, `KindleLink.cpp`
+  global and hooks, `KindleWifiConnect.cpp` screen): the reader's own
+  network. `<cmd> up` (75 s; `ok` | `error <reason>`, "no saved network"
+  has its own message), `down` (20 s), `status` (10 s; `link up` |
+  `link down`, then `ok`; every 30 s while up, "link down" = Failed "Wi-Fi
+  connection lost"). States Down / ComingUp / Up / Failed(reason), in
+  memory, Down at start; polled from `HalGPIO::update()`, never blocking
+  except `downBeforeLeaving`. On bare, `WifiSelectionActivity` is patched
+  into the "Connecting to Wi-Fi…" step (elapsed seconds after 5 s, Back
+  cancels, Confirm/tap retries after a failure) at every call site; the
+  firmware's credential store is never read or written
+  (`WifiCredentialStore` patch). `WiFi.h`: `begin` = request up (ssid and
+  password ignored, never stored or logged), `status()` = the link state,
+  `disconnect()` / `mode(WIFI_OFF)` = release. Ownership: the screen the
+  step was pushed over (`kindleActivityPushedOver`/`kindleActivityExiting`
+  hooks in `ActivityManager.cpp`) holds the link, so it also goes down when
+  that screen exits without calling disconnect. Down before every sleep
+  (`startDeepSleep`), at the end of `simulator_main.cpp` (exit, restart,
+  USB transfer, boot stock, signals), at the empty-battery power-off and on
+  `ESP.restart()` (`kindleRadioOffForRestart`); the bare launcher runs
+  `down` after an abnormal exit. Log lines carry the state and the failure
+  kind only ("timed out", "no valid answer", "helper error"), never the
+  helper's reason. Tests: `tests/kindle_link_test.cpp`.
 - Battery (bare; `src/KindleBattery.h` rules and checks,
   `KindleBatteryWatch.cpp` I/O and actions): no powerd, so CrossPoint
   watches the max77796 gauge. Critical = Amazon's boot check: capacity < 4
@@ -262,7 +296,8 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `kindleSleepUntilWake` right after each resume, before the re-suspend
   decision (`checkAfterResume`, both readings taken there). Empty: log
   line, last frame "Battery empty" under the render lock (kept, frozen),
-  `offBeforeLeaving("power off")`, `kindle_input::end()`, `sync()`, sysrq
+  `kindle_link::downBeforeLeaving` and `offBeforeLeaving("power off")`,
+  `kindle_input::end()`, `sync()`, sysrq
   `s` and `u`, 2 s, `reboot(RB_POWER_OFF)`; if that returns, exit 10 (the
   caller starts Amazon's software). Low (<= 10%, no charger): the
   firmware's `drawPopup` once over a still screen; re-armed by the charger
@@ -271,10 +306,22 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   none of this (powerd owns it). `HalGPIO::isUsbConnected()` is the
   charger's `online` on an Oasis 3 (3 s cache), else `true` as before;
   `wasUsbStateChanged()` is latched per frame.
-- Network features (`kindle_net::networkAllowed()`, `CPK_NETWORK`; default
-  on under the framework, off when bare) gate `WiFi.begin/softAP`,
-  `WebServer`/`WebSocketsServer::begin`, mDNS, `NetworkClient::connect` and
-  the curl fetch.
+- Network features (`src/KindleNet.h`): `networkAllowed()` (outgoing)
+  gates `WiFi.begin`, `NetworkClient::connect` and the curl fetch;
+  `serversAllowed()` gates `softAP`, `WebServer`/`WebSocketsServer::begin`
+  and mDNS. Framework: both follow `CPK_NETWORK` (default on), as before.
+  Bare: outgoing = `CPK_NETWORK` if set (0 = all off), else on exactly when
+  `CPK_WIFI_CMD` is trusted; servers never (no File transfer row on Home;
+  Calibre is reached only through it; Check for Updates and SD Card
+  Firmware Update rows hidden). Rules: `outgoingRule`/`serversRule`,
+  `tests/kindle_net_test.cpp`. Bare fetches are hardened
+  (`SimHttpFetch.h hardened()`): curl `-q`, `--proto =http,https` (also
+  redirects), `--url`, 64 MB cap (`--max-filesize` and a size check before
+  reading), curl's stderr to /dev/null with `[kindle] fetch failed:` lines
+  by exit code, file:// only with `CROSSPOINT_SIM_HTTP_MOCK_ROOT` (the bare
+  launcher refuses `CROSSPOINT_SIM_HTTP_*` from crosspoint.conf); TLS is
+  always verified (curl's CA bundle; 77 = none installed). The reason is
+  shown on the catalogue's error screen (`kindleTakeFetchFailure`).
 - Page-turn buttons: any device with KEY_PAGEUP/KEY_PAGEDOWN
   (`classifyKeys`), previous = `BTN_UP`, next = `BTN_DOWN` (the firmware's
   side buttons: PageBack/PageForward in the reader). A release in the same
