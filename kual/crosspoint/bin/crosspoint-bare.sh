@@ -5,7 +5,7 @@
 # iptables, and restores nothing: there is no Kindle UI to give back.
 #
 # Run it from a shell, in the foreground:  sh crosspoint-bare.sh
-# Home > Restart starts CrossPoint again (same process). Leave it with
+# Settings > System > Restart starts CrossPoint again (same process). Leave it with
 # Settings > System > Maintenance > "Boot stock Kindle" (exit status 10,
 # passed on as this script's own: the caller decides what to boot) or Ctrl-C.
 # With CPK_USB_TRANSFER=1, Home > "USB transfer" exits with status 12, also
@@ -44,7 +44,7 @@
 #                      no one else (never true on the FAT drive); CrossPoint
 #                      checks the same before every run. Unset and no
 #                      trusted bin/maint.sh: the row is not shown.
-#   CPK_USB_TRANSFER   1 = Home shows "USB transfer" (above Restart): after a
+#   CPK_USB_TRANSFER   1 = Home shows "USB transfer" (its last row): after a
 #                      confirmation CrossPoint draws a last screen and exits
 #                      with status 12. The caller handles that status by
 #                      offering the storage over USB and restarting the

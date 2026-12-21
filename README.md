@@ -75,7 +75,7 @@ A summary of everything changed on top of CrossPoint and its simulator.
   away, and opens the firewall for file transfer. When CrossPoint exits or
   crashes, it puts all of that back.
 - Leave from Home → **Exit CrossPoint…** (asks first). On a bare system
-  (below) that row is **Restart** instead.
+  (below) there is no such row; Settings → System → **Restart** is there instead.
 
 **Screen**
 - Draws on the e-ink panel through [FBInk](https://github.com/NiLuJe/FBInk).
@@ -144,14 +144,14 @@ A summary of everything changed on top of CrossPoint and its simulator.
   never from `crosspoint.conf`; exit 0 = slept and woke, anything else =
   stay on the sleep screen), or `CPK_SUSPEND=1` writes `mem` to
   `/sys/power/state` itself.
-- Leaving, on a bare system: there is no Kindle UI to go back to, so Home's
-  last row is **Restart** (asks first): CrossPoint closes as on an exit and
+- Leaving, on a bare system: there is no Kindle UI to go back to, so Home has no
+  exit row; Settings → System → **Restart** (asks first) makes CrossPoint close as on an exit and
   starts again as a fresh process. Settings → System → Maintenance → **Boot stock Kindle**
   (asks first) shows "Restarting into the stock Kindle…" and exits
   with status 10, which `crosspoint-bare.sh` passes on as its own; what
   happens next is up to whatever started it. CrossPoint does not reboot the
   device itself. With `CPK_USB_TRANSFER=1` in the environment (never from
-  `crosspoint.conf`), Home also shows **USB transfer** above Restart (asks
+  `crosspoint.conf`), Home also ends with **USB transfer** (asks
   first): CrossPoint shows a last screen and exits with status 12, which the
   launcher passes on. The caller is meant to offer the storage to a computer
   over USB and restart the Kindle on eject; CrossPoint does nothing with USB.
@@ -246,7 +246,7 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | Long press | Select text (copy, dictionary), as in stock CrossPoint |
 | Two-finger tap | Home |
 | Power button, or close the cover | Sleep. Press again, or open the cover, to wake |
-| Home → Exit CrossPoint… | Leave CrossPoint (asks first). Bare system: Home → Restart (and USB transfer with `CPK_USB_TRANSFER=1`), Settings → System → Maintenance → Boot stock Kindle |
+| Home → Exit CrossPoint… | Leave CrossPoint (asks first). Bare system: Settings → System → Restart (and Home → USB transfer with `CPK_USB_TRANSFER=1`), Settings → System → Maintenance → Boot stock Kindle |
 
 If something goes badly wrong, holding the power button for 20–40 seconds
 restarts the Kindle.

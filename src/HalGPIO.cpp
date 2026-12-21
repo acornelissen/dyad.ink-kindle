@@ -793,11 +793,11 @@ void kindleRequestExit() {
   quitRequested.store(true);
 }
 
-// Bare system (no Amazon framework): the patched Home menu offers Restart
-// instead of Exit, and Settings > System > Maintenance offers "Boot stock Kindle".
+// Bare system (no Amazon framework): Settings > System offers Restart
+// (Home has no Exit row), and Settings > System > Maintenance offers "Boot stock Kindle".
 bool kindleBare() { return kindle_system::bare(); }
 
-// Home > Restart (bare): leave the frame loop like an exit, then the process
+// Settings > System > Restart (bare): leave the frame loop like an exit, then the process
 // re-executes itself as a fresh start (simulator_main.cpp).
 std::atomic<bool> kindleRestartRequested{false};
 void kindleRequestRestart() {
@@ -971,7 +971,7 @@ static void applyFlip(bool flipped) {
   autoFlipped = flipped;
   kindle_screen::setFlipped(flipped);
   kindle_input::setPageKeysFlipped(flipped);
-  // Kept across the wake restart and Home > Restart (same environment), and
+  // Kept across the wake restart and Settings > System > Restart (same environment), and
   // across launches in the data folder (the working directory).
   setenv("CPK_AUTO_FLIP_STATE", flipped ? "1" : "0", 1);
   if (flipSaved != (flipped ? 1 : 0)) {

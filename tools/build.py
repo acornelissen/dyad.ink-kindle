@@ -71,26 +71,27 @@ SOURCE_PATCHES = {
     # Home menu: add "Exit CrossPoint..." as the last entry, behind a
     # confirmation (it sits under Settings and is easy to hit). Firmware on a
     # real e-reader never exits; an app on a Kindle has to. On a bare system
-    # (no Kindle UI to go back to, exiting leaves a dead screen) the entry is
-    # "Restart": the process exits the same way and starts again. Bare with
-    # CPK_USB_TRANSFER=1 (environment only) there is also "USB transfer" just
-    # above Restart: after a confirmation and a last frame (KindleUsbTransfer.cpp)
-    # the process exits with status 12, kindle_system::kUsbTransferExitStatus;
-    # the system that started it offers the storage over USB.
+    # (no Kindle UI to go back to, exiting leaves a dead screen) there is no
+    # such entry: "Restart" lives in Settings > System (SettingsActivity.cpp
+    # below). Bare with CPK_USB_TRANSFER=1 (environment only) Home ends with
+    # "USB transfer" (icon UIIcon::Usb, see LyraTheme.cpp below): after a
+    # confirmation and a last frame (KindleUsbTransfer.cpp) the process exits
+    # with status 12, kindle_system::kUsbTransferExitStatus; the system that
+    # started it offers the storage over USB.
     "src/activities/home/HomeActivity.cpp": [
         ('#include "fontIds.h"\n',
          '#include "fontIds.h"\n#include "activities/util/ConfirmationActivity.h"\n'
          '\nvoid kindleRequestExit();     // Kindle HAL (HalGPIO.cpp)\n'
-         'void kindleRequestRestart();  // Kindle HAL, bare system only\n'
          'bool kindleBare();            // Kindle HAL: no Amazon framework\n'
          'bool kindleUsbTransfer();     // Kindle HAL: bare and CPK_USB_TRANSFER=1\n'
          'void kindleShowUsbTransferAndExit(GfxRenderer&);  // src/KindleUsbTransfer.cpp\n'),
         ("  int count = 4;  // File Browser, Library, File transfer, Settings\n",
-         "  // File Browser, Library, File transfer, Settings, [USB transfer], Exit/Restart (Kindle)\n"
-         "  int count = kindleUsbTransfer() ? 6 : 5;\n"),
+         "  // File Browser, Library, File transfer, Settings, then one Kindle row:\n"
+         "  // Exit (framework), USB transfer (bare with CPK_USB_TRANSFER=1) or none (bare).\n"
+         "  int count = (kindleBare() && !kindleUsbTransfer()) ? 4 : 5;\n"),
         ("    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n",
-         "    if (kindleUsbTransfer() && static_cast<int>(selectorIndex) == getMenuItemCount() - 2) {\n"
-         "      // Bare system with CPK_USB_TRANSFER=1 only; sits just above Restart.\n"
+         "    if (kindleUsbTransfer() && static_cast<int>(selectorIndex) == getMenuItemCount() - 1) {\n"
+         "      // Bare system with CPK_USB_TRANSFER=1 only; the last row.\n"
          "      auto confirm = makeUniqueNoThrow<ConfirmationActivity>(\n"
          '          renderer, mappedInput, "USB transfer?",\n'
          '          "The reader stops. The Kindle restarts by itself when the computer ejects it.",\n'
@@ -102,21 +103,16 @@ SOURCE_PATCHES = {
          "      });\n"
          "      return;\n"
          "    }\n"
-         "    if (static_cast<int>(selectorIndex) == getMenuItemCount() - 1) {\n"
+         "    if (!kindleBare() && static_cast<int>(selectorIndex) == getMenuItemCount() - 1) {\n"
          "      // Ask first: the row sits under Settings and is easy to hit.\n"
-         "      const bool bare = kindleBare();\n"
          "      auto confirm = makeUniqueNoThrow<ConfirmationActivity>(\n"
-         '          renderer, mappedInput, bare ? "Restart CrossPoint?" : "Exit CrossPoint?",\n'
-         '          bare ? "CrossPoint closes and starts again. Your reading position is saved."\n'
-         '               : "Go back to the Kindle home screen. Your reading position is saved.",\n'
-         '          "Cancel", bare ? "Restart" : "Exit");\n'
+         '          renderer, mappedInput, "Exit CrossPoint?",\n'
+         '          "Go back to the Kindle home screen. Your reading position is saved.",\n'
+         '          "Cancel", "Exit");\n'
          "      if (!confirm) return;\n"
-         "      startActivityForResult(std::move(confirm), [bare](const ActivityResult& result) {\n"
+         "      startActivityForResult(std::move(confirm), [](const ActivityResult& result) {\n"
          "        if (result.isCancelled) return;\n"
-         "        if (bare)\n"
-         "          kindleRequestRestart();\n"
-         "        else\n"
-         "          kindleRequestExit();\n"
+         "        kindleRequestExit();\n"
          "      });\n"
          "      return;\n"
          "    }\n"
@@ -125,13 +121,17 @@ SOURCE_PATCHES = {
          "  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};\n"
          '  if (kindleUsbTransfer()) {\n'
          '    menuItems.push_back("USB transfer");\n'
+         "    menuIcons.push_back(Usb);\n"
+         "  } else if (!kindleBare()) {\n"
+         '    menuItems.push_back("Exit CrossPoint...");\n'
          "    menuIcons.push_back(None);\n"
-         "  }\n"
-         '  menuItems.push_back(kindleBare() ? "Restart" : "Exit CrossPoint...");\n'
-         "  menuIcons.push_back(None);\n"),
+         "  }\n"),
     ],
-    # Bare system only: "Maintenance" as the last row of Settings > System
-    # (SettingsSection::General, after About; kept off Home). It opens
+    # Bare system only: "Restart" and "Maintenance" as the last rows of
+    # Settings > System (SettingsSection::General, after About; kept off
+    # Home). "Restart" asks first ("Restart CrossPoint?"), then
+    # kindleRequestRestart(): the process exits as on an exit and starts
+    # again. "Maintenance" opens
     # src/KindleMaintenanceActivity.cpp: "Maintenance access" (Wi-Fi + SSH
     # through the CPK_MAINT_CMD helper, shown only when one is set and
     # trusted) and "Boot stock Kindle" (after a confirmation, a full-screen
@@ -140,22 +140,41 @@ SOURCE_PATCHES = {
     # Amazon's software; CrossPoint itself never reboots the device).
     "src/activities/settings/SettingsActivity.h": [
         ("  ControlsTouch,\n  About,\n};\n",
-         "  ControlsTouch,\n  About,\n  KindleMaintenance,  // Kindle (tools/build.py)\n};\n"),
+         "  ControlsTouch,\n  About,\n  KindleRestart,      // Kindle (tools/build.py)\n  KindleMaintenance,  // Kindle (tools/build.py)\n};\n"),
     ],
     "src/activities/settings/SettingsActivity.cpp": [
         ('#include "fontIds.h"\n',
          '#include "fontIds.h"\n#include "KindleMaintenanceActivity.h"\n'
-         '\nbool kindleBare();  // Kindle HAL: no Amazon framework\n'),
+         '#include "activities/util/ConfirmationActivity.h"\n'
+         '\nbool kindleBare();  // Kindle HAL: no Amazon framework\n'
+         'void kindleRequestRestart();  // Kindle HAL, bare system only\n'),
         ("constexpr size_t EXTRA_ROWS_PER_SECTION = 6;\n",
-         "constexpr size_t EXTRA_ROWS_PER_SECTION = 7;  // Kindle: + Maintenance\n"),
+         "constexpr size_t EXTRA_ROWS_PER_SECTION = 8;  // Kindle: + Restart, Maintenance\n"),
         ("  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n  rebuildRowItems();\n",
          "  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n"
-         "  if (kindleBare()) addAction(SettingsSection::General, StrId::STR_NONE_OPT, SettingAction::KindleMaintenance);\n"
+         "  if (kindleBare()) {\n"
+         "    addAction(SettingsSection::General, StrId::STR_NONE_OPT, SettingAction::KindleRestart);\n"
+         "    addAction(SettingsSection::General, StrId::STR_NONE_OPT, SettingAction::KindleMaintenance);\n"
+         "  }\n"
          "  rebuildRowItems();\n"),
         ("    item.label = I18N.get(settings[i].nameId);\n",
-         "    item.label = settings[i].action == SettingAction::KindleMaintenance ? \"Maintenance\"\n"
-         "                                                                       : I18N.get(settings[i].nameId);\n"),
+         "    item.label = settings[i].action == SettingAction::KindleRestart       ? \"Restart\"\n"
+         "                 : settings[i].action == SettingAction::KindleMaintenance ? \"Maintenance\"\n"
+         "                                                                          : I18N.get(settings[i].nameId);\n"),
         ("      case SettingAction::About:\n",
+         "      case SettingAction::KindleRestart: {\n"
+         "        // Same confirmation and action the bare Home > Restart row had.\n"
+         "        auto confirm = makeUniqueNoThrow<ConfirmationActivity>(\n"
+         '            renderer, mappedInput, "Restart CrossPoint?",\n'
+         '            "CrossPoint closes and starts again. Your reading position is saved.",\n'
+         '            "Cancel", "Restart");\n'
+         "        if (!confirm) break;\n"
+         "        startActivityForResult(std::move(confirm), [](const ActivityResult& result) {\n"
+         "          if (result.isCancelled) return;\n"
+         "          kindleRequestRestart();\n"
+         "        });\n"
+         "        break;\n"
+         "      }\n"
          "      case SettingAction::KindleMaintenance:\n"
          "        if (auto activity = makeUniqueNoThrow<KindleMaintenanceActivity>(renderer, mappedInput)) {\n"
          "          startActivityForResult(std::move(activity), nullptr);\n"
@@ -164,6 +183,18 @@ SOURCE_PATCHES = {
          "        }\n"
          "        break;\n"
          "      case SettingAction::About:\n"),
+    ],
+    # Home icon for "USB transfer": the firmware has a UIIcon::Usb (used by
+    # the network mode list) but Lyra's Home rows draw only the icons below,
+    # so it would have none. src/KindleUsbIcon.h holds the 32x32 Lucide "usb"
+    # glyph in the Home icon format. Lyra3Covers inherits this drawButtonMenu;
+    # Classic and RoundedRaff draw no row icons; the Cover Grid tab bar has a
+    # fixed list of five tabs (no Exit / USB transfer tab), see README.
+    "src/components/themes/lyra/LyraTheme.cpp": [
+        ('#include "components/icons/wifi.h"\n',
+         '#include "components/icons/wifi.h"\n#include "KindleUsbIcon.h"\n'),
+        ("    case UIIcon::Blocks:\n      return BlocksIcon;\n    default:\n",
+         "    case UIIcon::Blocks:\n      return BlocksIcon;\n    case UIIcon::Usb:\n      return KindleUsbIcon;\n    default:\n"),
     ],
     # Kindle one-time steps (tap page-turn defaults, Library re-index; see
     # src/KindleSettings.cpp) right after the saved settings load.

@@ -40,8 +40,8 @@ No PlatformIO: `tools/build.py` reproduces the simulator's source set and
 flags. It compiles from `build/fw`, a hard-link mirror of the firmware in
 which only `SOURCE_PATCHES` files are edited copies (headers included); the
 firmware checkout is never modified. Each patch carries its reason. They
-cover: board tag; Home menu "Exit CrossPoint..." (with confirmation; "Restart"
-when bare); Settings > System "Maintenance" (bare only,
+cover: board tag; Home menu "Exit CrossPoint..." (with confirmation; none when bare,
+which has Home > "USB transfer" with its icon instead, `LyraTheme.cpp`); Settings > System "Restart" and "Maintenance" (bare only,
 `SettingsActivity.h/.cpp`, opening `src/KindleMaintenanceActivity.cpp`); one-time
 Kindle steps after settings load and the idle wait (`main.cpp`); reader touch
 zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
@@ -192,8 +192,8 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `CPK_TEST_RESUME_KEY=<n>` fakes a key with the n-th resume (tests). The "resumed after N s" figure on the command path
   is the wall clock across the program (the Oasis 3 kernel's
   BOOTTIME - MONOTONIC under-counts); log only, the gap uses CLOCK_BOOTTIME.
-- Leaving when bare (nothing else draws on the panel): Home's last row is
-  "Restart" ("Restart CrossPoint?"): `kindleRequestRestart()` ends the frame
+- Leaving when bare (nothing else draws on the panel): Settings > System has
+  "Restart" ("Restart CrossPoint?", above "Maintenance"; Home has no such row): `kindleRequestRestart()` ends the frame
   loop as Exit does, then `simulator_main.cpp` closes the input devices and
   `SimulatorLifecycle::restartProcess()` re-executes the binary (same pid,
   same environment, minus the wake markers: no `CROSSPOINT_SIM_WAKE_REASON`,
@@ -207,7 +207,7 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `kindleRequestBootStock()` freezes the panel (`kindleFreezeScreen`, so the
   menu's repaint never shows) and exits with status 10. CrossPoint never
   reboots the device; the launcher logs one line and exits 10 too. Home's
-  "USB transfer" (above Restart; only with `CPK_USB_TRANSFER=1` in the
+  "USB transfer" (Home's last row, with the Lucide usb icon `src/KindleUsbIcon.h`; only with `CPK_USB_TRANSFER=1` in the
   environment, refused from crosspoint.conf by both launchers;
   `kindleUsbTransfer()`) confirms, draws its last frame
   (`KindleUsbTransfer.cpp`), freezes it and exits 12 the same way;

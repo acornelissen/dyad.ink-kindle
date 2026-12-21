@@ -27,7 +27,7 @@ extern HalDisplay display;  // defined in main.cpp
 extern std::atomic<bool> quitRequested;
 extern std::atomic<bool> kindleScreensaverUp;  // HalGPIO.cpp
 extern std::atomic<unsigned> kindleScreensaverRaised;  // HalGPIO.cpp
-extern std::atomic<bool> kindleRestartRequested;  // HalGPIO.cpp (Home > Restart)
+extern std::atomic<bool> kindleRestartRequested;  // HalGPIO.cpp (Settings > System > Restart)
 extern std::atomic<bool> kindleUsbTransferRequested;  // HalGPIO.cpp (Home > USB transfer)
 
 namespace {
@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
                                  : kindleUsbTransferRequested.load() ? "usb transfer"
                                                                      : "exit");
   kindle_input::end();
-  // Home > Restart (bare system): start again as a fresh process, the same
+  // Settings > System > Restart (bare system): start again as a fresh process, the same
   // way the launcher started this one (no wake markers; see SimulatorLifecycle).
   if (kindleRestartRequested.load()) {
     std::fprintf(stderr, "[kindle] restarting\n");
