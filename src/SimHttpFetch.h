@@ -300,6 +300,26 @@ inline bool privateFile(const std::string& data, std::string& path) {
   return true;
 }
 
+// Kindle, bare: the Basic-auth login ("user:password") as a curl config
+// line for a 0600 file passed with -K, so it is not on curl's command line
+// either. curl's config syntax: a double-quoted value in which \\ and \"
+// stand for \ and ". CR, LF and NUL are refused (they would end the line or
+// the value). False = refused (out is empty).
+inline bool curlUserConfig(const std::string& basicAuth, std::string& out) {
+  out = "user = \"";
+  for (const char c : basicAuth) {
+    if (c == '\r' || c == '\n' || c == '\0') {
+      std::fill(out.begin(), out.end(), '\0');
+      out.clear();
+      return false;
+    }
+    if (c == '\\' || c == '"') out += '\\';
+    out += c;
+  }
+  out += "\"\n";
+  return true;
+}
+
 inline bool fetchWithCurl(const std::string& url, const char* method, const std::map<std::string, std::string>& headers,
                           const std::string& basicAuth, const char* body, Response& out, bool followRedirects = true,
                           const Timeouts& timeouts = {}) {
@@ -321,9 +341,22 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
     }
     maxTimeSec = left / 1000.0;
   }
-  // Kindle, bare: headers and body in private files (see privateFile).
+  // Kindle, bare: headers, body and the Basic-auth login in private files
+  // (see privateFile, curlUserConfig).
   const bool filesForSecrets = hard && kindle_system::bare();
-  std::string headerFile, bodyFile;
+  std::string headerFile, bodyFile, authFile;
+  if (filesForSecrets && !basicAuth.empty()) {
+    std::string config;
+    const bool valid = curlUserConfig(basicAuth, config);
+    const bool written = valid && privateFile(config, authFile);
+    std::fill(config.begin(), config.end(), '\0');
+    if (!valid) {
+      out.curlExitCode = 43;  // curl's "bad function argument"
+      std::fprintf(stderr, "[kindle] fetch failed: login with a line break refused\n");
+      return false;
+    }
+    if (!written) return false;
+  }
   if (filesForSecrets) {
     std::string lines;
     for (const auto& header : headers) {
@@ -331,6 +364,8 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
       if (line.find_first_of(std::string("\r\n\0", 3)) != std::string::npos) {
         out.curlExitCode = 43;  // curl's "bad function argument"
         std::fprintf(stderr, "[kindle] fetch failed: header with a line break refused\n");
+        std::fill(lines.begin(), lines.end(), '\0');
+        if (!authFile.empty()) unlink(authFile.c_str());
         return false;
       }
       lines += line + "\n";
@@ -338,6 +373,7 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
     if ((!lines.empty() && !privateFile(lines, headerFile)) || (body && !privateFile(body, bodyFile))) {
       std::fill(lines.begin(), lines.end(), '\0');
       if (!headerFile.empty()) unlink(headerFile.c_str());
+      if (!authFile.empty()) unlink(authFile.c_str());
       return false;
     }
     std::fill(lines.begin(), lines.end(), '\0');
@@ -345,6 +381,7 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
   auto removeFiles = [&] {
     if (!headerFile.empty()) unlink(headerFile.c_str());
     if (!bodyFile.empty()) unlink(bodyFile.c_str());
+    if (!authFile.empty()) unlink(authFile.c_str());
   };
   char tmpTemplate[] = "/tmp/crosspoint-sim-http-XXXXXX";
   int fd = mkstemp(tmpTemplate);
@@ -387,7 +424,11 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
       cmd += " -H " + shellQuote(header.first + ": " + header.second);
     }
   }
-  if (!basicAuth.empty()) cmd += " -u " + shellQuote(basicAuth);
+  if (!authFile.empty()) {
+    cmd += " -K " + shellQuote(authFile);
+  } else if (!basicAuth.empty()) {
+    cmd += " -u " + shellQuote(basicAuth);
+  }
   if (filesForSecrets && body) {
     cmd += " --data-binary @" + shellQuote(bodyFile);
   } else if (body) {

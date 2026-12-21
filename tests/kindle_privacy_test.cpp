@@ -67,6 +67,21 @@ int main() {
   expect("[1] [DBG] [OPS] Added server: Jane's library", "[1] [DBG] [OPS] Added server: <server>");
   expect("[1] [DBG] [OPS] Removed server: Jane's library", "[1] [DBG] [OPS] Removed server: <server>");
   expect("[1] [DBG] [WEB] Added new OPDS server: Jane's library", "[1] [DBG] [WEB] Added new OPDS server: <server>");
+  expect("[1] [DBG] [OPS] Updated server: Jane's library", "[1] [DBG] [OPS] Updated server: <server>");
+  // OPDS: the catalogue URL as typed, unparsable URLs, OAuth tokens and codes
+  // in a query or fragment.
+  expect("[1] [ERR] [OPDS] Failed to persist OPDS tokens for books.smith-family.net/opds",
+         "[1] [ERR] [OPDS] Failed to persist OPDS tokens for <server>");
+  expect("[1] [ERR] [OPDS] Failed to persist OPDS tokens for https://books.smith-family.net/opds",
+         "[1] [ERR] [OPDS] Failed to persist OPDS tokens for <server>");
+  expect("[1] [ERR] [HTTP] bad URL: books.smith-family.net:8443/opds", "[1] [ERR] [HTTP] bad URL: <url>");
+  expect("[1] [DBG] [OPDS] Resolved indirect acquisition -> https://cdn.example.com/b.epub?access_token=eyJh.x-y&x=1 "
+         "(epub=1)",
+         "[1] [DBG] [OPDS] Resolved indirect acquisition -> https://<host>/b.epub?access_token=<redacted>&x=1 (epub=1)");
+  expect("[1] [DBG] [HTTP] Fetching: https://auth.example.com/cb#access_token=abc123&token_type=bearer",
+         "[1] [DBG] [HTTP] Fetching: https://<host>/cb#access_token=<redacted>&token_type=bearer");
+  expect("[1] [DBG] [HTTP] Fetching: https://auth.example.com/cb?code=Zx9&refresh_token=r1&api_key=k",
+         "[1] [DBG] [HTTP] Fetching: https://<host>/cb?code=<redacted>&refresh_token=<redacted>&api_key=<redacted>");
   // Sync and catalog log lines that carry no user name stay as they are.
   expect("[1] [DBG] [KOSync] Create user response: 201", "[1] [DBG] [KOSync] Create user response: 201");
   expect("[1] [ERR] [OPDS] Server requires login but no credentials are configured",
@@ -81,6 +96,12 @@ int main() {
       "[kindle] wifi connect: failed",
       "[kindle] network: outgoing on (Wi-Fi helper), servers off (bare system)",
       "[kindle] fetch failed: TLS: certificate not trusted, refused",
+      "[kindle] fetch failed: login with a line break refused",
+      "[kindle] opds: removed opds.json from the storage (bare: not used)",
+      "[kindle] opds: could not save the catalogue list",
+      "[1] [INF] [OPDS] Using HTTP Basic authentication",
+      "[1] [ERR] [OPDS] OAuth token request failed (status 401)",
+      "[1] [DBG] [OPS] Loaded 2 OPDS servers from file",
       "[kindle] fetch failed: TLS: no CA certificates to verify with (bare system: apk add ca-certificates)",
       "[1] [DBG] [MAIN] Starting CrossPoint version kindle-0.3.0",
       "Linux version 4.9.77-lab126 (gcc version 4.9.4 (Linaro GCC 4.9-2017.01) ) #1 SMP",

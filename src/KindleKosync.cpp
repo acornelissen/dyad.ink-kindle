@@ -20,66 +20,19 @@
 
 #include "KindleLink.h"
 #include "KindleNet.h"
+#include "KindlePrivateStore.h"
 #include "SimHttpFetch.h"
-#include "SimulatorStorageRoot.h"
 
 bool kindleBare();  // Kindle HAL: no Amazon framework
 
-namespace {
-
-void wipe(std::string& s) {
-  std::fill(s.begin(), s.end(), '\0');
-  s.clear();
-}
-
-std::string sharedPath() {
-  std::string root = crosspoint_simulator::storageRoot();
-  while (root.size() > 1 && root.back() == '/') root.pop_back();
-  return root + kindle_kosync::kSharedFile;
-}
-
-}  // namespace
-
 bool KOReaderCredentialStore::loadFromFile() {
   if (!kindleBare()) return PersistableStore<KOReaderCredentialStore>::loadFromFile();
-  std::string json;
-  bool wiped = false;
-  const kindle_kosync::Read r = kindle_kosync::loadBare(sharedPath(), kindle_kosync::credDir(), json, wiped);
-  if (wiped) std::fprintf(stderr, "[kindle] kosync: removed koreader.json from the storage (bare: not used)\n");
-  if (r == kindle_kosync::Read::Refused)
-    std::fprintf(stderr, "[kindle] kosync: credential file refused (not a private regular file, or too large)\n");
-  if (r != kindle_kosync::Read::Ok) return false;
-  bool ok = false;
-  bool doResave = false;
-  {
-    std::lock_guard<std::mutex> lock(storeMutex);
-    resaveRequested = false;
-    JsonDocument doc;
-    const DeserializationError error = deserializeJson(doc, json);
-    wipe(json);
-    if (error) {
-      std::fprintf(stderr, "[kindle] kosync: credential file unreadable\n");
-      return false;
-    }
-    ok = fromJson(doc.as<JsonVariantConst>());
-    doResave = resaveRequested;
-    resaveRequested = false;
-  }
-  if (ok && doResave) saveToFile();
-  return ok;
+  return kindle_private_store::load(kindle_kosync::kStore, "kosync", *this, storeMutex, resaveRequested);
 }
 
 bool KOReaderCredentialStore::saveToFile() const {
   if (!kindleBare()) return PersistableStore<KOReaderCredentialStore>::saveToFile();
-  std::lock_guard<std::mutex> lock(storeMutex);
-  JsonDocument doc;
-  toJson(doc);
-  std::string json;
-  serializeJson(doc, json);
-  const bool ok = kindle_kosync::writeFile(kindle_kosync::credDir(), kindle_kosync::kCredFile, json);
-  wipe(json);
-  if (!ok) std::fprintf(stderr, "[kindle] kosync: could not save the sync settings\n");
-  return ok;
+  return kindle_private_store::save(kindle_kosync::kStore, "kosync", "the sync settings", *this, storeMutex);
 }
 
 // The firmware's base URL through the rule (patched getBaseUrl()).

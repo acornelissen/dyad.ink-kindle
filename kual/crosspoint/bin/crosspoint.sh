@@ -69,7 +69,7 @@ if [ -f "$EXT_DIR/crosspoint.conf" ]; then
         case "$line" in
             ''|'#'*) continue ;;
             # CPK_MAINT_CMD and CPK_WIFI_CMD run as root; all of these are bare system only: environment only, never this file.
-            # CPK_TEST_CRED_DIR (tests) would move the sync account's private file.
+            # CPK_TEST_CRED_DIR (tests) would move the private credential files (sync, OPDS).
             CPK_MAINT_CMD=*|CPK_WIFI_CMD=*|CPK_USB_TRANSFER=*|CPK_KINDLE_RESTART=*|CPK_RESTART_EXIT=*|CPK_BARE_INNER=*|CPK_TEST_CRED_DIR=*) continue ;;
             [A-Za-z_]*=*) export "$line" ;;
         esac

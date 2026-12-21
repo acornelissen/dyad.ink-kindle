@@ -383,6 +383,23 @@ SOURCE_PATCHES = {
          "  bool loadFromFile();\n"
          "  bool saveToFile() const;\n"),
     ],
+    # Bare system: the OPDS catalogue list and OAuth tokens kept in the image
+    # too (src/KindleOpds.h, KindleOpds.cpp), not on the shared drive; copies
+    # found there are wiped, never read. Same two declarations as above.
+    "src/OpdsServerStore.h": [
+        ("  bool fromJson(JsonVariantConst doc);\n",
+         "  bool fromJson(JsonVariantConst doc);\n"
+         "  // Kindle (tools/build.py): bare = a private file (KindleOpds.cpp).\n"
+         "  bool loadFromFile();\n"
+         "  bool saveToFile() const;\n"),
+    ],
+    "src/OpdsTokenStore.h": [
+        ("  bool fromJson(JsonVariantConst doc);\n",
+         "  bool fromJson(JsonVariantConst doc);\n"
+         "  // Kindle (tools/build.py): bare = a private file (KindleOpds.cpp).\n"
+         "  bool loadFromFile();\n"
+         "  bool saveToFile() const;\n"),
+    ],
     # Bare: https only (a URL without a scheme means https); anything else
     # gives an empty base URL, so no request is built (KindleKosync.h).
     "lib/KOReaderSync/KOReaderCredentialStore.cpp": [

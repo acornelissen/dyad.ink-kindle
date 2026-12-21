@@ -220,6 +220,13 @@ A summary of everything changed on top of CrossPoint and its simulator.
   typed without `https://` is reached over https. Sync on sleep joins
   Wi-Fi, syncs the open book within 20 seconds in all, and takes Wi-Fi down
   before the Kindle sleeps.
+- OPDS catalogues: the catalogue list (names, addresses, user names,
+  passwords, custom headers) and the sign-in tokens are kept in the system
+  image at `/etc/cxpoint/` (root only), never on the USB drive. A
+  `.crosspoint/opds.json` or `opds_tokens.json` found on the drive is erased
+  at start and not used: add the catalogues again in Settings →
+  Connectivity → OPDS Servers. Catalogue passwords are not passed on curl's
+  command line.
 
 **Wi-Fi file transfer**
 - Uses the Kindle's own Wi-Fi connection (not on a bare system). The upload page works from any

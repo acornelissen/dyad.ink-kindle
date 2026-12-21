@@ -38,6 +38,7 @@ g++ -std=c++17 -Isrc tests/kindle_wifi_test.cpp -o /tmp/kwt && /tmp/kwt
 g++ -std=c++17 -Isrc tests/kindle_link_test.cpp -o /tmp/klk && /tmp/klk
 g++ -std=c++17 -Isrc tests/kindle_kosync_test.cpp -o /tmp/kko && /tmp/kko
 python3 tests/i18n_overrides_test.py
+g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o /tmp/kop && /tmp/kop
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -67,7 +68,8 @@ hooks (`ActivityManager.cpp`) and the refused-fetch text
 credential store (`KOReaderCredentialStore.h/.cpp`), the account key
 (`SyncRequest.cpp`), the refusal on the sync and sign-in screens
 (`KOReaderSyncActivity.cpp`, `KOReaderAuthActivity.cpp`) and Sync on sleep
-(`main.cpp`); two-finger tap always Home
+(`main.cpp`); bare OPDS stores (see "OPDS credentials": `OpdsServerStore.h`,
+`OpdsTokenStore.h`); two-finger tap always Home
 (`MappedInputManager.cpp`, `HomeButtonSettingsActivity.h/.cpp`). No
 vibration motor or tilt page turn: `src/BoardConfig.h` and
 `src/HalTiltSensor.h` turn both off, so Settings hides their rows. The
@@ -320,14 +322,21 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `down` after an abnormal exit. Log lines carry the state and the failure
   kind only ("timed out", "no valid answer", "helper error"), never the
   helper's reason. Tests: `tests/kindle_link_test.cpp`.
-- KOReader sync (bare; `src/KindleKosync.h` rules and file I/O,
+- Private credential files (bare; `src/KindlePrivateFile.h` file rules,
+  `KindlePrivateStore.h` load/save glue for a firmware `PersistableStore`
+  whose `loadFromFile`/`saveToFile` a `SOURCE_PATCHES` entry declares
+  again): folder `/etc/cxpoint` (`kCredDir`, 0700, owned by this user; a
+  symlinked or group/world-accessible folder is refused); each file 0600,
+  written as a 0600 temp file with O_EXCL|O_NOFOLLOW in the same folder,
+  fsync, rename; read with O_NOFOLLOW|O_NONBLOCK, regular file, size-capped
+  per store. `CPK_TEST_CRED_DIR` (absolute) moves the folder for tests:
+  environment only, both launchers refuse it from crosspoint.conf. The
+  firmware's copy on the storage is overwritten with zeros and removed at
+  every load, never read (one `[kindle] <store>: removed <file> ...` line,
+  no contents).
+- KOReader sync (bare; `src/KindleKosync.h` rules,
   `KindleKosync.cpp` glue): the account file is `/etc/cxpoint/koreader.json`
-  (`kCredDir`, folder 0700 and file 0600, owned by this user; written as a
-  0600 temp file with O_EXCL|O_NOFOLLOW in the same folder, fsync, rename;
-  read with O_NOFOLLOW|O_NONBLOCK, regular file, at most 16 KB; a symlinked
-  or group/world-accessible folder is refused). `CPK_TEST_CRED_DIR`
-  (absolute) moves it for tests: environment only, both launchers refuse it
-  from crosspoint.conf. The firmware's `/.crosspoint/koreader.json` on the
+  (the rules above, at most 16 KB). The firmware's `/.crosspoint/koreader.json` on the
   storage is overwritten with zeros and removed at start, never read (one
   log line). Server URL: https only (`kBareHttpsOnly`, the one switch); no
   scheme = https; anything else makes `getBaseUrl()` empty, so no request
@@ -341,10 +350,25 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `kSleepSyncCapMs` (20 s for joining and every request: curl `--max-time`
   with what is left, no fetch with under 1 s left); `kindleSleepSyncEnd`
   clears it and runs `downBeforeLeaving` whatever happened. On bare every
-  fetch passes request headers and body to curl as 0600 temp files (`-H
-  @file`, `--data-binary @file`), not in its command line; a header with a
-  line break is refused. Framework: none of this (the firmware's file and
-  http as upstream). Tests: `tests/kindle_kosync_test.cpp`.
+  fetch passes request headers, body and the Basic-auth login to curl as
+  0600 temp files (`-H @file`, `--data-binary @file`, `-K file` with
+  `user = "..."` quoted by `curlUserConfig`), not in its command line; a
+  header or login with CR, LF or NUL is refused. Framework: none of this
+  (the firmware's file and http as upstream, `-u user:password`). Tests:
+  `tests/kindle_kosync_test.cpp`.
+- OPDS credentials (bare; `src/KindleOpds.h`, `KindleOpds.cpp`): the
+  catalogue list `/etc/cxpoint/opds.json` (whole: names and URLs too, which
+  can name a home server; nothing else reads the file) and the OAuth tokens
+  `/etc/cxpoint/opds_tokens.json`, by the rules above (at most 64 KB each);
+  the storage's `/.crosspoint/opds.json` and `opds_tokens.json` are wiped,
+  never imported (logins are entered again). The firmware's "obfuscation"
+  of passwords, header values and tokens is an XOR with the MAC, which this
+  port fakes as a constant: treat those files as plain text. LCP
+  (`lcp_passphrases.json`, `lcp_device.json`) stays on the storage as
+  upstream: this build has no `FREEINK_LCP_RELEASE_KEY`, so LCP enrolment
+  and unlock never run and these files are never written; LCP books open
+  from the `<book>.key` sidecar (`BookKey.cpp`), not from these files.
+  Framework: none of this. Tests: `tests/kindle_opds_test.cpp`.
 - Battery (bare; `src/KindleBattery.h` rules and checks,
   `KindleBatteryWatch.cpp` I/O and actions): no powerd, so CrossPoint
   watches the max77796 gauge. Critical = Amazon's boot check: capacity < 4

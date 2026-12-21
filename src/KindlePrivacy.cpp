@@ -17,7 +17,7 @@ struct Rule {
 // Each rule matches a value the firmware logs (see the log calls in
 // WifiSelectionActivity, CrossPointWebServer(Activity), WifiCredentialStore,
 // main.cpp's sleep sync, KOReaderCredentialStore, LcpDevice, HttpDownloader,
-// OpdsBookBrowserActivity).
+// OpdsBookBrowserActivity, OpdsClient, OpdsServerStore).
 const std::vector<Rule>& rules() {
   static const std::vector<Rule> r = [] {
     const auto e = std::regex::ECMAScript | std::regex::optimize;
@@ -37,12 +37,21 @@ const std::vector<Rule>& rules() {
     v.push_back({std::regex(R"((oversized password for )[^(]*$)", e), "$1<network>"});
     v.push_back({std::regex(R"((https?://)[^ /]*(\.local))", e), "$1<host>$2"});
     v.push_back({std::regex(R"((://)[^/@ ]*@)", e), "$1<user>@"});
-    v.push_back({std::regex(R"(([?&](token|key|apikey|api_key|password|pass|auth|user|username|email)=)[^& ]*)", e),
+    // Logins and tokens in a query or fragment (OAuth: access_token,
+    // refresh_token, id_token, code; Calibre-Web and others: api_key).
+    v.push_back({std::regex(R"(([?&#](token|access_token|refresh_token|id_token|code|key|apikey|api_key|password|)"
+                            R"(pass|auth|user|username|email)=)[^&# ]*)",
+                            e),
                  "$1<redacted>"});
     v.push_back({std::regex(R"((credentials for user: ).*$)", e), "$1<user>"});
     // KOReaderCredentialStore logs the sync server as typed (maybe no scheme).
     v.push_back({std::regex(R"((Set server URL: ).*$)", e), "$1<server>"});
     v.push_back({std::regex(R"((Enrolled as ).*$)", e), "$1<id>"});
+    // OpdsBookBrowserActivity logs the catalogue URL as typed (maybe no
+    // scheme) when its tokens cannot be saved; HttpDownloader a URL it
+    // cannot parse.
+    v.push_back({std::regex(R"((Failed to persist OPDS tokens for ).*$)", e), "$1<server>"});
+    v.push_back({std::regex(R"((bad URL: ).*$)", e), "$1<url>"});
     // Host names in URLs (an OPDS catalogue or sync server can be a home
     // server); after the user and .local rules, so "<user>@" stays.
     v.push_back({std::regex(R"(([A-Za-z][A-Za-z0-9+.-]*://(<user>@)?)[^/?#\s<>]+)", e), "$1<host>"});
@@ -57,7 +66,7 @@ const std::vector<Rule>& rules() {
 // they skip the regexes.
 bool mayContainPersonalData(const std::string& line) {
   static const char* const kWords[] = {"SSID", "network", "password", "credentials", "Joining", "Join of",
-                                       "Enrolled", "://", "server: ", "server URL: "};
+                                       "Enrolled", "://", "server: ", "server URL: ", "tokens for ", "bad URL: "};
   for (const char* w : kWords)
     if (line.find(w) != std::string::npos) return true;
   if (std::count(line.begin(), line.end(), '.') >= 3) return true;  // an IPv4 address

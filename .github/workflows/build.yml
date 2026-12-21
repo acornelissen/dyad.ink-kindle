@@ -68,6 +68,7 @@ jobs:
           g++ -std=c++17 -Isrc tests/kindle_link_test.cpp -o klk && ./klk
           g++ -std=c++17 -Isrc tests/kindle_kosync_test.cpp -o kko && ./kko
           python3 tests/i18n_overrides_test.py
+          g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o kop && ./kop
 
       - name: Start-up tests under qemu (PW3, PW2, Scribe and Oasis 3 screens)
         # Start the app with a fake screen and storage for each supported
