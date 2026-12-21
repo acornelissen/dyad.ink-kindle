@@ -144,10 +144,12 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `kual/crosspoint/bin/crosspoint-bare.sh` (sets `CPK_BARE=1`,
   `CPK_NETWORK=0`, pauses and restores nothing).
 - When bare, the binary never runs lipc: front light through sysfs
-  (`src/KindleLight.h`, `HalFrontlight.cpp`): brightness = white channel,
-  warmth = amber channel, independent, exponential curves, light off = both
-  0. Oasis 3 (FBInk "Oasis 3"): white `max77796-bl`, amber `lm3697-bl1`
-  (nothing visible below 256: `kAmberFloor`), `lm3697-bl0` zeroed once;
+  (`src/KindleLight.h`, `HalFrontlight.cpp`): brightness = how much light, warmth = a cross-fade
+  between the white and the amber channel (0 = all white, 100 = amber
+  only; `whiteMixLevel`, `amberMixLevel`), light off = both 0. Oasis 3
+  (FBInk "Oasis 3"): white `max77796-bl` (linear), amber `lm3697-bl1`
+  (its chip is exponential; never below `kAmberFloor` 512), `lm3697-bl0`
+  lights nothing and is zeroed once;
   elsewhere the first backlight folder, white only. `CPK_LIGHT_SYSFS` /
   `CPK_LIGHT_WARM_SYSFS` override (only `/sys/class/backlight/<name>` with
   `brightness` and `max_brightness`; only `brightness` is written, never

@@ -46,8 +46,9 @@ static void makeLight(const std::string& dir, long max, const char* start = "77"
 
 // What a light setting writes: the same steps as HalFrontlight.cpp.
 static void apply(const Layout& l, bool on, int brightness, int warmth) {
-  for (const Channel& c : l.white) writeLevel(c, whiteLevel(on ? brightness : 0, c.max));
-  for (const Channel& c : l.warm) writeLevel(c, amberLevel(on ? warmth : 0, c.max));
+  const int b = on ? brightness : 0, w = on && !l.warm.empty() ? warmth : 0;
+  for (const Channel& c : l.white) writeLevel(c, whiteMixLevel(b, w, c.max));
+  for (const Channel& c : l.warm) writeLevel(c, amberMixLevel(b, w, c.max));
 }
 
 int main() {
@@ -65,18 +66,38 @@ int main() {
               whiteLevel(10, 4095), whiteLevel(25, 4095), w34, whiteLevel(50, 4095), w67,
               whiteLevel(75, 4095), whiteLevel(90, 4095));
   expect(w34 == 16 && w67 == 256, "white is exponential (34% = 16, 67% = 256)");
-  expect(amberLevel(0, 2047) == 0, "amber 0% = off");
-  expect(amberLevel(1, 2047) == kAmberFloor && kAmberFloor == 256, "amber 1% = the visible floor, 256");
-  expect(amberLevel(100, 2047) == 2047, "amber 100% = max");
-  expect(amberLevel(-1, 2047) == 0 && amberLevel(101, 2047) == 2047, "amber clamps out-of-range input");
-  bool atFloor = true;
-  for (int p = 1; p <= 100; ++p) atFloor = atFloor && amberLevel(p, 2047) >= kAmberFloor;
-  expect(atFloor, "every non-zero warmth is at or above the floor");
-  std::printf("amber levels: 25%%=%ld 50%%=%ld 75%%=%ld\n", amberLevel(25, 2047),
-              amberLevel(50, 2047), amberLevel(75, 2047));
-  expect(amberLevel(50, 100) == 100 && amberLevel(1, 100) == 100,
+  // Warmth is a cross-fade: it moves a share of the light from white to amber.
+  expect(whiteMixLevel(100, 0, 4095) == 4095 && amberMixLevel(100, 0, 2047) == 0,
+         "warmth 0: all white, amber off");
+  expect(whiteMixLevel(100, 100, 4095) == 0 && amberMixLevel(100, 100, 2047) == 2047,
+         "warmth 100: white off, amber at max");
+  expect(whiteMixLevel(100, 50, 4095) == 2048, "warmth 50: white at half its level");
+  expect(amberMixLevel(100, 50, 2047) == 1861, "warmth 50: amber one halving (max/11 levels) below max");
+  expect(whiteMixLevel(0, 50, 4095) == 0 && amberMixLevel(0, 50, 2047) == 0, "brightness 0: both off");
+  expect(whiteMixLevel(1, 50, 4095) == 1, "white stays on at the lowest brightness while warmth < 100");
+  expect(amberMixLevel(1, 1, 2047) == kAmberFloor && kAmberFloor == 512, "amber never below its floor, 512");
+  expect(whiteMixLevel(100, -3, 4095) == 4095 && whiteMixLevel(100, 250, 4095) == 0 &&
+             amberMixLevel(250, 250, 2047) == 2047 && amberMixLevel(100, -3, 2047) == 0,
+         "mix clamps out-of-range input");
+  bool whiteFalls = true, amberRises = true, amberWithBright = true, inRange = true;
+  for (int b2 = 1; b2 <= 100; ++b2)
+    for (int w = 1; w <= 100; ++w) {
+      whiteFalls = whiteFalls && whiteMixLevel(b2, w, 4095) <= whiteMixLevel(b2, w - 1, 4095);
+      if (w > 1) amberRises = amberRises && amberMixLevel(b2, w, 2047) >= amberMixLevel(b2, w - 1, 2047);
+      if (b2 > 1) amberWithBright = amberWithBright && amberMixLevel(b2, w, 2047) >= amberMixLevel(b2 - 1, w, 2047);
+      const long a = amberMixLevel(b2, w, 2047);
+      inRange = inRange && a >= kAmberFloor && a <= 2047;
+    }
+  expect(whiteFalls, "white never rises as warmth rises");
+  expect(amberRises, "amber never falls as warmth rises");
+  expect(amberWithBright, "amber never falls as brightness rises");
+  expect(inRange, "every lit amber level is between the floor and max");
+  std::printf("amber at brightness 100: warmth 10%%=%ld 25%%=%ld 50%%=%ld 75%%=%ld; at brightness 50, warmth 50%%=%ld\n",
+              amberMixLevel(100, 10, 2047), amberMixLevel(100, 25, 2047), amberMixLevel(100, 50, 2047),
+              amberMixLevel(100, 75, 2047), amberMixLevel(50, 50, 2047));
+  expect(amberMixLevel(50, 50, 100) == 100 && amberMixLevel(1, 1, 100) == 100,
          "amber on a channel whose max is below the floor: max");
-  expect(whiteLevel(50, 0) == 0 && amberLevel(50, 0) == 0, "no max: 0");
+  expect(whiteMixLevel(50, 50, 0) == 0 && amberMixLevel(50, 50, 0) == 0, "no max: 0");
 
   // Fake /sys/class/backlight with the Oasis 3's folders.
   const char* tmp = std::getenv("TMPDIR");
@@ -144,11 +165,11 @@ int main() {
   apply(l, true, 100, 0);
   expect(levels() == "4095/0", "white only (warmth 0)");
   apply(l, true, 0, 100);
-  expect(levels() == "0/2047", "amber only (brightness 0)");
-  apply(l, true, 67, 1);
-  expect(levels() == "256/256", "mix: white 67% + amber 1%");
-  apply(l, true, 1, 100);
-  expect(levels() == "1/2047", "mix: white 1% + amber 100%");
+  expect(levels() == "0/0", "brightness 0: both 0 whatever the warmth");
+  apply(l, true, 100, 100);
+  expect(levels() == "0/2047", "amber only (warmth 100)");
+  apply(l, true, 100, 50);
+  expect(levels() == "2048/1861", "mix: brightness 100, warmth 50");
   apply(l, false, 1, 100);
   expect(levels() == "0/0", "light off again: both 0");
   expect(readText(root + "lm3697-bl0/brightness") == "77", "bl0 untouched by settings");

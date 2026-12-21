@@ -59,27 +59,29 @@ const kindle_light::Layout& sysfsLayout() {
 
 bool sysfsHasWarm() { return kindle_system::bare() && sysfsWritable() && !sysfsLayout().warm.empty(); }
 
-void writeChannels(const std::vector<kindle_light::Channel>& channels, long (*level)(int, long),
-                   int percent) {
+void writeChannels(const std::vector<kindle_light::Channel>& channels, long (*level)(int, int, long),
+                   int brightness, int warmth) {
   for (const auto& c : channels)
-    if (!kindle_light::writeLevel(c, level(percent, c.max)))
+    if (!kindle_light::writeLevel(c, level(brightness, warmth, c.max)))
       std::cerr << "[kindle] cannot write " << c.dir << "/brightness" << std::endl;
 }
 
+// Brightness and warmth together decide both channels (a cross-fade), so
+// both are written when either changes. No amber channel: warmth is ignored.
 void applySysfsFrontlight(bool on, uint8_t percent, uint8_t warmPercent) {
   if (!sysfsWritable())
     return;
-  static int lastWhite = -1, lastWarm = -1;
-  const int white = on ? percent : 0;
-  const int warm = on ? warmPercent : 0;
+  static int lastBright = -1, lastWarm = -1;
   const kindle_light::Layout& layout = sysfsLayout();
-  if (white != lastWhite)
-    writeChannels(layout.white, kindle_light::whiteLevel, white);
-  if (warm != lastWarm)
-    writeChannels(layout.warm, kindle_light::amberLevel, warm);
-  if ((white != lastWhite || warm != lastWarm) && std::getenv("CPK_DEBUG_TOUCH"))
-    std::cerr << "[kindle] front light: white " << white << "%, amber " << warm << "%" << std::endl;
-  lastWhite = white;
+  const int bright = on ? percent : 0;
+  const int warm = on && !layout.warm.empty() ? warmPercent : 0;
+  if (bright == lastBright && warm == lastWarm)
+    return;
+  writeChannels(layout.white, kindle_light::whiteMixLevel, bright, warm);
+  writeChannels(layout.warm, kindle_light::amberMixLevel, bright, warm);
+  if (std::getenv("CPK_DEBUG_TOUCH"))
+    std::cerr << "[kindle] front light: brightness " << bright << "%, warmth " << warm << "%" << std::endl;
+  lastBright = bright;
   lastWarm = warm;
 }
 
