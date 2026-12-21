@@ -156,6 +156,12 @@ A summary of everything changed on top of CrossPoint and its simulator.
   first): CrossPoint shows a last screen and exits with status 12, which the
   launcher passes on. The caller is meant to offer the storage to a computer
   over USB and restart the Kindle on eject; CrossPoint does nothing with USB.
+  With `CPK_KINDLE_RESTART=1` in the environment (never from `crosspoint.conf`),
+  Settings → System also shows **Restart Kindle** below Restart (asks first:
+  "Restart the Kindle?"): CrossPoint shows "Restarting the Kindle…" and exits
+  with status 13, which the launcher passes on. The caller is meant to shut the
+  Kindle down cleanly and reboot it into CrossPoint; CrossPoint reboots nothing
+  itself. Restart (status 11, through the launcher) is unchanged.
 - Battery, on a bare system (no Amazon power daemon to do it): every 30 s,
   after every wake and while on the sleep screen, CrossPoint reads the
   battery. At 10% or less with no charger it shows "Battery low: N%.
@@ -270,7 +276,7 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | Long press | Select text (copy, dictionary), as in stock CrossPoint |
 | Two-finger tap | Home |
 | Power button, or close the cover | Sleep. Press again, or open the cover, to wake |
-| Home → Exit CrossPoint… | Leave CrossPoint (asks first). Bare system: Settings → System → Restart (and Home → USB transfer with `CPK_USB_TRANSFER=1`), Settings → System → Maintenance → Boot stock Kindle |
+| Home → Exit CrossPoint… | Leave CrossPoint (asks first). Bare system: Settings → System → Restart (and Restart Kindle with `CPK_KINDLE_RESTART=1`; Home → USB transfer with `CPK_USB_TRANSFER=1`), Settings → System → Maintenance → Boot stock Kindle |
 
 If something goes badly wrong, holding the power button for 20–40 seconds
 restarts the Kindle.

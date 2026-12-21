@@ -43,7 +43,7 @@ flags. It compiles from `build/fw`, a hard-link mirror of the firmware in
 which only `SOURCE_PATCHES` files are edited copies (headers included); the
 firmware checkout is never modified. Each patch carries its reason. They
 cover: board tag; Home menu "Exit CrossPoint..." (with confirmation; none when bare,
-which has Home > "USB transfer" with its icon instead, `LyraTheme.cpp`); Settings > System "Restart" and "Maintenance" (bare only,
+which has Home > "USB transfer" with its icon instead, `LyraTheme.cpp`); Settings > System "Restart", "Restart Kindle" (also needs `CPK_KINDLE_RESTART=1`) and "Maintenance" (bare only,
 `SettingsActivity.h/.cpp`, opening `src/KindleMaintenanceActivity.cpp`); one-time
 Kindle steps after settings load and the idle wait (`main.cpp`); reader touch
 zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
@@ -134,7 +134,10 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   the variable Restart re-executes the binary as before), 10 = "Boot stock Kindle"
   (bare, `kindle_system::kBootStockExitStatus`; `crosspoint-bare.sh`
   passes it on as its own), 12 = Home > "USB transfer" (bare,
-  `kUsbTransferExitStatus`, passed on the same way). Startup failures exit so the launcher
+  `kUsbTransferExitStatus`, passed on the same way), 13 = Settings > System >
+  "Restart Kindle" (bare, only with `CPK_KINDLE_RESTART=1`, environment only;
+  `kKindleRestartExitStatus`, passed on the same way: the caller shuts the
+  Kindle down cleanly and reboots it; CrossPoint reboots nothing). Startup failures exit so the launcher
   restores the Kindle UI. Never leave the user on a frozen screen: the
   launcher's start-up watchdog (`CPK_START_TIMEOUT`, 45 s) waits for the
   `[kindle] first frame shown` log line and otherwise kills CrossPoint and
@@ -226,7 +229,13 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `kindleUsbTransfer()`) confirms, draws its last frame
   (`KindleUsbTransfer.cpp`), freezes it and exits 12 the same way;
   `offBeforeLeaving("usb transfer")` (and `kindle_link::downBeforeLeaving`)
-  runs at the end of `simulator_main.cpp`.
+  runs at the end of `simulator_main.cpp`. Settings > System > "Restart Kindle"
+  (below "Restart", above "Maintenance"; only with `CPK_KINDLE_RESTART=1` in
+  the environment, refused from crosspoint.conf by both launchers;
+  `kindleRestartKindle()`) confirms ("Restart the Kindle?"), draws
+  "Restarting the Kindle…" (`KindleRestartKindle.cpp`), freezes it and exits
+  13 the same way, with the same `downBeforeLeaving`/`offBeforeLeaving`
+  ("kindle restart") first; `crosspoint-bare.sh` logs one line and passes 13 on.
   The caller offers the storage over USB; CrossPoint does nothing with USB.
 - Maintenance access (bare; `src/KindleMaint.h` contract and checks,
   `KindleMaintAccess.cpp` state): the first row of Settings > System >

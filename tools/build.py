@@ -162,11 +162,15 @@ SOURCE_PATCHES = {
          "      }\n"
          "    }\n"),
     ],
-    # Bare system only: "Restart" and "Maintenance" as the last rows of
-    # Settings > System (SettingsSection::General, after About; kept off
-    # Home). "Restart" asks first ("Restart CrossPoint?"), then
+    # Bare system only: "Restart", "Restart Kindle" and "Maintenance" as the
+    # last rows of Settings > System (SettingsSection::General, after About;
+    # kept off Home). "Restart" asks first ("Restart CrossPoint?"), then
     # kindleRequestRestart(): the process exits as on an exit and starts
-    # again. "Maintenance" opens
+    # again. "Restart Kindle" (only with CPK_KINDLE_RESTART=1 in the
+    # environment) asks first ("Restart the Kindle?"), draws a last frame
+    # (src/KindleRestartKindle.cpp) and exits with status 13,
+    # kindle_system::kKindleRestartExitStatus; the system that started it
+    # shuts the Kindle down and reboots it. "Maintenance" opens
     # src/KindleMaintenanceActivity.cpp: "Maintenance access" (Wi-Fi + SSH
     # through the CPK_MAINT_CMD helper, shown only when one is set and
     # trusted) and "Boot stock Kindle" (after a confirmation, a full-screen
@@ -175,16 +179,18 @@ SOURCE_PATCHES = {
     # Amazon's software; CrossPoint itself never reboots the device).
     "src/activities/settings/SettingsActivity.h": [
         ("  ControlsTouch,\n  About,\n};\n",
-         "  ControlsTouch,\n  About,\n  KindleRestart,      // Kindle (tools/build.py)\n  KindleMaintenance,  // Kindle (tools/build.py)\n};\n"),
+         "  ControlsTouch,\n  About,\n  KindleRestart,      // Kindle (tools/build.py)\n  KindleRestartKindle,  // Kindle (tools/build.py)\n  KindleMaintenance,  // Kindle (tools/build.py)\n};\n"),
     ],
     "src/activities/settings/SettingsActivity.cpp": [
         ('#include "fontIds.h"\n',
          '#include "fontIds.h"\n#include "KindleMaintenanceActivity.h"\n'
          '#include "activities/util/ConfirmationActivity.h"\n'
          '\nbool kindleBare();  // Kindle HAL: no Amazon framework\n'
-         'void kindleRequestRestart();  // Kindle HAL, bare system only\n'),
+         'void kindleRequestRestart();  // Kindle HAL, bare system only\n'
+         'bool kindleRestartKindle();   // Kindle HAL: bare and CPK_KINDLE_RESTART=1\n'
+         'void kindleShowKindleRestartAndExit(GfxRenderer&);  // src/KindleRestartKindle.cpp\n'),
         ("constexpr size_t EXTRA_ROWS_PER_SECTION = 6;\n",
-         "constexpr size_t EXTRA_ROWS_PER_SECTION = 8;  // Kindle: + Restart, Maintenance\n"),
+         "constexpr size_t EXTRA_ROWS_PER_SECTION = 9;  // Kindle: + Restart, Restart Kindle, Maintenance\n"),
         # Bare: the firmware's own Wi-Fi controls go (Settings > "Wi-Fi" is
         # the port's, SettingsListActivity below), and so do the update rows
         # (no OTA or SD firmware update on a Kindle).
@@ -196,13 +202,17 @@ SOURCE_PATCHES = {
          "  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n"
          "  if (kindleBare()) {\n"
          "    addAction(SettingsSection::General, StrId::STR_NONE_OPT, SettingAction::KindleRestart);\n"
+         "    if (kindleRestartKindle()) {\n"
+         "      addAction(SettingsSection::General, StrId::STR_NONE_OPT, SettingAction::KindleRestartKindle);\n"
+         "    }\n"
          "    addAction(SettingsSection::General, StrId::STR_NONE_OPT, SettingAction::KindleMaintenance);\n"
          "  }\n"
          "  rebuildRowItems();\n"),
         ("    item.label = I18N.get(settings[i].nameId);\n",
-         "    item.label = settings[i].action == SettingAction::KindleRestart       ? \"Restart\"\n"
-         "                 : settings[i].action == SettingAction::KindleMaintenance ? \"Maintenance\"\n"
-         "                                                                          : I18N.get(settings[i].nameId);\n"),
+         "    item.label = settings[i].action == SettingAction::KindleRestart         ? \"Restart\"\n"
+         "                 : settings[i].action == SettingAction::KindleRestartKindle ? \"Restart Kindle\"\n"
+         "                 : settings[i].action == SettingAction::KindleMaintenance   ? \"Maintenance\"\n"
+         "                                                                            : I18N.get(settings[i].nameId);\n"),
         ("      case SettingAction::About:\n",
          "      case SettingAction::KindleRestart: {\n"
          "        // Same confirmation and action the bare Home > Restart row had.\n"
@@ -214,6 +224,19 @@ SOURCE_PATCHES = {
          "        startActivityForResult(std::move(confirm), [](const ActivityResult& result) {\n"
          "          if (result.isCancelled) return;\n"
          "          kindleRequestRestart();\n"
+         "        });\n"
+         "        break;\n"
+         "      }\n"
+         "      case SettingAction::KindleRestartKindle: {\n"
+         "        // Bare with CPK_KINDLE_RESTART=1 only; the caller handles exit status 13.\n"
+         "        auto confirm = makeUniqueNoThrow<ConfirmationActivity>(\n"
+         '            renderer, mappedInput, "Restart the Kindle?",\n'
+         '            "The Kindle restarts and comes back to CrossPoint. This takes about a minute.",\n'
+         '            "Cancel", "Restart");\n'
+         "        if (!confirm) break;\n"
+         "        startActivityForResult(std::move(confirm), [this](const ActivityResult& result) {\n"
+         "          if (result.isCancelled) return;\n"
+         "          kindleShowKindleRestartAndExit(renderer);\n"
          "        });\n"
          "        break;\n"
          "      }\n"

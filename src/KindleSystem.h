@@ -60,6 +60,12 @@ constexpr int kRestartExitStatus = 11;
 // computer ejects it. CrossPoint itself does nothing with USB.
 constexpr int kUsbTransferExitStatus = 12;
 
+// Exit status of Settings > System > "Restart Kindle" (bare only, and only
+// with CPK_KINDLE_RESTART=1 in the environment): the launcher passes it on;
+// the system that started it shuts the Kindle down cleanly and reboots it
+// into CrossPoint. CrossPoint itself reboots nothing.
+constexpr int kKindleRestartExitStatus = 13;
+
 // Boolean switch value: null or empty = fallback, 1/y/t = on, else off.
 inline bool switchOn(const char* v, bool fallback) {
   if (!v || !*v) return fallback;

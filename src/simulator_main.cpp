@@ -31,6 +31,7 @@ extern std::atomic<bool> kindleScreensaverUp;  // HalGPIO.cpp
 extern std::atomic<unsigned> kindleScreensaverRaised;  // HalGPIO.cpp
 extern std::atomic<bool> kindleRestartRequested;  // HalGPIO.cpp (Settings > System > Restart)
 extern std::atomic<bool> kindleUsbTransferRequested;  // HalGPIO.cpp (Home > USB transfer)
+extern std::atomic<bool> kindleKindleRestartRequested;  // HalGPIO.cpp (Settings > System > Restart Kindle)
 
 namespace {
 volatile sig_atomic_t redrawRequested = 0;
@@ -94,12 +95,12 @@ int main(int argc, char **argv) {
   // be refused while Maintenance access changes anyway).
   kindle_wifi::stopHelper("leaving");
   // Bare: the reader's own Wi-Fi link goes down too (KindleLink.h).
-  kindle_link::downBeforeLeaving(kindleRestartRequested.load()       ? "restart"
-                                 : kindleUsbTransferRequested.load() ? "usb transfer"
-                                                                     : "exit");
-  kindle_maint::offBeforeLeaving(kindleRestartRequested.load()       ? "restart"
-                                 : kindleUsbTransferRequested.load() ? "usb transfer"
-                                                                     : "exit");
+  const char* leavingBecause = kindleRestartRequested.load()          ? "restart"
+                               : kindleUsbTransferRequested.load()    ? "usb transfer"
+                               : kindleKindleRestartRequested.load() ? "kindle restart"
+                                                                      : "exit";
+  kindle_link::downBeforeLeaving(leavingBecause);
+  kindle_maint::offBeforeLeaving(leavingBecause);
   kindle_input::end();
   // Settings > System > Restart (bare system): start again as a fresh process, the same
   // way the launcher started this one (no wake markers; see SimulatorLifecycle).

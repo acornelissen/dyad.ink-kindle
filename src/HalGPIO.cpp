@@ -17,7 +17,8 @@
 //     (KindleBatteryWatch.cpp; the frame loop's check is in simulator_main);
 //   - hooks the patched firmware calls: kindleSetActivity, kindleRequestExit,
 //     and on a bare system kindleBare, kindleRequestRestart,
-//     kindleRequestBootStock, kindleUsbTransfer, kindleRequestUsbTransfer.
+//     kindleRequestBootStock, kindleUsbTransfer, kindleRequestUsbTransfer,
+//     kindleRestartKindle, kindleRequestKindleRestart.
 // The simulator's scripted input (CROSSPOINT_SIM_INPUT_SCRIPT) is kept for
 // tests run under qemu.
 
@@ -845,6 +846,29 @@ void kindleRequestUsbTransfer() {
   kindleUsbTransferRequested.store(true);
   kindleFreezeScreen();
   SimulatorLifecycle::setExitCode(kindle_system::kUsbTransferExitStatus);
+  quitRequested.store(true);
+}
+
+// Settings > System > "Restart Kindle" (bare, CPK_KINDLE_RESTART=1 in the
+// environment only, never crosspoint.conf): shown only then. The launcher's
+// caller handles exit status kKindleRestartExitStatus by shutting the Kindle
+// down cleanly and rebooting it into CrossPoint; CrossPoint reboots nothing.
+bool kindleRestartKindle() {
+  if (!kindle_system::bare()) return false;
+  const char* v = std::getenv("CPK_KINDLE_RESTART");
+  return v && std::strcmp(v, "1") == 0;
+}
+
+// Like kindleRequestBootStock: the caller has drawn the last frame while
+// holding the render lock; no later frame replaces it. simulator_main.cpp
+// turns the link and Maintenance access off ("kindle restart") first.
+std::atomic<bool> kindleKindleRestartRequested{false};
+void kindleRequestKindleRestart() {
+  std::fprintf(stderr, "[kindle] Kindle restart requested from the menu (exit status %d)\n",
+               kindle_system::kKindleRestartExitStatus);
+  kindleKindleRestartRequested.store(true);
+  kindleFreezeScreen();
+  SimulatorLifecycle::setExitCode(kindle_system::kKindleRestartExitStatus);
   quitRequested.store(true);
 }
 
