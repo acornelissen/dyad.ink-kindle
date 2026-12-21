@@ -8,6 +8,8 @@
 //     (kindleSleepUntilWake);
 //   - the idle main-loop wait (kindleIdleWait) and the power log hooks;
 //   - bare Oasis 3: the 180-degree auto flip (setUpAutoFlip, pollAutoFlip);
+//   - bare: Maintenance access runs in the background (kindle_maint::poll)
+//     and is turned off before every sleep (startDeepSleep);
 //   - hooks the patched firmware calls: kindleSetActivity, kindleRequestExit,
 //     and on a bare system kindleBare, kindleRequestRestart,
 //     kindleRequestBootStock.
@@ -21,6 +23,7 @@
 #include "KindleCoverGpio.h"
 #include "KindleFlip.h"
 #include "KindleInput.h"
+#include "KindleMaintAccess.h"
 #include "KindleNet.h"
 #include "KindlePowerLog.h"
 #include "KindleScreen.h"
@@ -787,7 +790,7 @@ void kindleRequestExit() {
 }
 
 // Bare system (no Amazon framework): the patched Home menu offers Restart
-// instead of Exit, and Settings > System offers "Boot stock Kindle".
+// instead of Exit, and Settings > System > Maintenance offers "Boot stock Kindle".
 bool kindleBare() { return kindle_system::bare(); }
 
 // Home > Restart (bare): leave the frame loop like an exit, then the process
@@ -799,7 +802,7 @@ void kindleRequestRestart() {
   quitRequested.store(true);
 }
 
-// Settings > System > "Boot stock Kindle" (bare): exit like Exit, with status
+// Settings > System > Maintenance > "Boot stock Kindle" (bare): exit like Exit, with status
 // kBootStockExitStatus. The caller has drawn a last message while holding the
 // render lock; no later frame replaces it.
 void kindleFreezeScreen();  // HalDisplay.cpp
@@ -1295,6 +1298,7 @@ void HalGPIO::update() {
   }
   pollCover();
   pollKindleScreensaver();
+  kindle_maint::poll();  // bare: Maintenance access helper
   kindlePowerLogTick();
   processSyntheticEvents();
   updateTouchHold();
@@ -2101,6 +2105,9 @@ static void pollCover() {
 
 void HalGPIO::startDeepSleep() {
   clearButtonState();
+  // Bare: Wi-Fi and SSH never stay up across a sleep (nor after the wake
+  // restart, which starts with access off).
+  kindle_maint::offBeforeLeaving("sleep");
   if (std::getenv("CPK_FAKE_FB") && !std::getenv("CPK_TEST_SLEEP")) {
     // PC test runs have no powerd: behave like the old exit.
     std::fprintf(stderr, "[kindle] sleep requested (test run); exiting\n");

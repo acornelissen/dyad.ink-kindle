@@ -6,13 +6,13 @@
 #
 # Run it from a shell, in the foreground:  sh crosspoint-bare.sh
 # Home > Restart starts CrossPoint again (same process). Leave it with
-# Settings > System > "Boot stock Kindle" (exit status 10, passed on as this
-# script's own: the caller decides what to boot) or Ctrl-C.
+# Settings > System > Maintenance > "Boot stock Kindle" (exit status 10,
+# passed on as this script's own: the caller decides what to boot) or Ctrl-C.
 #
 # Settings: environment variables, or NAME=value lines in crosspoint.conf
 # next to bin/ (the variables below; see crosspoint.conf for the rest).
-# CPK_NETWORK, CPK_SUSPEND_CMD, CPK_COVER_GPIO, CPK_COVER_GPIO_CLOSED,
-# CPK_AUTO_FLIP, the test hooks, CPK_COVER_KEEP and CPK_AUTO_FLIP_STATE
+# CPK_NETWORK, CPK_SUSPEND_CMD, CPK_MAINT_CMD, CPK_COVER_GPIO,
+# CPK_COVER_GPIO_CLOSED, CPK_AUTO_FLIP, the test hooks, CPK_COVER_KEEP and CPK_AUTO_FLIP_STATE
 # (internal: passed from CrossPoint to itself across its restarts) are only
 # taken from the environment.
 #   CROSSPOINT_SIM_SD  folder CrossPoint treats as its SD card (default /mnt/us)
@@ -27,6 +27,16 @@
 #                      it, without a shell or arguments, for each sleep; on
 #                      any other exit it keeps the sleep screen up instead.
 #                      Unset (default): see CPK_SUSPEND.
+#   CPK_MAINT_CMD      absolute path of a root-owned helper that turns Wi-Fi
+#                      and an SSH server on and off (Settings > System >
+#                      Maintenance > "Maintenance access"). CrossPoint runs it
+#                      without a shell as `<cmd> on|off|status` and turns it
+#                      off before every sleep, restart and exit. Unset: this
+#                      script sets it to bin/maint.sh when that file is a
+#                      regular file owned by root, executable and writable by
+#                      no one else (never true on the FAT drive); CrossPoint
+#                      checks the same before every run. Unset and no
+#                      trusted bin/maint.sh: the row is not shown.
 #   CPK_SUSPEND        1 = sleep writes "mem" to /sys/power/state itself
 #                      (Wi-Fi must already be down); default 0: the sleep
 #                      screen stays up, the CPU idles
@@ -69,14 +79,34 @@ if [ -f "$CONF" ]; then
             *[!A-Za-z0-9_]*) continue ;;
             # Not from a file: turning the network on, the test hooks that
             # redirect writes, the suspend program (run as root) and the
-            # cover's GPIO line (exported as root) and the auto flip take a
-            # deliberate environment variable.
-            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE) continue ;;
+            # cover's GPIO line (exported as root), the maintenance helper
+            # (run as root) and the auto flip take a deliberate environment
+            # variable.
+            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE) continue ;;
             CPK_*|CROSSPOINT_*) ;;
             *) continue ;;
         esac
         eval "[ -n \"\${$name+set}\" ]" || export "$line"
     done < "$CONF"
+fi
+
+# Maintenance access helper: by default bin/maint.sh, but only if it is as
+# trusted as this script's own install (a root-owned file nobody else can
+# write; on the FAT drive every file reads -rwxrwxrwx, so never there).
+# Same rule as kindle_maint::trusted() in src/KindleMaint.h.
+maint_trusted() {
+    case "$1" in /*) ;; *) return 1 ;; esac
+    [ -f "$1" ] && [ ! -L "$1" ] || return 1
+    # shellcheck disable=SC2046
+    set -f; set -- $(ls -ln "$1" 2>/dev/null); set +f
+    [ "$3" = 0 ] || return 1
+    case "$1" in
+        -[r-][w-]x[r-]-[x-][r-]-[x-] | -[r-][w-]x[r-]-[x-][r-]-[x-][.+]) return 0 ;;
+    esac
+    return 1
+}
+if [ -z "${CPK_MAINT_CMD:-}" ] && maint_trusted "$BIN_DIR/maint.sh"; then
+    export CPK_MAINT_CMD="$BIN_DIR/maint.sh"
 fi
 
 export CPK_BARE=1

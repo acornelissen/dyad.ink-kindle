@@ -32,6 +32,7 @@ g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o /tmp/kst && /tmp/kst
 g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o /tmp/klt && /tmp/klt
 g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o /tmp/kcg && /tmp/kcg
 g++ -std=c++17 -Isrc tests/kindle_flip_test.cpp -o /tmp/kfl && /tmp/kfl
+g++ -std=c++17 -Isrc tests/kindle_maint_test.cpp -o /tmp/kma && /tmp/kma
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -39,8 +40,8 @@ flags. It compiles from `build/fw`, a hard-link mirror of the firmware in
 which only `SOURCE_PATCHES` files are edited copies (headers included); the
 firmware checkout is never modified. Each patch carries its reason. They
 cover: board tag; Home menu "Exit CrossPoint..." (with confirmation; "Restart"
-when bare); Settings > System "Boot stock Kindle" (bare only,
-`SettingsActivity.h/.cpp`); one-time
+when bare); Settings > System "Maintenance" (bare only,
+`SettingsActivity.h/.cpp`, opening `src/KindleMaintenanceActivity.cpp`); one-time
 Kindle steps after settings load and the idle wait (`main.cpp`); reader touch
 zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
 (`ActivityManager.cpp`); hidden Kindle/jailbreak folders (`LibraryBuilder.cpp`,
@@ -193,12 +194,30 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   same environment, minus the wake markers: no `CROSSPOINT_SIM_WAKE_REASON`,
   no `CPK_JUST_WOKE`, no `CPK_COVER_KEEP`, so a cold start with no 3 s
   power-press ignore; test scripts move to their `_AFTER_WAKE` values as on
-  the wake restart). Settings > System, last row after About: "Boot stock
+  the wake restart). Settings > System, last row after About: "Maintenance"
+  (`src/KindleMaintenanceActivity.cpp`, a port file built on the firmware's
+  `UiListActivity`), whose last row is "Boot stock
   Kindle" ("The Kindle restarts into Amazon's software."); on confirm it
   draws "Restarting into the stock Kindle…" under the render lock,
   `kindleRequestBootStock()` freezes the panel (`kindleFreezeScreen`, so the
   menu's repaint never shows) and exits with status 10. CrossPoint never
   reboots the device; the launcher logs one line and exits 10 too.
+- Maintenance access (bare; `src/KindleMaint.h` contract and checks,
+  `KindleMaintAccess.cpp` state): the first row of Settings > System >
+  Maintenance, shown only when `CPK_MAINT_CMD` names a trusted helper
+  (absolute; lstat: regular file, uid 0, not group/world-writable, owner-x,
+  no set-id; checked again before every run). Environment only: both
+  launchers refuse it from crosspoint.conf; `crosspoint-bare.sh` defaults it
+  to `bin/maint.sh` when that passes the same rule (`ls -ln`). Run as
+  `<cmd> on|off` (fork + execve, no shell, own process group, stdin and
+  stderr /dev/null, env PATH only); first stdout line `on <addr> <port>` |
+  `off` | `error <reason>`, strictly parsed (128 bytes, then plain
+  "failed"). `on` runs in the background, polled from `HalGPIO::update()`,
+  killed (whole group) at 90 s, then `off`; `off` 20 s. State in memory
+  only (off at start); `offBeforeLeaving()` runs `off` before every sleep
+  (`startDeepSleep`) and at the end of `simulator_main.cpp` (Exit, Restart,
+  Boot stock Kindle, signals). The address is shown on screen only; log
+  lines carry the state and a scrubbed reason.
 - Network features (`kindle_net::networkAllowed()`, `CPK_NETWORK`; default
   on under the framework, off when bare) gate `WiFi.begin/softAP`,
   `WebServer`/`WebSocketsServer::begin`, mDNS, `NetworkClient::connect` and

@@ -44,7 +44,7 @@ inline bool bare() {
   return on;
 }
 
-// Exit status of Settings > System > "Boot stock Kindle" (bare only): the
+// Exit status of Settings > System > Maintenance > "Boot stock Kindle" (bare only): the
 // launcher (bin/crosspoint-bare.sh) passes it on; what happens next is up to
 // the system that started it. Startup failures use 3 and 4.
 constexpr int kBootStockExitStatus = 10;

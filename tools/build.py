@@ -106,50 +106,39 @@ SOURCE_PATCHES = {
          '  menuItems.push_back(kindleBare() ? "Restart" : "Exit CrossPoint...");\n'
          "  menuIcons.push_back(None);\n"),
     ],
-    # Bare system only: "Boot stock Kindle" as the last row of Settings >
-    # System (SettingsSection::General, after About; kept off Home). After a
-    # confirmation it shows a full-screen message and exits with status 10
-    # (kindle_system::kBootStockExitStatus); bin/crosspoint-bare.sh passes it
-    # on and whatever started it boots Amazon's software. CrossPoint itself
-    # never reboots the device.
+    # Bare system only: "Maintenance" as the last row of Settings > System
+    # (SettingsSection::General, after About; kept off Home). It opens
+    # src/KindleMaintenanceActivity.cpp: "Maintenance access" (Wi-Fi + SSH
+    # through the CPK_MAINT_CMD helper, shown only when one is set and
+    # trusted) and "Boot stock Kindle" (after a confirmation, a full-screen
+    # message and exit status 10, kindle_system::kBootStockExitStatus;
+    # bin/crosspoint-bare.sh passes it on and whatever started it boots
+    # Amazon's software; CrossPoint itself never reboots the device).
     "src/activities/settings/SettingsActivity.h": [
         ("  ControlsTouch,\n  About,\n};\n",
-         "  ControlsTouch,\n  About,\n  KindleBootStock,  // Kindle (tools/build.py)\n};\n"),
+         "  ControlsTouch,\n  About,\n  KindleMaintenance,  // Kindle (tools/build.py)\n};\n"),
     ],
     "src/activities/settings/SettingsActivity.cpp": [
         ('#include "fontIds.h"\n',
-         '#include "fontIds.h"\n#include "activities/util/ConfirmationActivity.h"\n'
-         '\nbool kindleBare();              // Kindle HAL: no Amazon framework\n'
-         'void kindleRequestBootStock();  // Kindle HAL: exit with status 10\n'),
+         '#include "fontIds.h"\n#include "KindleMaintenanceActivity.h"\n'
+         '\nbool kindleBare();  // Kindle HAL: no Amazon framework\n'),
         ("constexpr size_t EXTRA_ROWS_PER_SECTION = 6;\n",
-         "constexpr size_t EXTRA_ROWS_PER_SECTION = 7;  // Kindle: + Boot stock Kindle\n"),
+         "constexpr size_t EXTRA_ROWS_PER_SECTION = 7;  // Kindle: + Maintenance\n"),
         ("  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n  rebuildRowItems();\n",
          "  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n"
-         "  if (kindleBare()) addAction(SettingsSection::General, StrId::STR_NONE_OPT, SettingAction::KindleBootStock);\n"
+         "  if (kindleBare()) addAction(SettingsSection::General, StrId::STR_NONE_OPT, SettingAction::KindleMaintenance);\n"
          "  rebuildRowItems();\n"),
         ("    item.label = I18N.get(settings[i].nameId);\n",
-         "    item.label = settings[i].action == SettingAction::KindleBootStock ? \"Boot stock Kindle\"\n"
-         "                                                                     : I18N.get(settings[i].nameId);\n"),
+         "    item.label = settings[i].action == SettingAction::KindleMaintenance ? \"Maintenance\"\n"
+         "                                                                       : I18N.get(settings[i].nameId);\n"),
         ("      case SettingAction::About:\n",
-         "      case SettingAction::KindleBootStock: {\n"
-         "        auto confirm = makeUniqueNoThrow<ConfirmationActivity>(\n"
-         '            renderer, mappedInput, "Boot stock Kindle?", "The Kindle restarts into Amazon\'s software.",\n'
-         '            "Cancel", "Restart");\n'
-         "        if (!confirm) break;\n"
-         "        startActivityForResult(std::move(confirm), [this](const ActivityResult& result) {\n"
-         "          if (result.isCancelled) return;\n"
-         "          // Drawn under the render lock; kindleRequestBootStock() freezes the\n"
-         "          // panel before it is released, so the menu never repaints over it.\n"
-         "          RenderLock lock;\n"
-         "          const int top = (renderer.getScreenHeight() - renderer.getLineHeight(UI_10_FONT_ID)) / 2;\n"
-         "          renderer.clearScreen();\n"
-         '          renderer.drawCenteredText(UI_10_FONT_ID, top, "Restarting into the stock Kindle\u2026", true,\n'
-         "                                    EpdFontFamily::BOLD);\n"
-         "          renderer.displayBuffer(HalDisplay::FULL_REFRESH);\n"
-         "          kindleRequestBootStock();\n"
-         "        });\n"
+         "      case SettingAction::KindleMaintenance:\n"
+         "        if (auto activity = makeUniqueNoThrow<KindleMaintenanceActivity>(renderer, mappedInput)) {\n"
+         "          startActivityForResult(std::move(activity), nullptr);\n"
+         "        } else {\n"
+         '          LOG_ERR("SETTINGS", "OOM: KindleMaintenanceActivity");\n'
+         "        }\n"
          "        break;\n"
-         "      }\n"
          "      case SettingAction::About:\n"),
     ],
     # Kindle one-time steps (tap page-turn defaults, Library re-index; see

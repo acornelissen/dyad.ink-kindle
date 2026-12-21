@@ -146,8 +146,8 @@ A summary of everything changed on top of CrossPoint and its simulator.
   `/sys/power/state` itself.
 - Leaving, on a bare system: there is no Kindle UI to go back to, so Home's
   last row is **Restart** (asks first): CrossPoint closes as on an exit and
-  starts again as a fresh process. Settings → System → **Boot stock Kindle**
-  (last row, asks first) shows "Restarting into the stock Kindle…" and exits
+  starts again as a fresh process. Settings → System → Maintenance → **Boot stock Kindle**
+  (asks first) shows "Restarting into the stock Kindle…" and exits
   with status 10, which `crosspoint-bare.sh` passes on as its own; what
   happens next is up to whatever started it. CrossPoint does not reboot the
   device itself.
@@ -233,7 +233,7 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | Long press | Select text (copy, dictionary), as in stock CrossPoint |
 | Two-finger tap | Home |
 | Power button, or close the cover | Sleep. Press again, or open the cover, to wake |
-| Home → Exit CrossPoint… | Leave CrossPoint (asks first). Bare system: Home → Restart, Settings → System → Boot stock Kindle |
+| Home → Exit CrossPoint… | Leave CrossPoint (asks first). Bare system: Home → Restart, Settings → System → Maintenance → Boot stock Kindle |
 
 If something goes badly wrong, holding the power button for 20–40 seconds
 restarts the Kindle.
@@ -466,6 +466,13 @@ To release by hand instead: build, run `tools/package.sh`, and attach
 
   ```sh
   g++ -std=c++17 -Isrc tests/kindle_flip_test.cpp -o /tmp/kfl && /tmp/kfl
+  ```
+
+- **Maintenance helper unit test** (`CPK_MAINT_CMD`: the answer line and
+  hostile output, the trust rule, how the helper is run and stopped):
+
+  ```sh
+  g++ -std=c++17 -Isrc tests/kindle_maint_test.cpp -o /tmp/kma && /tmp/kma
   ```
 
 - **Suspend command unit test** (`CPK_SUSPEND_CMD` checks and how the

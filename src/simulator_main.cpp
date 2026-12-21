@@ -15,6 +15,7 @@
 #include "HalDisplay.h"
 #include "HalGPIO.h"
 #include "KindleInput.h"
+#include "KindleMaintAccess.h"
 #include "KindleScreen.h"
 #include "KindleSystem.h"
 #include "SimulatorLifecycle.h"
@@ -80,6 +81,9 @@ int main(int argc, char **argv) {
     // blocks on the input devices instead (kindleIdleWait in HalGPIO.cpp).
     usleep(1000);
   }
+  // Bare: Maintenance access off before Exit, Restart and Boot stock Kindle
+  // (and a signal): the next process starts with it off.
+  kindle_maint::offBeforeLeaving(kindleRestartRequested.load() ? "restart" : "exit");
   kindle_input::end();
   // Home > Restart (bare system): start again as a fresh process, the same
   // way the launcher started this one (no wake markers; see SimulatorLifecycle).
