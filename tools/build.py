@@ -787,10 +787,13 @@ SOURCE_PATCHES = {
 MIRROR_SKIP = {".git", "test", ".pio", "docs"}
 
 
-def mirror_firmware(fw, dst):
-    """Hard-link the firmware tree into dst; SOURCE_PATCHES files become edited copies."""
+def mirror_firmware(fw, dst, generated=None):
+    """Hard-link the firmware tree into dst; SOURCE_PATCHES files become edited copies.
+
+    generated: {relative path: text} written as whole files (the Kindle i18n output).
+    """
     import shutil
-    patched = {}
+    patched = dict(generated or {})
     for rel, edits in SOURCE_PATCHES.items():
         text = (fw / rel).read_text()
         for old, new in edits:
@@ -820,6 +823,30 @@ def mirror_firmware(fw, dst):
                 os.link(src, out)
             except OSError:
                 shutil.copy2(src, out)
+
+
+def kindle_i18n(fw, work):
+    """Generate lib/I18n/* with the English overrides applied; {rel path: text}."""
+    import shutil
+    sys.path.insert(0, str(HERE / "tools"))
+    import i18n_overrides
+    src = fw / "lib/I18n/translations"
+    trans, gen = work / "translations", work / "gen"
+    shutil.rmtree(work, ignore_errors=True)
+    trans.mkdir(parents=True)
+    gen.mkdir()
+    for f in src.glob("*.yaml"):
+        shutil.copyfile(f, trans / f.name)
+    overrides = HERE / "i18n/english-overrides.yaml"
+    try:
+        text = i18n_overrides.apply((src / "english.yaml").read_text(encoding="utf-8"),
+                                    overrides.read_text(encoding="utf-8"), "i18n/english-overrides.yaml")
+    except ValueError as e:
+        sys.exit("i18n overrides:\n%s" % e)
+    (trans / "english.yaml").write_text(text, encoding="utf-8")
+    subprocess.check_call([sys.executable, "scripts/gen_i18n.py", str(trans), str(gen), "--strip-unused"],
+                          cwd=fw, stdout=subprocess.DEVNULL)
+    return {"lib/I18n/" + f.name: f.read_text(encoding="utf-8") for f in sorted(gen.iterdir()) if f.is_file()}
 
 
 SDK_LIBS = [
@@ -969,9 +996,15 @@ def main():
         if f.exists() and hashlib.sha1(f.read_bytes()).digest() == digest:
             os.utime(f, ns=(mtime, mtime))
 
+    # English with the Kindle's overrides (i18n/english-overrides.yaml):
+    # gen_i18n.py runs again on a copy of the translations, and its output
+    # goes into the mirror only. The checkout's generated files above stay
+    # stock.
+    i18n = kindle_i18n(fw, out / "i18n")
+
     # Compile from a mirror so SOURCE_PATCHES can touch headers too.
     mirror = out / "fw"
-    mirror_firmware(fw, mirror)
+    mirror_firmware(fw, mirror, i18n)
     fw = mirror
     libs = gather(fw, deps)
     includes = []

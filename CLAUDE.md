@@ -37,12 +37,18 @@ g++ -std=c++17 -Isrc tests/kindle_battery_test.cpp -o /tmp/kba && /tmp/kba
 g++ -std=c++17 -Isrc tests/kindle_wifi_test.cpp -o /tmp/kwt && /tmp/kwt
 g++ -std=c++17 -Isrc tests/kindle_link_test.cpp -o /tmp/klk && /tmp/klk
 g++ -std=c++17 -Isrc tests/kindle_kosync_test.cpp -o /tmp/kko && /tmp/kko
+python3 tests/i18n_overrides_test.py
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
 flags. It compiles from `build/fw`, a hard-link mirror of the firmware in
 which only `SOURCE_PATCHES` files are edited copies (headers included); the
-firmware checkout is never modified. Each patch carries its reason. They
+firmware checkout is never modified. English text: `i18n/english-overrides.yaml`
+(sentence case, Kindle wording) is applied to a copy of the translations
+(`tools/i18n_overrides.py`) and `gen_i18n.py` runs again on it; its
+`lib/I18n` output goes into the mirror only. The build stops on a key that
+english.yaml lacks or a changed printf specifier. New labels from an
+upstream release arrive in Title Case until an override is added. Each patch carries its reason. They
 cover: board tag; Home menu "Exit CrossPoint..." (with confirmation; none when bare,
 which has Home > "USB transfer" with its icon instead, `LyraTheme.cpp`); Settings > System "Restart", "Restart Kindle" (also needs `CPK_KINDLE_RESTART=1`) and "Maintenance" (bare only,
 `SettingsActivity.h/.cpp`, opening `src/KindleMaintenanceActivity.cpp`); one-time
