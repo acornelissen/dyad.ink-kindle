@@ -36,6 +36,7 @@ g++ -std=c++17 -Isrc tests/kindle_maint_test.cpp -o /tmp/kma && /tmp/kma
 g++ -std=c++17 -Isrc tests/kindle_battery_test.cpp -o /tmp/kba && /tmp/kba
 g++ -std=c++17 -Isrc tests/kindle_wifi_test.cpp -o /tmp/kwt && /tmp/kwt
 g++ -std=c++17 -Isrc tests/kindle_link_test.cpp -o /tmp/klk && /tmp/klk
+g++ -std=c++17 -Isrc tests/kindle_kosync_test.cpp -o /tmp/kko && /tmp/kko
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -56,7 +57,11 @@ credential store off (`WifiCredentialStore.h/.cpp`), Settings > "Wi-Fi" and
 hidden rows (`SettingsListActivity.h/.cpp`, `SettingsActivity.cpp`), no File
 transfer on Home (`HomeActivity.h/.cpp`, `CoverGridHomeUi.cpp`), activity
 hooks (`ActivityManager.cpp`) and the refused-fetch text
-(`CatalogActivity.cpp`). An
+(`CatalogActivity.cpp`); bare KOReader sync (see "KOReader sync"): its
+credential store (`KOReaderCredentialStore.h/.cpp`), the account key
+(`SyncRequest.cpp`), the refusal on the sync and sign-in screens
+(`KOReaderSyncActivity.cpp`, `KOReaderAuthActivity.cpp`) and Sync on sleep
+(`main.cpp`). An
 `old` string that no longer matches stops the build.
 
 Off-device runs: `qemu-arm build/crosspoint` with `CPK_FAKE_FB=<dir>` (frames
@@ -298,6 +303,31 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `down` after an abnormal exit. Log lines carry the state and the failure
   kind only ("timed out", "no valid answer", "helper error"), never the
   helper's reason. Tests: `tests/kindle_link_test.cpp`.
+- KOReader sync (bare; `src/KindleKosync.h` rules and file I/O,
+  `KindleKosync.cpp` glue): the account file is `/etc/cxpoint/koreader.json`
+  (`kCredDir`, folder 0700 and file 0600, owned by this user; written as a
+  0600 temp file with O_EXCL|O_NOFOLLOW in the same folder, fsync, rename;
+  read with O_NOFOLLOW|O_NONBLOCK, regular file, at most 16 KB; a symlinked
+  or group/world-accessible folder is refused). `CPK_TEST_CRED_DIR`
+  (absolute) moves it for tests: environment only, both launchers refuse it
+  from crosspoint.conf. The firmware's `/.crosspoint/koreader.json` on the
+  storage is overwritten with zeros and removed at start, never read (one
+  log line). Server URL: https only (`kBareHttpsOnly`, the one switch); no
+  scheme = https; anything else makes `getBaseUrl()` empty, so no request
+  is built, and the sync and sign-in screens show "Sync server must use
+  https://" without bringing Wi-Fi up. `SyncRequest::account()` (kept in
+  bookmark and reading-session files on the storage) is an MD5 digest of
+  user and server. Manual sync and sign-in hold the link through the
+  "Connecting to Wi-Fi…" step like OPDS. Sync on sleep (`syncBookOnSleep`
+  patch): the firmware's 20% battery rule, then `kindleSleepSyncBegin`
+  brings the link up and sets `sim_http_fetch::deadlineMs()` to
+  `kSleepSyncCapMs` (20 s for joining and every request: curl `--max-time`
+  with what is left, no fetch with under 1 s left); `kindleSleepSyncEnd`
+  clears it and runs `downBeforeLeaving` whatever happened. On bare every
+  fetch passes request headers and body to curl as 0600 temp files (`-H
+  @file`, `--data-binary @file`), not in its command line; a header with a
+  line break is refused. Framework: none of this (the firmware's file and
+  http as upstream). Tests: `tests/kindle_kosync_test.cpp`.
 - Battery (bare; `src/KindleBattery.h` rules and checks,
   `KindleBatteryWatch.cpp` I/O and actions): no powerd, so CrossPoint
   watches the max77796 gauge. Critical = Amazon's boot check: capacity < 4

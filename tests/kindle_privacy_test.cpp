@@ -44,6 +44,13 @@ int main() {
   expect("[1] [DBG] [WCS] Added credentials for: Home Net", "[1] [DBG] [WCS] Added credentials for: <network>");
   // Accounts, logins and tokens.
   expect("[1] [DBG] [KRS] Set credentials for user: jane.doe", "[1] [DBG] [KRS] Set credentials for user: <user>");
+  // The sync server as typed: with or without a scheme, with a login.
+  expect("[1] [DBG] [KRS] Set server URL: sync.smith-family.net:7200",
+         "[1] [DBG] [KRS] Set server URL: <server>");
+  expect("[1] [DBG] [KRS] Set server URL: https://jane:pw@sync.smith-family.net/",
+         "[1] [DBG] [KRS] Set server URL: <server>");
+  expect("[1] [DBG] [KOSync] Updating progress: https://sync.smith-family.net/syncs/progress (heap: 1)",
+         "[1] [DBG] [KOSync] Updating progress: https://<host>/syncs/progress (heap: 1)");
   expect("[1] [DBG] [HTTP] Fetching: https://jane:s3cret@opds.example.com/catalog?token=abc123&page=2",
          "[1] [DBG] [HTTP] Fetching: https://<user>@<host>/catalog?token=<redacted>&page=2");
   // Host names in URLs (a catalogue or sync server may be someone's home

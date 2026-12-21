@@ -40,6 +40,8 @@ const std::vector<Rule>& rules() {
     v.push_back({std::regex(R"(([?&](token|key|apikey|api_key|password|pass|auth|user|username|email)=)[^& ]*)", e),
                  "$1<redacted>"});
     v.push_back({std::regex(R"((credentials for user: ).*$)", e), "$1<user>"});
+    // KOReaderCredentialStore logs the sync server as typed (maybe no scheme).
+    v.push_back({std::regex(R"((Set server URL: ).*$)", e), "$1<server>"});
     v.push_back({std::regex(R"((Enrolled as ).*$)", e), "$1<id>"});
     // Host names in URLs (an OPDS catalogue or sync server can be a home
     // server); after the user and .local rules, so "<user>@" stays.
@@ -55,7 +57,7 @@ const std::vector<Rule>& rules() {
 // they skip the regexes.
 bool mayContainPersonalData(const std::string& line) {
   static const char* const kWords[] = {"SSID", "network", "password", "credentials", "Joining", "Join of",
-                                       "Enrolled", "://", "server: "};
+                                       "Enrolled", "://", "server: ", "server URL: "};
   for (const char* w : kWords)
     if (line.find(w) != std::string::npos) return true;
   if (std::count(line.begin(), line.end(), '.') >= 3) return true;  // an IPv4 address

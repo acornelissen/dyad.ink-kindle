@@ -372,6 +372,72 @@ SOURCE_PATCHES = {
          "  return PersistableStore<WifiCredentialStore>::saveToFile();\n"
          "}\n"),
     ],
+    # Bare system: KOReader sync without leaking the account (src/KindleKosync.h,
+    # KindleKosync.cpp). The credential file lives in the image (root only),
+    # not on the shared FAT drive; a copy found there is wiped, never read.
+    # Hides PersistableStore's two calls, as for WifiCredentialStore.
+    "lib/KOReaderSync/KOReaderCredentialStore.h": [
+        ("  bool fromJson(JsonVariantConst doc);\n",
+         "  bool fromJson(JsonVariantConst doc);\n"
+         "  // Kindle (tools/build.py): bare = a private file (KindleKosync.cpp).\n"
+         "  bool loadFromFile();\n"
+         "  bool saveToFile() const;\n"),
+    ],
+    # Bare: https only (a URL without a scheme means https); anything else
+    # gives an empty base URL, so no request is built (KindleKosync.h).
+    "lib/KOReaderSync/KOReaderCredentialStore.cpp": [
+        ("#include <base64.h>\n",
+         "#include <base64.h>\n\n"
+         "// Kindle (tools/build.py): bare = https only (KindleKosync.cpp).\n"
+         "std::string kindleKosyncBaseUrl(const std::string& setting, const std::string& upstream);\n"),
+        ("  while (!url.empty() && url.back() == '/') {\n    url.pop_back();\n  }\n\n  return url;\n",
+         "  while (!url.empty() && url.back() == '/') {\n    url.pop_back();\n  }\n\n"
+         "  return kindleKosyncBaseUrl(serverUrl, url);  // Kindle\n"),
+    ],
+    # Bare: the account key kept in bookmark and reading-session files on the
+    # shared drive is a digest, not "user@server".
+    "src/sync/SyncRequest.cpp": [
+        ("std::string SyncRequest::account() { return KOREADER_STORE.getUsername() + \"@\" + KOREADER_STORE.getBaseUrl(); }\n",
+         "bool kindleBare();                // Kindle HAL: no Amazon framework\n"
+         "std::string kindleSyncAccount();  // Kindle (KindleKosync.cpp)\n\n"
+         "std::string SyncRequest::account() {\n"
+         "  if (kindleBare()) return kindleSyncAccount();  // Kindle (tools/build.py)\n"
+         "  return KOREADER_STORE.getUsername() + \"@\" + KOREADER_STORE.getBaseUrl();\n"
+         "}\n"),
+    ],
+    # Bare: a refused (not https) server shows its reason instead of bringing
+    # Wi-Fi up.
+    "src/activities/reader/KOReaderSyncActivity.cpp": [
+        ('#include "util/PluginHttp.h"\n',
+         '#include "util/PluginHttp.h"\n\n'
+         "const char* kindleKosyncRefused();  // Kindle (KindleKosync.cpp)\n"),
+        ("  // Past this point every path uses WiFi.\n",
+         "  // Kindle (tools/build.py): bare, https only.\n"
+         "  if (!pluginEventsOnly) {\n"
+         "    if (const char* refused = kindleKosyncRefused()) {\n"
+         "      state = SYNC_FAILED;\n"
+         "      statusMessage = refused;\n"
+         "      requestUpdate();\n"
+         "      return;\n"
+         "    }\n"
+         "  }\n\n"
+         "  // Past this point every path uses WiFi.\n"),
+    ],
+    "src/activities/settings/KOReaderAuthActivity.cpp": [
+        ('#include "network/WifiPowerSaveGuard.h"\n',
+         '#include "network/WifiPowerSaveGuard.h"\n\n'
+         "const char* kindleKosyncRefused();  // Kindle (KindleKosync.cpp)\n"),
+        ("  Activity::onEnter();\n\n  // Check if already connected\n",
+         "  Activity::onEnter();\n\n"
+         "  // Kindle (tools/build.py): bare, https only.\n"
+         "  if (const char* refused = kindleKosyncRefused()) {\n"
+         "    state = FAILED;\n"
+         "    errorMessage = refused;\n"
+         "    requestUpdate();\n"
+         "    return;\n"
+         "  }\n\n"
+         "  // Check if already connected\n"),
+    ],
     # Home icon for "USB transfer": the firmware has a UIIcon::Usb (used by
     # the network mode list) but Lyra's Home rows draw only the icons below,
     # so it would have none. src/KindleUsbIcon.h holds the 32x32 Lucide "usb"
@@ -389,6 +455,33 @@ SOURCE_PATCHES = {
     "src/main.cpp": [
         ("  SETTINGS.loadFromFile();\n  // Push the saved timezone",
          "  SETTINGS.loadFromFile();\n  kindleApplySettingsDefaultsOnce();\n  // Push the saved timezone"),
+        # Bare: Sync on sleep through the reader's own link (KindleKosync.cpp):
+        # one time cap (kSleepSyncCapMs) for joining and every request, the
+        # firmware's 20% battery rule, and the link down again before the
+        # suspend however the sync ends. The firmware's join (saved networks
+        # from its credential store, off on bare) is not used there.
+        ("// Sync On Sleep: syncs the book the reader was showing.",
+         "bool kindleBare();             // Kindle HAL: no Amazon framework\n"
+         "bool kindleSleepSyncBegin();   // Kindle (KindleKosync.cpp)\n"
+         "void kindleSleepSyncEnd();     // Kindle (KindleKosync.cpp)\n\n"
+         "// Sync On Sleep: syncs the book the reader was showing."),
+        ("  if (!joinWifiForSleep(false)) return;\n",
+         "  // Kindle (tools/build.py): bare = the reader's link under one time cap.\n"
+         "  struct KindleSleepSyncEnd {\n"
+         "    ~KindleSleepSyncEnd() {\n"
+         "      if (kindleBare()) kindleSleepSyncEnd();\n"
+         "    }\n"
+         "  } kindleSleepSyncEndGuard;\n"
+         "  if (kindleBare()) {\n"
+         "    uint16_t battery = 0;\n"
+         "    if (powerManager.readBatteryPercentage(battery) && battery < 20) {\n"
+         "      LOG_INF(\"SLP\", \"Sync on sleep skipped: battery %u%% is below 20%%\", battery);\n"
+         "      return;\n"
+         "    }\n"
+         "    if (!kindleSleepSyncBegin()) return;\n"
+         "  } else if (!joinWifiForSleep(false)) {\n"
+         "    return;\n"
+         "  }\n"),
         ("\nvoid enterDeepSleep(bool fromTimeout = false) {",
          "\nvoid kindleApplySettingsDefaultsOnce();  // Kindle HAL (KindleSettings.cpp)\n"
          "void kindleIdleWait();  // Kindle HAL (HalGPIO.cpp)\n"

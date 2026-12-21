@@ -211,6 +211,15 @@ A summary of everything changed on top of CrossPoint and its simulator.
   (`apk add curl ca-certificates` on Alpine). A missing bundle or an
   untrusted certificate fails with that reason on screen; only http and
   https links are followed, and a download stops at 64 MB.
+- KOReader sync (CrossPoint Sync): the account (user name, password,
+  server, custom headers) is kept in the system image at
+  `/etc/cxpoint/koreader.json` (root only), never on the USB drive. A
+  `.crosspoint/koreader.json` found on the drive is erased at start and not
+  used: enter the account again in Settings → Connectivity → CrossPoint
+  Sync. Only https servers work ("Sync server must use https://"); a server
+  typed without `https://` is reached over https. Sync on sleep joins
+  Wi-Fi, syncs the open book within 20 seconds in all, and takes Wi-Fi down
+  before the Kindle sleeps.
 
 **Wi-Fi file transfer**
 - Uses the Kindle's own Wi-Fi connection (not on a bare system). The upload page works from any

@@ -20,7 +20,8 @@
 # next to bin/ (the variables below; see crosspoint.conf for the rest).
 # CPK_NETWORK, CPK_SUSPEND_CMD, CPK_MAINT_CMD, CPK_WIFI_CMD, CPK_USB_TRANSFER, CPK_KINDLE_RESTART, CPK_COVER_GPIO,
 # CPK_COVER_GPIO_CLOSED, CPK_AUTO_FLIP, the test hooks (CPK_TEST_*, among
-# them CPK_TEST_POWEROFF, which replaces the empty-battery power-off), and
+# them CPK_TEST_POWEROFF, which replaces the empty-battery power-off, and
+# CPK_TEST_CRED_DIR, which moves the KOReader sync account's private file), and
 # CPK_COVER_KEEP, CPK_AUTO_FLIP_STATE and CPK_BATTERY_WARNED (internal:
 # passed from CrossPoint to itself across its restarts) are only taken from
 # the environment.

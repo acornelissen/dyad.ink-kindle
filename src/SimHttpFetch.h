@@ -267,6 +267,39 @@ inline void logCurlFailure(int exitCode) {
   std::fprintf(stderr, "[kindle] fetch failed: %s\n", what);
 }
 
+// Kindle: the time by which every fetch must be done (kindle_net::nowMs()
+// clock; 0 = none). Set around Sync on sleep on a bare system
+// (KindleKosync.cpp): curl gets --max-time with what is left, and no fetch
+// starts with under a second left.
+inline std::atomic<long long>& deadlineMs() {
+  static std::atomic<long long> at{0};
+  return at;
+}
+
+// Kindle, bare: request headers and body go to curl in 0600 files (-H @file,
+// --data-binary @file), not on its command line, which every process can
+// read in /proc (sync passwords, keys and custom headers). A header with a
+// line break is refused. Returns false if the files cannot be written.
+inline bool privateFile(const std::string& data, std::string& path) {
+  char name[] = "/tmp/crosspoint-sim-http-XXXXXX";
+  const int fd = mkstemp(name);  // 0600
+  if (fd < 0) return false;
+  path = name;
+  size_t done = 0;
+  while (done < data.size()) {
+    const ssize_t n = write(fd, data.data() + done, data.size() - done);
+    if (n <= 0) {
+      close(fd);
+      unlink(name);
+      path.clear();
+      return false;
+    }
+    done += static_cast<size_t>(n);
+  }
+  close(fd);
+  return true;
+}
+
 inline bool fetchWithCurl(const std::string& url, const char* method, const std::map<std::string, std::string>& headers,
                           const std::string& basicAuth, const char* body, Response& out, bool followRedirects = true,
                           const Timeouts& timeouts = {}) {
@@ -277,9 +310,48 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
     logCurlFailure(1);
     return false;
   }
+  // Kindle: a deadline (Sync on sleep) caps the whole run.
+  double maxTimeSec = 0;
+  if (const long long deadline = deadlineMs().load()) {
+    const long long left = deadline - kindle_net::nowMs();
+    if (left < 1000) {
+      out.curlExitCode = 28;  // curl's "operation timed out"
+      std::fprintf(stderr, "[kindle] fetch failed: time limit reached\n");
+      return false;
+    }
+    maxTimeSec = left / 1000.0;
+  }
+  // Kindle, bare: headers and body in private files (see privateFile).
+  const bool filesForSecrets = hard && kindle_system::bare();
+  std::string headerFile, bodyFile;
+  if (filesForSecrets) {
+    std::string lines;
+    for (const auto& header : headers) {
+      const std::string line = header.first + ": " + header.second;
+      if (line.find_first_of(std::string("\r\n\0", 3)) != std::string::npos) {
+        out.curlExitCode = 43;  // curl's "bad function argument"
+        std::fprintf(stderr, "[kindle] fetch failed: header with a line break refused\n");
+        return false;
+      }
+      lines += line + "\n";
+    }
+    if ((!lines.empty() && !privateFile(lines, headerFile)) || (body && !privateFile(body, bodyFile))) {
+      std::fill(lines.begin(), lines.end(), '\0');
+      if (!headerFile.empty()) unlink(headerFile.c_str());
+      return false;
+    }
+    std::fill(lines.begin(), lines.end(), '\0');
+  }
+  auto removeFiles = [&] {
+    if (!headerFile.empty()) unlink(headerFile.c_str());
+    if (!bodyFile.empty()) unlink(bodyFile.c_str());
+  };
   char tmpTemplate[] = "/tmp/crosspoint-sim-http-XXXXXX";
   int fd = mkstemp(tmpTemplate);
-  if (fd < 0) return false;
+  if (fd < 0) {
+    removeFiles();
+    return false;
+  }
   close(fd);
 
   // curl has no read timeout; "under 1 byte/s for N seconds" is the closest.
@@ -293,6 +365,11 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
   std::string cmd = hard ? "curl -q -sS --proto =http,https --proto-redir =http,https -D - " : "curl -sS -D - ";
   if (hard) cmd += "--max-filesize " + std::to_string(kMaxResponseBytes) + " ";
   cmd += limits;
+  if (maxTimeSec > 0) {
+    char maxTime[48];
+    snprintf(maxTime, sizeof(maxTime), "--max-time %.3f ", maxTimeSec);
+    cmd += maxTime;
+  }
   if (followRedirects) cmd += "-L ";
   cmd += "-o " + shellQuote(tmpTemplate);
   cmd += " -w '%{http_code}'";
@@ -303,11 +380,19 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
   } else if (verb != "GET") {
     cmd += " -X " + shellQuote(verb);
   }
-  for (const auto& header : headers) {
-    cmd += " -H " + shellQuote(header.first + ": " + header.second);
+  if (filesForSecrets) {
+    if (!headerFile.empty()) cmd += " -H @" + shellQuote(headerFile);
+  } else {
+    for (const auto& header : headers) {
+      cmd += " -H " + shellQuote(header.first + ": " + header.second);
+    }
   }
   if (!basicAuth.empty()) cmd += " -u " + shellQuote(basicAuth);
-  if (body) cmd += " --data-binary " + shellQuote(body);
+  if (filesForSecrets && body) {
+    cmd += " --data-binary @" + shellQuote(bodyFile);
+  } else if (body) {
+    cmd += " --data-binary " + shellQuote(body);
+  }
   // Kindle (hardened): --url, so a URL can never be read as an option;
   // curl's messages (they name the host) never reach the log.
   if (hard) {
@@ -319,6 +404,7 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
   FILE* pipe = popen(cmd.c_str(), "r");
   if (!pipe) {
     unlink(tmpTemplate);
+    removeFiles();
     return false;
   }
 
@@ -328,6 +414,7 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
     if (!hard || statusText.size() < kMaxHeaderBytes) statusText += statusBuffer.data();  // Kindle: bounded
   }
   const int rc = pclose(pipe);
+  removeFiles();
   if (rc >= 0 && WIFEXITED(rc)) out.curlExitCode = WEXITSTATUS(rc);
   if (hard && rc != 0 && !(rc >= 0 && WIFEXITED(rc))) out.curlExitCode = 128;  // Kindle: killed = not complete
   if (hard && out.curlExitCode != 0) logCurlFailure(out.curlExitCode);
