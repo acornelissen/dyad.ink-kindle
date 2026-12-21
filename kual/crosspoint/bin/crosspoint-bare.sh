@@ -16,7 +16,7 @@
 #
 # Settings: environment variables, or NAME=value lines in crosspoint.conf
 # next to bin/ (the variables below; see crosspoint.conf for the rest).
-# CPK_NETWORK, CPK_SUSPEND_CMD, CPK_MAINT_CMD, CPK_USB_TRANSFER, CPK_COVER_GPIO,
+# CPK_NETWORK, CPK_SUSPEND_CMD, CPK_MAINT_CMD, CPK_WIFI_CMD, CPK_USB_TRANSFER, CPK_COVER_GPIO,
 # CPK_COVER_GPIO_CLOSED, CPK_AUTO_FLIP, the test hooks (CPK_TEST_*, among
 # them CPK_TEST_POWEROFF, which replaces the empty-battery power-off), and
 # CPK_COVER_KEEP, CPK_AUTO_FLIP_STATE and CPK_BATTERY_WARNED (internal:
@@ -44,6 +44,15 @@
 #                      no one else (never true on the FAT drive); CrossPoint
 #                      checks the same before every run. Unset and no
 #                      trusted bin/maint.sh: the row is not shown.
+#   CPK_WIFI_CMD       absolute path of a root-owned helper that lists, scans,
+#                      adds and forgets the Wi-Fi networks Maintenance access
+#                      may join (Settings > System > Maintenance > "Wi-Fi
+#                      networks"). CrossPoint runs it without a shell as
+#                      `<cmd> list|scan|add|forget`; a password goes to its
+#                      stdin only. Unset: this script sets it to bin/wifi.sh
+#                      under the same rule as bin/maint.sh above. Unset and
+#                      no trusted bin/wifi.sh: the row is not shown. It does
+#                      not turn on CPK_NETWORK.
 #   CPK_USB_TRANSFER   1 = Home shows "USB transfer" (its last row): after a
 #                      confirmation CrossPoint draws a last screen and exits
 #                      with status 12. The caller handles that status by
@@ -92,10 +101,12 @@ if [ -f "$CONF" ]; then
             *[!A-Za-z0-9_]*) continue ;;
             # Not from a file: turning the network on, the test hooks that
             # redirect writes, the suspend program (run as root) and the
-            # cover's GPIO line (exported as root), the maintenance helper
-            # (run as root), the USB transfer entry and the auto flip take a
-            # deliberate environment variable.
-            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_USB_TRANSFER|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE|CPK_BATTERY_WARNED) continue ;;
+            # cover's GPIO line (exported as root), the maintenance and
+            # Wi-Fi networks helpers (run as root), the USB transfer entry
+            # and the auto flip take a deliberate environment variable. The
+            # screen text log would put network names and a shown password
+            # in crosspoint.log.
+            CPK_NETWORK|CPK_BARE|CPK_TEST_*|CPK_FAKE_*|CPK_POWER_STATE_PATH|CPK_SUSPEND_CMD|CPK_MAINT_CMD|CPK_WIFI_CMD|CROSSPOINT_SIM_SCREEN_TEXT|CPK_USB_TRANSFER|CPK_COVER_KEEP|CPK_COVER_GPIO|CPK_COVER_GPIO_CLOSED|CPK_AUTO_FLIP|CPK_AUTO_FLIP_STATE|CPK_BATTERY_WARNED) continue ;;
             CPK_*|CROSSPOINT_*) ;;
             *) continue ;;
         esac
@@ -120,6 +131,10 @@ maint_trusted() {
 }
 if [ -z "${CPK_MAINT_CMD:-}" ] && maint_trusted "$BIN_DIR/maint.sh"; then
     export CPK_MAINT_CMD="$BIN_DIR/maint.sh"
+fi
+# Wi-Fi networks helper: bin/wifi.sh under the same rule.
+if [ -z "${CPK_WIFI_CMD:-}" ] && maint_trusted "$BIN_DIR/wifi.sh"; then
+    export CPK_WIFI_CMD="$BIN_DIR/wifi.sh"
 fi
 
 export CPK_BARE=1

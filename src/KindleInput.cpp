@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cerrno>
@@ -36,9 +37,12 @@ struct Slot {
 
 // CPK_DEBUG_TOUCH=1 (crosspoint.conf, or KUAL "verbose log"): log raw contacts
 // too, to diagnose taps that go missing on a new panel.
+// Quiet while a keyboard shows (setQuiet): contacts there spell out what is
+// typed, a password included.
+std::atomic<bool> quiet{false};
 bool debugTouch() {
   static const bool on = std::getenv("CPK_DEBUG_TOUCH") != nullptr;
-  return on;
+  return on && !quiet.load(std::memory_order_relaxed);
 }
 
 int fd = -1;
@@ -834,5 +838,7 @@ void end() {
     fd = -1;
   }
 }
+
+void setQuiet(bool on) { quiet.store(on, std::memory_order_relaxed); }
 
 }  // namespace kindle_input

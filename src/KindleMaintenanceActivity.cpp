@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "KindleMaintAccess.h"
+#include "KindleWifiActivity.h"
 #include "MappedInputManager.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/UITheme.h"
@@ -27,15 +28,19 @@ constexpr long kTickSec = 5;
 void KindleMaintenanceActivity::onEnter() {
   UiListActivity::onEnter();
   hasAccess = kindle_maint::available();
-  rowCount = hasAccess ? 2 : 1;
-  int row = 0;
-  if (hasAccess) {
-    rowItems[row].label = "Maintenance access";
-    rowItems[row].actionValue = static_cast<int16_t>(row);
-    ++row;
-  }
-  rowItems[row].label = "Boot stock Kindle";
-  rowItems[row].actionValue = static_cast<int16_t>(row);
+  const bool hasWifi = kindle_wifi::available();
+  rowCount = 0;
+  auto add = [this](Row kind, const char* label) {
+    rowKinds[rowCount] = kind;
+    rowItems[rowCount] = freeink::ui::ListItem{};
+    rowItems[rowCount].label = label;
+    rowItems[rowCount].actionValue = static_cast<int16_t>(rowCount);
+    ++rowCount;
+  };
+  if (hasWifi) add(Row::WifiNetworks, "Wi-Fi networks");
+  accessRow = hasAccess ? rowCount : -1;
+  if (hasAccess) add(Row::Access, "Maintenance access");
+  add(Row::BootStock, "Boot stock Kindle");
 }
 
 void KindleMaintenanceActivity::loop() {
@@ -56,7 +61,15 @@ bool KindleMaintenanceActivity::preventAutoSleep() {
 void KindleMaintenanceActivity::activateIndex(const int index) {
   nav.selected = index;
   app.clearTapFlash();
-  if (hasAccess && index == 0) {
+  if (index < 0 || index >= rowCount) return;
+  if (rowKinds[index] == Row::WifiNetworks) {
+    // Checked again here and before every helper run (the file may change).
+    if (!kindle_wifi::available()) return;
+    if (auto activity = makeUniqueNoThrow<KindleWifiActivity>(renderer, mappedInput))
+      startActivityForResult(std::move(activity), nullptr);
+    return;
+  }
+  if (rowKinds[index] == Row::Access) {
     switch (kindle_maint::view().state) {
       case kindle_maint::State::Off:
       case kindle_maint::State::Failed:
@@ -132,8 +145,8 @@ void KindleMaintenanceActivity::buildScreen(UiScreen& screen) {
         break;
     }
     accessSubtitle = text;
-    rowItems[0].subtitle = accessSubtitle.empty() ? nullptr : accessSubtitle.c_str();
-    GUI.setCheckboxRow(rowItems[0], v.state == kindle_maint::State::Starting || v.state == kindle_maint::State::On);
+    rowItems[accessRow].subtitle = accessSubtitle.empty() ? nullptr : accessSubtitle.c_str();
+    GUI.setCheckboxRow(rowItems[accessRow], v.state == kindle_maint::State::Starting || v.state == kindle_maint::State::On);
   }
 
   fui::ListProps props;

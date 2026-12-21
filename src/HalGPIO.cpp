@@ -34,6 +34,7 @@
 #include "KindleSdlCompat.h"
 #include "KindleSuspend.h"
 #include "KindleSystem.h"
+#include "KindleWifi.h"
 
 #include <algorithm>
 #include <atomic>
@@ -290,7 +291,7 @@ void endTouch(float logicalNx, float logicalNy) {
   touchState.activityThisFrame = true;
   touchState.lastHeldMs = SDL_GetTicks() - touchState.pressedAt;
   static const bool debugTouch = std::getenv("CPK_DEBUG_TOUCH") != nullptr;
-  if (debugTouch)
+  if (debugTouch && !keyboardActive)  // keyboard taps spell out what is typed
     std::fprintf(stderr,
                  "[kindle] touch up: start=(%.3f,%.3f) end=(%.3f,%.3f) held=%lums "
                  "moved=%d suppressed=%d logical=(%.3f,%.3f) reader=%d keyboard=%d\n",
@@ -737,6 +738,9 @@ static void panelToLogical(float u, float v, float &logicalNx,
 void kindleSetActivity(const char *name, bool reader) {
   readerActive = reader;
   keyboardActive = name && std::strstr(name, "Keyboard") != nullptr;
+  // CPK_DEBUG_TOUCH logs where each finger lands: on a keyboard that spells
+  // out what is typed (a Wi-Fi or OPDS password), so it stays quiet there.
+  kindle_input::setQuiet(keyboardActive);
 }
 
 // Menus: a tap in the left 10% (below the top strip) is Back. Press now,
@@ -2151,6 +2155,7 @@ void HalGPIO::startDeepSleep() {
   clearButtonState();
   // Bare: Wi-Fi and SSH never stay up across a sleep (nor after the wake
   // restart, which starts with access off).
+  kindle_wifi::stopHelper("sleep");  // normally already stopped by leaving the screen
   kindle_maint::offBeforeLeaving("sleep");
   if (std::getenv("CPK_FAKE_FB") && !std::getenv("CPK_TEST_SLEEP")) {
     // PC test runs have no powerd: behave like the old exit.

@@ -306,6 +306,53 @@ SOURCE_PATCHES = {
          "}\n\n"
          "void FileBrowserActivity::loadFiles() {\n"),
     ],
+    # Password fields (InputType::Password; Settings > System > Maintenance >
+    # "Wi-Fi networks" types a Wi-Fi password here, src/KindleWifiActivity.cpp):
+    # the typed text is not left behind in freed memory. The field's buffer
+    # is reserved up front, so typing never moves it (the copy a move leaves
+    # behind is never wiped); on OK the text goes out in one heap buffer
+    # (moves only pass its pointer on, so the receiver wipes the one copy)
+    # and the field and the by-value copy are zeroed; on any exit the field
+    # is zeroed. Other input types are unchanged.
+    "src/activities/util/KeyboardEntryActivity.cpp": [
+        ("namespace {\n\nconstexpr fui::ActionId ACTION_KEY = 1;\n",
+         "namespace {\n\n"
+         "// Kindle (tools/build.py): zero a password's whole buffer, also past its end.\n"
+         "void kindleWipe(std::string& s) {\n"
+         "  s.resize(s.capacity(), '\\0');\n"
+         "  volatile char* p = &s[0];\n"
+         "  for (size_t i = 0; i < s.size(); ++i) p[i] = '\\0';\n"
+         "  s.clear();\n"
+         "}\n\n"
+         "constexpr fui::ActionId ACTION_KEY = 1;\n"),
+        ("  Activity::onEnter();\n  cursorPos = text.length();\n",
+         "  Activity::onEnter();\n"
+         "  // Kindle: room for the longest password, so typing never reallocates.\n"
+         "  if (inputType == InputType::Password) text.reserve(std::max<size_t>(maxLength, 64) + 1);\n"
+         "  cursorPos = text.length();\n"),
+        ("void KeyboardEntryActivity::onExit() { Activity::onExit(); }\n",
+         "void KeyboardEntryActivity::onExit() {\n"
+         "  if (inputType == InputType::Password) kindleWipe(text);  // Kindle\n"
+         "  Activity::onExit();\n"
+         "}\n"),
+        ("void KeyboardEntryActivity::onComplete(std::string text) {\n"
+         "  setResult(KeyboardResult{std::move(text)});\n",
+         "void KeyboardEntryActivity::onComplete(std::string text) {\n"
+         "  if (inputType == InputType::Password) {\n"
+         "    // Kindle: one heap buffer (never the inline one, whose bytes a move\n"
+         "    // copies and leaves behind) carries the text to the receiver.\n"
+         "    std::string out;\n"
+         "    out.reserve(std::max<size_t>(text.size(), 64) + 1);\n"
+         "    out.assign(text);\n"
+         "    kindleWipe(text);\n"
+         "    kindleWipe(this->text);\n"
+         "    cursorPos = 0;\n"
+         "    setResult(KeyboardResult{std::move(out)});\n"
+         "    finish();\n"
+         "    return;\n"
+         "  }\n"
+         "  setResult(KeyboardResult{std::move(text)});\n"),
+    ],
     # Reader Screen Margin: the firmware stops at 40 px per side, made for 4"
     # screens. On the 10.2" Scribe that leaves lines far too long to read
     # comfortably, so allow up to 250 (the setting is a uint8_t). Same step;

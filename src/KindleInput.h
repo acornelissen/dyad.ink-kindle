@@ -51,6 +51,9 @@ void waitForInput(int timeoutMs);
 void setPageKeysFlipped(bool flipped);
 // Releases the grab so the Kindle UI gets touches again.
 void end();
+// While true, CPK_DEBUG_TOUCH logs no contacts or keys (set while an
+// on-screen keyboard shows: its taps would spell out a password).
+void setQuiet(bool quiet);
 
 // Cover switch: an input device with EV_SW and SW_LID (Oasis 3:
 // hall_sensor_disp), found by capability and never grabbed (powerd reads it

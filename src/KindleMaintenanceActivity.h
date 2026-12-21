@@ -1,8 +1,11 @@
 #pragma once
 // Kindle, bare system: Settings > System > Maintenance (tools/build.py adds
-// the row). Two rows: "Maintenance access" (Wi-Fi + SSH through the
-// CPK_MAINT_CMD helper; only when one is set and trusted, KindleMaint.h) and
-// "Boot stock Kindle" (exit status 10, kindle_system::kBootStockExitStatus).
+// the row). Rows: "Wi-Fi networks" (the networks Maintenance access may
+// join, through the CPK_WIFI_CMD helper; only when one is set and trusted,
+// KindleWifi.h, KindleWifiActivity.h), "Maintenance access" (Wi-Fi + SSH
+// through the CPK_MAINT_CMD helper; only when one is set and trusted,
+// KindleMaint.h) and "Boot stock Kindle" (exit status 10,
+// kindle_system::kBootStockExitStatus).
 
 #include <GfxRenderer.h>
 
@@ -32,9 +35,12 @@ class KindleMaintenanceActivity final : public UiListActivity {
 
   void confirmBootStock();
 
-  bool hasAccess = false;  // the "Maintenance access" row is shown (row 0)
-  int rowCount = 1;
-  freeink::ui::ListItem rowItems[2]{};
+  enum class Row { WifiNetworks, Access, BootStock };
+  bool hasAccess = false;  // the "Maintenance access" row is shown (at accessRow)
+  int accessRow = -1;
+  int rowCount = 0;
+  Row rowKinds[3]{};
+  freeink::ui::ListItem rowItems[3]{};
   std::string accessSubtitle;
   // Written by the render task, read by the main loop.
   std::atomic<unsigned> shownGeneration{0};

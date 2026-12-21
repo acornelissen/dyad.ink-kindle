@@ -225,30 +225,34 @@ struct Child {
   bool running() const { return pid > 0; }
 };
 
-// Starts `path arg`. Check commandTrusted(path) first. False if it could not
-// be started.
-inline bool start(const char* path, Op op, Child& c) {
-  c = Child{};
+// Forks and runs `path arg` (no shell, PATH as the whole environment, a
+// process group of its own, stderr on /dev/null, every other descriptor
+// closed). stdin is `stdinFd` (-1 = /dev/null); the caller still owns and
+// closes stdinFd. outFd = the read end of its stdout, non-blocking. -1 if it
+// could not be started. Check the path's trust first. Also used by the Wi-Fi
+// networks helper (KindleWifi.h).
+inline pid_t spawn(const char* path, const char* arg, int stdinFd, int& outFd) {
+  outFd = -1;
   int fds[2];
-  if (pipe(fds) != 0) return false;
+  if (pipe(fds) != 0) return -1;
   const pid_t pid = fork();
   if (pid < 0) {
     close(fds[0]);
     close(fds[1]);
-    return false;
+    return -1;
   }
   if (pid == 0) {
     // Child of a threaded process: only async-signal-safe calls until exec.
     setpgid(0, 0);  // its own group, so a timeout can stop all of it
     const int null = open("/dev/null", O_RDWR);
-    if (null < 0 || dup2(null, STDIN_FILENO) < 0 || dup2(fds[1], STDOUT_FILENO) < 0 ||
-        dup2(null, STDERR_FILENO) < 0)
+    if (null < 0 || dup2(stdinFd >= 0 ? stdinFd : null, STDIN_FILENO) < 0 ||
+        dup2(fds[1], STDOUT_FILENO) < 0 || dup2(null, STDERR_FILENO) < 0)
       _exit(127);
     // stderr goes nowhere: a Wi-Fi helper's messages can carry addresses and
     // network names, which must not reach crosspoint.log.
     const long maxFd = sysconf(_SC_OPEN_MAX);
     for (int f = STDERR_FILENO + 1; f < (maxFd > 0 && maxFd < 65536 ? maxFd : 1024); ++f) close(f);
-    char* const argv[] = {const_cast<char*>(path), const_cast<char*>(opArg(op)), nullptr};
+    char* const argv[] = {const_cast<char*>(path), const_cast<char*>(arg), nullptr};
     char* const envp[] = {const_cast<char*>("PATH=/usr/sbin:/usr/bin:/sbin:/bin"), nullptr};
     execve(path, argv, envp);
     _exit(127);
@@ -257,8 +261,30 @@ inline bool start(const char* path, Op op, Child& c) {
   close(fds[1]);
   fcntl(fds[0], F_SETFD, FD_CLOEXEC);
   fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL) | O_NONBLOCK);
+  outFd = fds[0];
+  return pid;
+}
+
+// Kills the whole process group of `pid` and reaps it (gives up waiting after
+// 2 s: a process stuck in the kernel cannot be waited for).
+inline void killGroup(pid_t pid) {
+  if (pid <= 0) return;
+  kill(-pid, SIGKILL);
+  kill(pid, SIGKILL);
+  const long until = nowMs() + 2000;
+  int status = 0;
+  while (waitpid(pid, &status, WNOHANG) == 0 && nowMs() < until) usleep(20 * 1000);
+}
+
+// Starts `path arg`. Check commandTrusted(path) first. False if it could not
+// be started.
+inline bool start(const char* path, Op op, Child& c) {
+  c = Child{};
+  int fd = -1;
+  const pid_t pid = spawn(path, opArg(op), -1, fd);
+  if (pid < 0) return false;
   c.pid = pid;
-  c.fd = fds[0];
+  c.fd = fd;
   c.startedMs = nowMs();
   return true;
 }
@@ -310,11 +336,7 @@ inline bool poll(Child& c, int& exitStatus) {
 // 2 s: a process stuck in the kernel cannot be waited for).
 inline void stop(Child& c) {
   if (!c.running()) return;
-  kill(-c.pid, SIGKILL);
-  kill(c.pid, SIGKILL);
-  const long until = nowMs() + 2000;
-  int status = 0;
-  while (waitpid(c.pid, &status, WNOHANG) == 0 && nowMs() < until) usleep(20 * 1000);
+  killGroup(c.pid);
   if (c.fd >= 0) close(c.fd);
   c.fd = -1;
   c.pid = -1;

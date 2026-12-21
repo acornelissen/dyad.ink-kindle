@@ -34,6 +34,7 @@ g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o /tmp/kcg && /tmp/kcg
 g++ -std=c++17 -Isrc tests/kindle_flip_test.cpp -o /tmp/kfl && /tmp/kfl
 g++ -std=c++17 -Isrc tests/kindle_maint_test.cpp -o /tmp/kma && /tmp/kma
 g++ -std=c++17 -Isrc tests/kindle_battery_test.cpp -o /tmp/kba && /tmp/kba
+g++ -std=c++17 -Isrc tests/kindle_wifi_test.cpp -o /tmp/kwt && /tmp/kwt
 ```
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
@@ -229,6 +230,26 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   (`startDeepSleep`) and at the end of `simulator_main.cpp` (Exit, Restart,
   Boot stock Kindle, signals). The address is shown on screen only; log
   lines carry the state and a scrubbed reason.
+- Wi-Fi networks (bare; `src/KindleWifi.h` contract, rules and plumbing,
+  `KindleWifiActivity.cpp` screen): the row above "Maintenance access",
+  shown only when `CPK_WIFI_CMD` names a helper trusted by the same rule
+  (environment only, both launchers refuse it from crosspoint.conf;
+  `crosspoint-bare.sh` defaults it to `bin/wifi.sh`). Run through
+  `kindle_maint::spawn` as `<cmd> list|scan|add|forget`; `add` gets
+  `<ssid-hex>\n<passphrase-hex>\n` and `forget` `<ssid-hex>\n` on a stdin
+  pipe (the password never in argv, env, files or logs), the others
+  /dev/null; up to 64 lines of 128 bytes, last `ok` | `error <reason>`;
+  timeouts list/forget 10 s, scan 40 s, add 75 s. Only for Maintenance
+  access: no `CPK_NETWORK`, no WiFi.h. Refused while access is on or
+  changing. Leaving the screen kills a run (whole group); also
+  `stopHelper()` before sleep and exit. Names are shown through
+  `displayName()` (invisible/bidi/control code points and bad UTF-8 as
+  `?`) and never logged. The password: `KeyboardEntryActivity`
+  (InputType::Password) is patched in `tools/build.py` to keep it in one
+  reserved buffer, wipe its copies and pass one heap buffer that the
+  screen wipes; `CPK_DEBUG_TOUCH` is quiet while any keyboard shows
+  (`kindle_input::setQuiet`); `CROSSPOINT_SIM_SCREEN_TEXT` is refused
+  from crosspoint.conf by the bare launcher.
 - Battery (bare; `src/KindleBattery.h` rules and checks,
   `KindleBatteryWatch.cpp` I/O and actions): no powerd, so CrossPoint
   watches the max77796 gauge. Critical = Amazon's boot check: capacity < 4

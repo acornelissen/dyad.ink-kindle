@@ -19,6 +19,7 @@
 #include "KindleMaintAccess.h"
 #include "KindleScreen.h"
 #include "KindleSystem.h"
+#include "KindleWifi.h"
 #include "SimulatorLifecycle.h"
 
 extern void setup();
@@ -88,6 +89,9 @@ int main(int argc, char **argv) {
   }
   // Bare: Maintenance access off before Exit, Restart, Boot stock Kindle and
   // USB transfer (and a signal): the next process starts with it off.
+  // Bare: a Wi-Fi networks helper run still going is killed first (it would
+  // be refused while Maintenance access changes anyway).
+  kindle_wifi::stopHelper("leaving");
   kindle_maint::offBeforeLeaving(kindleRestartRequested.load()       ? "restart"
                                  : kindleUsbTransferRequested.load() ? "usb transfer"
                                                                      : "exit");
