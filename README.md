@@ -56,7 +56,8 @@ CrossPoint, a checklist of what worked, and these two files from the
 Neither file records personal data (from v0.3.1): CrossPoint leaves Wi-Fi
 network names, IP and MAC addresses, host names, user names and login
 tokens out of its log (you see `<network>`, `<ip>`, `<user>` and so on in
-their place), and the probe does not collect them. Issues are public, so
+their place), and the probe does not collect them. Book file names, folders,
+titles and authors stay out too (`<path>.epub`, `<book>`). Issues are public, so
 look the files over before attaching them anyway.
 
 Photos of anything that looks wrong help too. If CrossPoint gets stuck, hold

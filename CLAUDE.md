@@ -128,10 +128,15 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
 
 - No personal data in what users share: every firmware log line passes
   through `HWCDC::write` (`src/HardwareSerial.h`), which drops Wi-Fi names,
-  addresses, host names, user names and URL logins/tokens
+  addresses, host names, user names, URL logins/tokens and books: storage
+  paths (whole, folders too, except hidden folders such as the hash-keyed
+  `/.crosspoint` caches and the firmware's own: `kPathStart`), bare book
+  file names, titles, authors, KOReader document ids and sync metadata
   (`KindlePrivacy.cpp`; add a rule and a test line when the firmware logs a
-  new one). The probe collects no host name or command lines. This port's
-  own `[kindle]` messages must not print such values either.
+  new one; each rule has cheap `needs` hints so most lines skip the
+  regexes). The probe collects no host name or command lines. This port's
+  own `[kindle]` messages must not print such values either; its `[SIM]`
+  storage lines go through the scrubber (`HalStorage.cpp`).
 - Logical sizes come from `kindle_geometry::get()` (panel from FBInk, zoom),
   never from `EInkDisplay::DISPLAY_*`, which are the largest supported panel
   (Scribe), used only for storage.

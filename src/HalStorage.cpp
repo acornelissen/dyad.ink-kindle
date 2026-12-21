@@ -1,5 +1,6 @@
 #include "HalStorage.h"
 
+#include "KindlePrivacy.h"
 #include "SimulatorStorageRoot.h"
 
 #include <dirent.h>
@@ -22,6 +23,25 @@ HalStorage::HalStorage() {}
 namespace {
 using crosspoint_simulator::storageRoot;
 
+// Kindle: these lines go to crosspoint.log, and a storage path can name a
+// book or an author. Log it from the storage root ("/Books/..."), through the
+// same scrubber as the firmware's lines (KindlePrivacy.h).
+void logStorageProblem(const std::string &what, const std::string &path,
+                       const std::string &detail) {
+  std::string root = storageRoot();
+  while (root.size() > 1 && root.back() == '/') {
+    root.pop_back();
+  }
+  std::string shown = path;
+  if (root.size() > 1 && path.compare(0, root.size(), root) == 0 &&
+      (path.size() == root.size() || path[root.size()] == '/')) {
+    shown = path.size() == root.size() ? "/" : path.substr(root.size());
+  }
+  std::string line = "[SIM] " + what + ": " + shown + detail;
+  kindle_privacy::scrubLogLine(line);
+  fprintf(stderr, "%s\n", line.c_str());
+}
+
 bool containsUnsafeSegment(const std::string &path) {
   std::stringstream stream(path);
   std::string segment;
@@ -39,8 +59,7 @@ std::string resolveStoragePath(const char *path) {
     logical = "/";
   }
   if (containsUnsafeSegment(logical)) {
-    fprintf(stderr, "[SIM] rejected unsafe storage path: %s\n",
-            logical.c_str());
+    logStorageProblem("rejected unsafe storage path", logical, "");
     return {};
   }
   while (!logical.empty() && logical.front() == '/') {
@@ -107,8 +126,12 @@ public:
     // straight through.
     fd = ::open(path.c_str(), flags, 0666);
     if (fd < 0) {
-      fprintf(stderr, "[SIM] open failed: %s (flags=0x%x errno=%d %s)\n",
-              path.c_str(), flags, errno, strerror(errno));
+      const int err = errno;
+      char detail[96];
+      snprintf(detail, sizeof detail, " (flags=0x%x errno=%d %s)", flags, err,
+               strerror(err));
+      logStorageProblem("open failed", path, detail);
+      errno = err;
     }
     return fd >= 0;
   }
