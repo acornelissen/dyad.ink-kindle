@@ -38,6 +38,13 @@ inline bool fail(const char* file, int line, const char* expr) {
 #define EXPECT_TRUE(c) ((c) ? true : mini_gtest::fail(__FILE__, __LINE__, #c))
 #define EXPECT_FALSE(c) (!(c) ? true : mini_gtest::fail(__FILE__, __LINE__, "!(" #c ")"))
 #define EXPECT_EQ(a, b) (((a) == (b)) ? true : mini_gtest::fail(__FILE__, __LINE__, #a " == " #b))
+#define EXPECT_NE(a, b) (((a) != (b)) ? true : mini_gtest::fail(__FILE__, __LINE__, #a " != " #b))
+#define EXPECT_LT(a, b) (((a) < (b)) ? true : mini_gtest::fail(__FILE__, __LINE__, #a " < " #b))
+#define EXPECT_GE(a, b) (((a) >= (b)) ? true : mini_gtest::fail(__FILE__, __LINE__, #a " >= " #b))
+#define ASSERT_FALSE(c) \
+  do {                  \
+    if (!EXPECT_FALSE(c)) return; \
+  } while (0)
 #define ASSERT_TRUE(c) \
   do {                 \
     if (!EXPECT_TRUE(c)) return; \

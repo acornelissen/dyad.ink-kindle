@@ -28,8 +28,8 @@ void arrange(std::vector<Item>& items) {
     size_t count;
   };
   static constexpr Action TOP_ROWS[] = {Action::GO_HOME};
-  static constexpr Action GO_TO_ROWS[] = {Action::SELECT_CHAPTER, Action::JUMP_BACK, Action::BOOKMARKS,
-                                          Action::FOOTNOTES, Action::GO_TO_PERCENT};
+  static constexpr Action GO_TO_ROWS[] = {Action::SELECT_CHAPTER, Action::SEARCH, Action::JUMP_BACK,
+                                          Action::BOOKMARKS, Action::FOOTNOTES, Action::GO_TO_PERCENT};
   static constexpr Action PAGE_ROWS[] = {Action::TOGGLE_BOOKMARK, Action::SAVE_CLIPPING, Action::VIEW_CLIPPINGS,
                                          Action::DICTIONARY};
   static constexpr Action DISPLAY_ROWS[] = {Action::TEXT_SETTINGS, Action::NIGHT_MODE, Action::FRONTLIGHT,
@@ -101,7 +101,8 @@ template <typename Action>
 bool opensScreen(Action a) {
   return a == Action::SELECT_CHAPTER || a == Action::BOOKMARKS || a == Action::FOOTNOTES ||
          a == Action::VIEW_CLIPPINGS || a == Action::TEXT_SETTINGS || a == Action::GO_TO_PERCENT ||
-         a == Action::DICTIONARY || a == Action::DISPLAY_QR || a == Action::SAVE_CLIPPING || a == Action::SYNC;
+         a == Action::DICTIONARY || a == Action::DISPLAY_QR || a == Action::SAVE_CLIPPING || a == Action::SYNC ||
+         a == Action::SEARCH;
 }
 
 }  // namespace kindle_reader_menu

@@ -395,9 +395,10 @@ SOURCE_PATCHES = {
     # Rows that open a screen end in "›".
     "src/activities/reader/EpubReaderMenuActivity.h": [
         ("    DICTIONARY\n  };\n",
-         "    DICTIONARY,\n    JUMP_BACK  // Kindle: Back to previous place (KindleReaderJumpBack.cpp)\n  };\n"),
+         "    DICTIONARY,\n    JUMP_BACK,  // Kindle: Back to previous place (KindleReaderJumpBack.cpp)\n"
+         "    SEARCH  // Kindle: search inside the book (KindleBookSearchActivity.cpp)\n  };\n"),
         ("  static constexpr size_t MAX_MENU_ITEMS = 19;\n",
-         "  static constexpr size_t MAX_MENU_ITEMS = 21;  // Kindle: + Back to previous place, one spare\n"),
+         "  static constexpr size_t MAX_MENU_ITEMS = 21;  // Kindle: + Back to previous place, Search\n"),
         ("    MenuAction action;\n    StrId labelId;\n  };\n",
          "    MenuAction action;\n    StrId labelId;\n"
          "    const char* heading = nullptr;  // Kindle: group heading (KindleReaderMenu.h)\n  };\n"),
@@ -414,6 +415,7 @@ SOURCE_PATCHES = {
          "    menuRowItems[i] = item;\n"),
         ("  items.push_back({MenuAction::TEXT_SETTINGS, StrId::STR_TEXT_SETTINGS});\n}\n",
          "  items.push_back({MenuAction::TEXT_SETTINGS, StrId::STR_TEXT_SETTINGS});\n"
+         "  items.push_back({MenuAction::SEARCH, StrId::STR_SEARCH});  // Kindle\n"
          "  if (kindle_reader_menu::canGoBack()) items.push_back({MenuAction::JUMP_BACK, StrId::STR_NONE_OPT});  // Kindle\n"
          "  kindle_reader_menu::arrange(items);  // Kindle (tools/build.py)\n}\n"),
     ],
@@ -450,11 +452,26 @@ SOURCE_PATCHES = {
          "    case EpubReaderMenuActivity::MenuAction::JUMP_BACK:  // Kindle\n"
          "      kindleGoBack();\n"
          "      break;\n"
+         "    case EpubReaderMenuActivity::MenuAction::SEARCH: {  // Kindle: from the page being read\n"
+         "      uint32_t offset = 0;\n"
+         "      {\n"
+         "        RenderLock lock;\n"
+         "        if (section) {\n"
+         "          offset = section->getVisibleTextOffsetForPage(section->currentPage).value_or(0);\n"
+         "        } else if (cachedSpineIndex == currentSpineIndex) {\n"
+         "          offset = cachedVisibleTextOffset.value_or(0);\n"
+         "        }\n"
+         "      }\n"
+         "      startActivityForResult(\n"
+         "          std::make_unique<KindleBookSearchActivity>(renderer, mappedInput, epub, currentSpineIndex, offset),\n"
+         "          progressChangeResultHandler);\n"
+         "      break;\n"
+         "    }\n"
          "    case EpubReaderMenuActivity::MenuAction::GO_HOME: {\n"),
         ('I18N.get(moreItems[row].labelId) : "";',
          'kindle_reader_menu::label(moreItems[row].action, I18N.get(moreItems[row].labelId)) : "";'),
         ('#include "BookFontSystem.h"\n',
-         '#include "BookFontSystem.h"\n#include "KindleReaderMenu.h"\n#include "activities/util/ConfirmationActivity.h"\n'),
+         '#include "BookFontSystem.h"\n#include "KindleBookSearchActivity.h"\n#include "KindleReaderMenu.h"\n#include "activities/util/ConfirmationActivity.h"\n'),
         ("    case EpubReaderMenuActivity::MenuAction::DELETE_CACHE: {\n"
          "      {\n        RenderLock lock;\n",
          "    case EpubReaderMenuActivity::MenuAction::DELETE_CACHE: {\n"
@@ -827,6 +844,19 @@ SOURCE_PATCHES = {
 
 MIRROR_SKIP = {".git", "test", ".pio", "docs"}
 
+# New firmware files, copied unchanged from dyad.ink (MIT, same origin as
+# CrossPoint): {path in the mirror: path in this repo}. They go into the
+# mirror next to the files they include, so the firmware's own library
+# compiles them. A release that ships a file of the same name stops the
+# build (look at upstream's version first).
+MIRROR_ADDS = {
+    # In-book search (src/KindleBookSearchActivity.cpp), dyad.ink f83c10ff.
+    "lib/Epub/Epub/VisibleTextScanner.h": "dyadink/lib/Epub/Epub/VisibleTextScanner.h",
+    "lib/Epub/Epub/VisibleTextScanner.cpp": "dyadink/lib/Epub/Epub/VisibleTextScanner.cpp",
+    "lib/Epub/Epub/PhraseMatcher.h": "dyadink/lib/Epub/Epub/PhraseMatcher.h",
+    "lib/Epub/Epub/PhraseMatcher.cpp": "dyadink/lib/Epub/Epub/PhraseMatcher.cpp",
+}
+
 
 def check_patch_keys():
     """A repeated SOURCE_PATCHES key silently drops the earlier entry: refuse it."""
@@ -876,6 +906,14 @@ def mirror_firmware(fw, dst, generated=None):
                 os.link(src, out)
             except OSError:
                 shutil.copy2(src, out)
+    for rel, repo_path in MIRROR_ADDS.items():
+        if (fw / rel).exists():
+            sys.exit("%s is now in the firmware: compare it with %s, then drop it from MIRROR_ADDS"
+                     % (rel, repo_path))
+        text = (HERE / repo_path).read_text()
+        out = dst / rel
+        if not out.exists() or out.read_text() != text:
+            out.write_text(text)
 
 
 def kindle_i18n(fw, work):

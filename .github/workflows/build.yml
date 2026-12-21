@@ -71,7 +71,7 @@ jobs:
           g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o kop && ./kop
           g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o krw && ./krw
           g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o krm && ./krm
-          g++ -std=c++17 -Isrc -Itests -DMINI_GTEST_MAIN tests/dyadink/JumpBackTest.cpp -o kjb && ./kjb
+          sh tests/dyadink/run.sh "$WORK/crosspoint-reader"
 
       - name: Start-up tests under qemu (PW3, PW2, Scribe and Oasis 3 screens)
         # Start the app with a fake screen and storage for each supported

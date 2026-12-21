@@ -102,7 +102,11 @@ A summary of everything changed on top of CrossPoint and its simulator.
   **Delete book cache** asks first. The toolbar's More panel lists the same
   rows in the same order, without the headings. After a jump (the contents,
   a link, a bookmark, Go to %) the menu offers **Back to previous place**;
-  using it is a jump too, so it can take you forward again.
+  using it is a jump too, so it can take you forward again. **Search** (in
+  Go to) finds a word or phrase from the page you are on to the end of the
+  book, then from the start; case and accents are ignored. Results list as
+  the search finds them (tap anywhere to stop it); tap one to go there. It
+  pauses every 20 results ("Find more") and stops at 80.
 
 **Power**
 - Sleep with the power button or by closing the cover. Wake the same way.

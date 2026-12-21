@@ -19,10 +19,13 @@ own files are marked `Kindle:`; new files are `src/Kindle*`, `kual/`,
 
 ## Build and test
 
-Code copied from dyad.ink (MIT, same origin as CrossPoint) stays unchanged
-under `src/dyadink/` with its host test under `tests/dyadink/`, run through
-`tests/gtest/gtest.h` (a few GoogleTest macros, no gtest dependency); the
-port file that uses it names the dyad.ink revision.
+Code copied from dyad.ink (MIT, same origin as CrossPoint) stays unchanged:
+port-only headers under `src/dyadink/`, new firmware files under
+`dyadink/lib/...` (put into the mirror at the same path by `MIRROR_ADDS` in
+`tools/build.py`; the build stops if a firmware release ships a file of that
+name), their host tests under `tests/dyadink/` (`run.sh`, through
+`tests/gtest/gtest.h`, a few GoogleTest macros, no gtest dependency). The
+port file that uses them names the dyad.ink revision.
 
 ```sh
 tools/setup.sh   # once; pins every dependency
@@ -46,7 +49,7 @@ python3 tests/i18n_overrides_test.py
 g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o /tmp/kop && /tmp/kop
 g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o /tmp/krw && /tmp/krw
 g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o /tmp/krm && /tmp/krm
-g++ -std=c++17 -Isrc -Itests -DMINI_GTEST_MAIN tests/dyadink/JumpBackTest.cpp -o /tmp/kjb && /tmp/kjb
+sh tests/dyadink/run.sh ../crosspoint-reader
 dash tests/launcher_conf_test.sh
 ```
 
@@ -93,7 +96,10 @@ headings and "›" in `EpubReaderMenuActivity.h/.cpp` (the toolbar's More panel
 shares the order through `buildMenuItems`), and Delete book cache confirms
 (`EpubReaderActivity.cpp`); Back to previous place (`EpubReaderActivity.h/.cpp`
 hooks: each page shown, the reader's own re-layout move, the menu action;
-glue in `src/KindleReaderJumpBack.cpp`). No
+glue in `src/KindleReaderJumpBack.cpp`); Search in Go to
+(`src/KindleBookSearchActivity.cpp`, adapted from dyad.ink: one list, help in
+each row's second line, a touch stops a scan; the chapter text is untrusted,
+see the bounds in its header comment). No
 vibration motor or tilt page turn: `src/BoardConfig.h` and
 `src/HalTiltSensor.h` turn both off, so Settings hides their rows. The
 selection highlight is black with white text, not Lyra's LightGray dither,
