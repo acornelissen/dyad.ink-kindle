@@ -66,9 +66,10 @@ credential store (`KOReaderCredentialStore.h/.cpp`), the account key
 vibration motor or tilt page turn: `src/BoardConfig.h` and
 `src/HalTiltSensor.h` turn both off, so Settings hides their rows. The
 selection highlight is black with white text, not Lyra's LightGray dither,
-which blurs when scaled to the panel (`LyraTheme.h` metric; Home rows and
-the recent-book tile in `LyraTheme.cpp`/`Lyra3CoversTheme.cpp`, with a
-colour for `GfxRenderer::drawIcon`). An
+which blurs when scaled to the panel (`LyraTheme.h` metric; Home rows in
+`LyraTheme.cpp`, with a colour for `GfxRenderer::drawIcon`); the selected
+recent-book tile gets a 4 px black outline instead (`LyraTheme.cpp`,
+`Lyra3CoversTheme.cpp`). An
 `old` string that no longer matches stops the build.
 
 Off-device runs: `qemu-arm build/crosspoint` with `CPK_FAKE_FB=<dir>` (frames

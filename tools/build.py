@@ -738,21 +738,9 @@ SOURCE_PATCHES = {
          "                              Color::LightGray);\n"
          "      renderer.fillRoundedRect(tileX, tileY + LyraMetrics::values.homeCoverHeight + hPaddingInSelection, tileWidth,\n"
          "                               hPaddingInSelection, cornerRadius, false, false, true, true, Color::LightGray);\n",
-         "      // Kindle: black, not a LightGray dither (it blurs when scaled).\n"
-         "      renderer.fillRoundedRect(tileX, tileY, tileWidth, hPaddingInSelection, cornerRadius, true, true, false, false,\n"
-         "                               Color::Black);\n"
-         "      renderer.fillRect(tileX, tileY + hPaddingInSelection, hPaddingInSelection,\n"
-         "                        LyraMetrics::values.homeCoverHeight, true);\n"
-         "      renderer.fillRect(tileX + hPaddingInSelection + coverWidth, tileY + hPaddingInSelection,\n"
-         "                        tileWidth - hPaddingInSelection - coverWidth, LyraMetrics::values.homeCoverHeight, true);\n"
-         "      renderer.fillRoundedRect(tileX, tileY + LyraMetrics::values.homeCoverHeight + hPaddingInSelection, tileWidth,\n"
-         "                               hPaddingInSelection, cornerRadius, false, false, true, true, Color::Black);\n"),
-        ("      renderer.drawText(UI_12_FONT_ID, textX, titleY, line.c_str(), true, EpdFontFamily::BOLD);\n",
-         "      renderer.drawText(UI_12_FONT_ID, textX, titleY, line.c_str(), !bookSelected, EpdFontFamily::BOLD);\n"),
-        ("      renderer.drawText(UI_10_FONT_ID, textX, titleY, author.c_str(), true);\n",
-         "      renderer.drawText(UI_10_FONT_ID, textX, titleY, author.c_str(), !bookSelected);\n"),
-        ("      renderer.drawText(UI_10_FONT_ID, textX, progressY, label, true, EpdFontFamily::BOLD);\n",
-         "      renderer.drawText(UI_10_FONT_ID, textX, progressY, label, !bookSelected, EpdFontFamily::BOLD);\n"),
+         "      // Kindle: a black outline, not a LightGray dither fill (it blurs when\n"
+         "      // scaled to the panel); the text stays black.\n"
+         "      renderer.drawRoundedRect(tileX, tileY, tileWidth, tileHeight, 4, cornerRadius, true);\n"),
         ("      renderer.fillRoundedRect(tileRect.x, tileRect.y, tileRect.width, tileRect.height, cornerRadius, Color::LightGray);\n",
          "      renderer.fillRoundedRect(tileRect.x, tileRect.y, tileRect.width, tileRect.height, cornerRadius, Color::Black);\n"),
         ("        renderer.drawIcon(iconBitmap, textX, textY, mainMenuIconSize);\n",
@@ -770,18 +758,11 @@ SOURCE_PATCHES = {
          "        renderer.fillRoundedRect(tileX, tileY + Lyra3CoversMetrics::values.homeCoverHeight + hPaddingInSelection,\n"
          "                                 tileWidth, dynamicTitleBoxHeight, cornerRadius, false, false, true, true,\n"
          "                                 Color::LightGray);\n",
-         "        // Kindle: black, not a LightGray dither (it blurs when scaled).\n"
-         "        renderer.fillRoundedRect(tileX, tileY, tileWidth, hPaddingInSelection, cornerRadius, true, true, false, false,\n"
-         "                                 Color::Black);\n"
-         "        renderer.fillRect(tileX, tileY + hPaddingInSelection, hPaddingInSelection,\n"
-         "                          Lyra3CoversMetrics::values.homeCoverHeight, true);\n"
-         "        renderer.fillRect(tileX + tileWidth - hPaddingInSelection, tileY + hPaddingInSelection,\n"
-         "                          hPaddingInSelection, Lyra3CoversMetrics::values.homeCoverHeight, true);\n"
-         "        renderer.fillRoundedRect(tileX, tileY + Lyra3CoversMetrics::values.homeCoverHeight + hPaddingInSelection,\n"
-         "                                 tileWidth, dynamicTitleBoxHeight, cornerRadius, false, false, true, true,\n"
-         "                                 Color::Black);\n"),
-        ("        renderer.drawText(SMALL_FONT_ID, tileX + hPaddingInSelection, currentY, line.c_str(), true);\n",
-         "        renderer.drawText(SMALL_FONT_ID, tileX + hPaddingInSelection, currentY, line.c_str(), !bookSelected);\n"),
+         "        // Kindle: a black outline, not a LightGray dither fill (it blurs when\n"
+         "        // scaled to the panel); the text stays black.\n"
+         "        renderer.drawRoundedRect(tileX, tileY, tileWidth,\n"
+         "                                 hPaddingInSelection + Lyra3CoversMetrics::values.homeCoverHeight + dynamicTitleBoxHeight,\n"
+         "                                 4, cornerRadius, true);\n"),
     ],
     "src/MappedInputManager.cpp": [
         ("                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonTapAction),\n",
