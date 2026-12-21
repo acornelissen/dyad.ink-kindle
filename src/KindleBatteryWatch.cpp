@@ -10,6 +10,7 @@
 
 #include <GfxRenderer.h>
 #include <fcntl.h>
+#include <sys/mount.h>
 #include <sys/reboot.h>
 #include <unistd.h>
 
@@ -199,6 +200,16 @@ void writeSysrq(char c) {
                  ok ? "written to" : "could not be written to");
     _exit(ok ? 0 : 1);
   }
+  // Our own root first (bare: the image CrossPoint runs from), while what
+  // lies under it can still take the journal's last writes. Seen on the
+  // device without this: the emergency remount below left the image to be
+  // recovered at the next mount. Refused (EBUSY) while a deleted file is
+  // still open, as after an update; the journal then covers it as before.
+  if (mount(nullptr, "/", nullptr, MS_REMOUNT | MS_RDONLY, nullptr) != 0)
+    std::fprintf(stderr, "[kindle] root not remounted read-only (errno %d); relying on the journal\n", errno);
+  else
+    std::fprintf(stderr, "[kindle] root remounted read-only\n");
+  sync();
   // Emergency sync and read-only remount of every filesystem (both run in
   // the kernel's background; give them time), then power off.
   writeSysrq('s');
