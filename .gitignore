@@ -3,3 +3,10 @@
 # One-time markers written to the working folder by off-device (qemu) runs
 /.kindle-defaults-*
 /.kindle-library-*
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*
