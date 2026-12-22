@@ -31,6 +31,13 @@ class KindleDyadellTheme : public LyraTheme {
                       const std::function<std::string(int index)>& buttonLabel,
                       const std::function<UIIcon(int index)>& rowIcon) const override;
 
+  // Home's tile (KindleDyadellHome.cpp): today's reading, the book card,
+  // where you stopped and the Home pet. The cover thumb is the card's size.
+  void drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
+                           int selectorIndex, bool& coverRendered, bool& coverBufferStored, bool& bufferRestored,
+                           std::function<bool()> storeCoverBuffer, int progress) const override;
+  int homeCoverThumbHeight(const GfxRenderer&) const override;
+
   // The next header's title is a name (a folder, a book, a catalogue), so
   // it takes no full stop. One header only.
   static void nextTitleIsName();

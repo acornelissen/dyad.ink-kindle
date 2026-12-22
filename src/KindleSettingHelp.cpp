@@ -81,6 +81,8 @@ constexpr ActionHelp kActions[] = {
     {SettingAction::OPDSBrowser, StrId::STR_KINDLE_HELP_OPDS},
     {SettingAction::Plugins, StrId::STR_KINDLE_HELP_PLUGINS},
     {SettingAction::KindleMaintenance, StrId::STR_KINDLE_HELP_MAINTENANCE},
+    {SettingAction::KindleReadingGoal, StrId::STR_KINDLE_HELP_READING_GOAL},
+    {SettingAction::KindleHomePet, StrId::STR_KINDLE_HELP_HOME_PET},
 };
 
 }  // namespace

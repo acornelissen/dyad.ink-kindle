@@ -80,6 +80,7 @@ jobs:
           g++ -std=c++17 -Isrc tests/kindle_reader_extras_test.cpp -o kre && ./kre
           g++ -std=c++17 -Isrc tests/kindle_get_books_test.cpp -o kgb && ./kgb
           g++ -std=c++17 -Isrc tests/kindle_sleep_screen_test.cpp -o ksl && ./ksl
+          g++ -std=c++17 -Isrc tests/kindle_dyadell_home_test.cpp src/dyadink/LastLine.cpp -o kdh && ./kdh
           F="$WORK/crosspoint-reader"; g++ -std=c++17 -O1 -Idyadink/src -I$F/src -I$F/src/util -I$F/lib/Epub -I$F/lib/Utf8 tests/kindle_note_test.cpp dyadink/src/dyadink/NoteText.cpp $F/src/util/HtmlToPlainText.cpp $F/lib/Epub/Epub/htmlEntities.cpp -o kno && ./kno
           g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o kst2 && ./kst2
           sh tests/dyadink/run.sh "$WORK/crosspoint-reader"

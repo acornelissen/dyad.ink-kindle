@@ -11,6 +11,9 @@ STR_KINDLE_SLEEP_ROTATE: "Rotate"
 # Display > UI theme: Dyadell in Cover Grid's place (src/KindleDyadellTheme.h)
 STR_KINDLE_THEME_DYADELL: "Dyadell"
 
+# Settings > Reader > Daily reading goal, the picker's title (src/KindleDyadellHome.cpp)
+STR_KINDLE_READING_GOAL: "Daily reading goal"
+
 # Dyadell message pages in the reader (src/KindleDyadellTheme.h, from dyad.ink)
 STR_KINDLE_BOOK_WONT_OPEN: "This book won't open"
 STR_KINDLE_BOOK_WONT_OPEN_BODY: "The file may be damaged, or in a form this reader can't read. Go back and choose another book."
@@ -65,3 +68,5 @@ STR_KINDLE_HELP_WIFI: "Join and forget Wi-Fi networks."
 STR_KINDLE_HELP_SYNC: "Keep your place in step with a KOReader sync server."
 STR_KINDLE_HELP_OPDS: "Online catalogues to get books from."
 STR_KINDLE_HELP_MAINTENANCE: "Allow maintenance logins over Wi-Fi."
+STR_KINDLE_HELP_READING_GOAL: "Minutes a day Home counts toward. 0 turns it off."
+STR_KINDLE_HELP_HOME_PET: "A small companion that lives on Home."

@@ -89,6 +89,7 @@ struct Void {
 #define ASSERT_EQ(a, b) MG_ASSERT((a) == (b), #a " == " #b)
 #define ASSERT_NE(a, b) MG_ASSERT((a) != (b), #a " != " #b)
 #define ASSERT_GE(a, b) MG_ASSERT((a) >= (b), #a " >= " #b)
+#define ASSERT_GT(a, b) MG_ASSERT((a) > (b), #a " > " #b)
 #define ASSERT_LE(a, b) MG_ASSERT((a) <= (b), #a " <= " #b)
 #define ASSERT_LT(a, b) MG_ASSERT((a) < (b), #a " < " #b)
 

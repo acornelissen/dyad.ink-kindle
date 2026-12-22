@@ -58,6 +58,7 @@ g++ -std=c++17 -Isrc tests/kindle_awake_test.cpp -o /tmp/kaw && /tmp/kaw
 g++ -std=c++17 -Isrc tests/kindle_reader_extras_test.cpp -o /tmp/kre && /tmp/kre
 g++ -std=c++17 -Isrc tests/kindle_get_books_test.cpp -o /tmp/kgb && /tmp/kgb
 g++ -std=c++17 -Isrc tests/kindle_sleep_screen_test.cpp -o /tmp/ksl && /tmp/ksl
+g++ -std=c++17 -Isrc tests/kindle_dyadell_home_test.cpp src/dyadink/LastLine.cpp -o /tmp/kdh && /tmp/kdh
 F=../crosspoint-reader; g++ -std=c++17 -O1 -Idyadink/src -I$F/src -I$F/src/util -I$F/lib/Epub -I$F/lib/Utf8 tests/kindle_note_test.cpp dyadink/src/dyadink/NoteText.cpp $F/src/util/HtmlToPlainText.cpp $F/lib/Epub/Epub/htmlEntities.cpp -o /tmp/kno && /tmp/kno
 g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o /tmp/kst2 && /tmp/kst2
 sh tests/dyadink/run.sh ../crosspoint-reader
@@ -191,6 +192,25 @@ titles with a full stop unless `KindleDyadellTheme::nextTitleIsName()`
 catalogues); the reader's "won't open"/"won't load" message pages
 (`drawMessagePage`, `STR_KINDLE_*` strings); option popups focus in black;
 tabs underlined, no grey; Browse files' path footer on the margins.
+Dyadell's Home (dyad.ink's Open book home, 04994b31; `src/KindleDyadellHome.h`
+rules and files, tested in `kindle_dyadell_home_test`; glue and drawing in
+`KindleDyadellHome.cpp`): the theme's `drawRecentBookCover` and
+`homeCoverThumbHeight` overrides fill a tile as tall as the rows leave
+(`metrics()`), `fitTile` shrinks the cover, tightens gaps, then drops the
+page line, today's reading and the place on a short tile (PW2); the header
+on Home (no title, no Back) shows the time and the date. Today's reading
+comes from `PaceFollower::lastReadMs` (`kindleReaderPageShown`), the place
+from the `~EpubReaderActivity` patch (chapter, page, minutes left, the last
+sentence of the page before via dyad.ink `LastLine`); files
+`/.crosspoint/kindle-home.txt` (goal, pet), `kindle-home-records.txt`
+(dyad.ink `ReadingLog`, `PetStats`), `kindle-home-place.txt`, all read
+bounded and strictly (2 KB, absolute path, text tidied), never logged. The
+pet (dyad.ink `pet.c`, `PetSprites.h`, `HomePet.h` unchanged in
+`src/dyadink/`) stands on a ledge picked each visit (`CPK_TEST_PET_SEED`
+fixes it for tests); a tap on it (HomeActivity patch, before the tile's)
+opens `KindlePetPickerActivity`, as Settings > Display > "Home pet" does;
+Reader > "Daily reading goal" (`IntervalSelectionActivity`, 0..120). Both
+rows show only while Dyadell is the theme.
 Library and catalogues with a Search button keep the firmware header (its
 buttons);
 Search in Go to

@@ -28,10 +28,13 @@ int main() {
     uint32_t t = 1000;
     f.shown(t, 3, 0);
     f.shown(t += 60000, 3, 1);
+    expect(f.lastReadMs() == 60000, "a timed turn counts its reading time");
     f.shown(t += 60000, 3, 1);  // repaint (menu closed)
+    expect(f.lastReadMs() == 0, "a repaint counts no reading time");
     f.shown(t += 1000, 3, 2);
     expect(!f.pace().known(), "a repaint keeps timing: the next turn is 61 s, still 2 samples");
     f.shown(t += 60000, 3, 5);  // jump
+    expect(f.lastReadMs() == 0, "a jump counts no reading time");
     f.shown(t += 60000, 4, 0);  // next chapter
     expect(f.pace().samples == 2, "a jump and a chapter change are not timed");
     f.shown(t += 60000, 4, 1);

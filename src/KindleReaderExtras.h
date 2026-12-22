@@ -95,21 +95,28 @@ class PaceFollower {
 
   // Returns true when the pace changed.
   bool shown(const uint32_t nowMs, const int spine, const int page) {
+    lastReadMs_ = 0;
     if (spine == spine_ && page == page_) return false;
     const bool turn = spine == spine_ && page == page_ + 1;
     spine_ = spine;
     page_ = page;
-    if (turn) return tracker_.turned(nowMs, 1) > 0;
+    if (turn) {
+      lastReadMs_ = tracker_.turned(nowMs, 1);
+      return lastReadMs_ > 0;
+    }
     tracker_.restart(nowMs);
     return false;
   }
 
   const reading_pace::Pace& pace() const { return tracker_.pace(); }
+  // The reading time the last shown() counted (a timed forward turn), else 0.
+  uint32_t lastReadMs() const { return lastReadMs_; }
 
  private:
   reading_pace::Tracker tracker_;
   int spine_ = -1;
   int page_ = -1;
+  uint32_t lastReadMs_ = 0;
 };
 
 // " · 8 min" after the chapter page count, or "" while the pace is unknown.

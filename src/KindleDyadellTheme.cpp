@@ -22,6 +22,12 @@
 #include "dyadink/DyadellFonts.h"
 #include "fontIds.h"
 
+// KindleDyadellHome.cpp: Home's tile, its header text and its cover size.
+void kindleDyadellHomeDraw(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& books, int selectorIndex,
+                           int progress);
+void kindleDyadellHomeHeaderText(std::string& title, std::string& time);
+int kindleDyadellHomeCoverHeight(const GfxRenderer& renderer);
+
 namespace {
 
 using kindle_geometry::crispPx;
@@ -67,9 +73,35 @@ const ThemeMetrics& KindleDyadellTheme::metrics() {
     v.controlRadius = 0;
     v.sheetRadius = 0;
     v.capsuleRadius = 0;
+    // Home (KindleDyadellHome.cpp): the header with the date, then a tile as
+    // tall as the panel leaves over the five rows (each at least the touch
+    // target), then the rows. The logical portrait height is the buffer's
+    // landscape width.
+    v.homeTopPadding = v.topPadding + v.headerHeight;
+    v.homeMenuTopOffset = mmToLogical(2.0f);
+    const int rowPitch = std::max<int>(v.menuRowHeight, kindle_touch::minTouchSize()) + v.menuSpacing;
+    const int screenH = kindle_geometry::get().width;
+    v.homeCoverTileHeight =
+        std::max(LyraMetrics::values.homeCoverTileHeight,
+                 screenH - v.homeTopPadding - v.homeMenuTopOffset - 5 * rowPitch - mmToLogical(4.0f));
     return v;
   }();
   return values;
+}
+
+void KindleDyadellTheme::drawRecentBookCover(GfxRenderer& renderer, const Rect rect,
+                                             const std::vector<RecentBook>& recentBooks, const int selectorIndex,
+                                             bool& coverRendered, bool& coverBufferStored, bool& bufferRestored,
+                                             std::function<bool()>, const int progress) const {
+  // Drawn whole each time: no stored snapshot (the tile is most of the page).
+  coverRendered = false;
+  coverBufferStored = false;
+  bufferRestored = false;
+  kindleDyadellHomeDraw(renderer, rect, recentBooks, selectorIndex, progress);
+}
+
+int KindleDyadellTheme::homeCoverThumbHeight(const GfxRenderer& renderer) const {
+  return kindleDyadellHomeCoverHeight(renderer);
 }
 
 void kindleThemeTokens(freeink::ui::ThemeTokens& tokens) {
@@ -119,7 +151,16 @@ void KindleDyadellTheme::drawHeader(const GfxRenderer& renderer, const Rect rect
   const int pctX = glyphX - 6 - renderer.getTextWidth(kCrumbFont, pctText.c_str());
   renderer.drawText(kCrumbFont, pctX, crumbY, pctText.c_str());
 
-  if (!title) return;  // Home: the battery alone
+  if (!title && !backButton) {
+    // Home: the time on the breadcrumb line, the date as the title.
+    std::string date, time;
+    kindleDyadellHomeHeaderText(date, time);
+    if (!time.empty()) renderer.drawText(kCrumbFont, left, crumbY, time.c_str());
+    renderer.drawText(kTitleFont, left, titleY, renderer.truncatedText(kTitleFont, date.c_str(), right - left).c_str());
+    renderer.fillRect(left, ruleY, right - left, rule, true);
+    return;
+  }
+  if (!title) return;
 
   // The screen Back returns to, as "‹ Settings". On touch it is the Back
   // button: the tap area reaches the screen's edge and is at least 9 mm tall.

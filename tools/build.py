@@ -247,6 +247,32 @@ SOURCE_PATCHES = {
          '        menuItems.push_back("Power");\n        menuIcons.push_back(Power);\n        break;\n'
          "    }\n"
          "  }\n"),
+        # Dyadell Home (src/KindleDyadellHome.cpp): each visit picks where
+        # the pet stands; a tap on the pet opens its picker.
+        ('#include "KindlePowerActivity.h"\n',
+         '#include "KindlePowerActivity.h"\n'
+         '#include "KindlePetPickerActivity.h"\n'
+         'void kindleDyadellHomeVisit();                        // Kindle: KindleDyadellHome.cpp\n'
+         'bool kindleDyadellHomePetRect(int& x, int& y, int& w, int& h);\n'),
+        ("  hasContinueReading = !recentBooks.empty();\n",
+         "  hasContinueReading = !recentBooks.empty();\n"
+         "  kindleDyadellHomeVisit();  // Kindle\n"),
+        ("  int touchedBook = -1;\n  const auto coverTouch",
+         "  {  // Kindle: the Home pet opens its picker\n"
+         "    int petX = 0, petY = 0, petW = 0, petH = 0, petCol = -1;\n"
+         "    if (kindleDyadellHomePetRect(petX, petY, petW, petH)) {\n"
+         "      const auto petTouch = mappedInput.colTouch(petCol, petX, petW, 1, petY, petY + petH, petW);\n"
+         "      if (petTouch != MappedInputManager::RowTouch::None) {\n"
+         "        if (petTouch != MappedInputManager::RowTouch::Down) {\n"
+         "          if (auto picker = makeUniqueNoThrow<KindlePetPickerActivity>(renderer, mappedInput)) {\n"
+         "            startActivityForResult(std::move(picker), nullptr);\n"
+         "          }\n"
+         "        }\n"
+         "        return;\n"
+         "      }\n"
+         "    }\n"
+         "  }\n"
+         "  int touchedBook = -1;\n  const auto coverTouch"),
         # Home rows: the gap below a row is that row's, so no tap between rows
         # is lost (docs/dyadell-touch-audit.md).
         ('  const auto menuTouch = mappedInput.rowTouch(menuRow, menuTop, menuRowHeight + metrics.menuSpacing, renderedMenuCount,\n                                              0, INT32_MAX, menuRowHeight);\n',
@@ -459,12 +485,17 @@ SOURCE_PATCHES = {
     "src/activities/settings/SettingsActivity.h": [
         ("  ControlsTouch,\n  About,\n",
          "  ControlsTouch,\n  About,\n  KindleWifi,         // Kindle (tools/build.py)\n"
-         "  KindleMaintenance,  // Kindle (tools/build.py)\n"),
+         "  KindleMaintenance,  // Kindle (tools/build.py)\n"
+         "  KindleReadingGoal,  // Kindle: Dyadell Home (src/KindleDyadellHome.cpp)\n"
+         "  KindleHomePet,      // Kindle: Dyadell Home (src/KindlePetPickerActivity.cpp)\n"),
     ],
     "src/activities/settings/SettingsActivity.cpp": [
         ('#include "fontIds.h"\n',
          '#include "fontIds.h"\n#include "KindleMaintAccess.h"\n#include "KindleMaintenanceActivity.h"\n'
          '#include "KindleSettingsRows.h"\n#include "KindleWifi.h"\n#include "KindleWifiActivity.h"\n'
+         '#include "KindlePetPickerActivity.h"\n'
+         '\n// Kindle: Dyadell Home (src/KindleDyadellHome.cpp).\n'
+         'int kindleHomeGoalMinutes();\nvoid kindleHomeSetGoalMinutes(int minutes);\nint kindleHomePet();\n'
          '\nnamespace {\n'
          '// Kindle: the action rows this Kindle can use (src/KindleSettingsRows.h).\n'
          'bool kindleShowsAction(SettingAction action) {\n'
@@ -480,13 +511,17 @@ SOURCE_PATCHES = {
          '    case SettingAction::SdFirmwareUpdate: row = Row::Updates; break;\n'
          '    case SettingAction::KindleMaintenance: row = Row::Maintenance; break;\n'
          '    case SettingAction::ControlsSide: row = Row::PageButtons; break;  // only with page keys\n'
+         '    case SettingAction::KindleReadingGoal:\n'
+         '    case SettingAction::KindleHomePet:  // only Dyadell\'s Home shows them\n'
+         '      return SETTINGS.uiTheme == CrossPointSettings::KINDLE_DYADELL;\n'
          '    default: return true;\n'
          '  }\n'
          '  return kindle_rows::shown(row, kindle_rows::current());\n'
          '}\n'
          '// Kindle: Display rows under headings (src/KindleSettingsRows.h).\n'
          'kindle_rows::DisplayGroup kindleDisplayGroup(const SettingInfo& s) {\n'
-         '  return kindle_rows::displayGroup(s.key, s.type == SettingType::ACTION && s.action == SettingAction::UiFont);\n'
+         '  return kindle_rows::displayGroup(s.key, s.type == SettingType::ACTION &&  // with the theme\n'
+         '                                              (s.action == SettingAction::UiFont || s.action == SettingAction::KindleHomePet));\n'
          '}\n'
          '}  // namespace\n'),
         # Library gains Show hidden files and Show file extensions (from
@@ -519,12 +554,20 @@ SOURCE_PATCHES = {
         # Rows that open a screen end in "›" (Refresh library runs in place).
         ("      rowValues_[i] = settingValueText(setting);\n",
          "      rowValues_[i] = settingValueText(setting);\n"
+         "      if (setting.type == SettingType::ACTION && setting.action == SettingAction::KindleReadingGoal) {\n"
+         "        const int goal = kindleHomeGoalMinutes();  // Kindle\n"
+         "        rowValues_[i] = goal > 0 ? std::to_string(goal) + \" min\" : std::string(\"Off\");\n"
+         "      }\n"
+         "      if (setting.type == SettingType::ACTION && setting.action == SettingAction::KindleHomePet) {\n"
+         "        static const char* const kPets[] = {\"None\", \"Howard\", \"Bernard\", \"Benny\"};  // Kindle\n"
+         "        rowValues_[i] = kPets[std::clamp(kindleHomePet(), 0, 3)];\n"
+         "      }\n"
          "      if (setting.type == SettingType::ACTION && setting.action != SettingAction::RefreshLibrary &&\n"
          "          rowValues_[i].empty()) {\n"
          "        rowValues_[i] = \"\\u203A\";  // Kindle\n"
          "      }\n"),
         ("constexpr size_t EXTRA_ROWS_PER_SECTION = 6;\n",
-         "constexpr size_t EXTRA_ROWS_PER_SECTION = 7;  // Kindle: + Wi-Fi, Maintenance access\n"),
+         "constexpr size_t EXTRA_ROWS_PER_SECTION = 9;  // Kindle: + Wi-Fi, Maintenance access, goal, pet\n"),
         ("    if (target == section) settings.push_back(SettingInfo::Action(name, action));\n",
          "    if (target == section && kindleShowsAction(action)) settings.push_back(SettingInfo::Action(name, action));\n"),
         ("  addAction(SettingsSection::Network, StrId::STR_WIFI_NETWORKS, SettingAction::Network);\n",
@@ -532,10 +575,13 @@ SOURCE_PATCHES = {
          "  addAction(SettingsSection::Network, StrId::STR_WIFI_NETWORKS, SettingAction::Network);\n"),
         ("  addAction(SettingsSection::Network, StrId::STR_PLUGINS, SettingAction::Plugins);\n",
          "  addAction(SettingsSection::Network, StrId::STR_PLUGINS, SettingAction::Plugins);\n"
-         "  addAction(SettingsSection::Network, StrId::STR_NONE_OPT, SettingAction::KindleMaintenance);  // Kindle: last\n"),
+         "  addAction(SettingsSection::Network, StrId::STR_NONE_OPT, SettingAction::KindleMaintenance);  // Kindle: last\n"
+         "  addAction(SettingsSection::Reader, StrId::STR_KINDLE_READING_GOAL, SettingAction::KindleReadingGoal);  // Kindle\n"
+         "  addAction(SettingsSection::Display, StrId::STR_NONE_OPT, SettingAction::KindleHomePet);  // Kindle\n"),
         ("    item.label = I18N.get(settings[i].nameId);\n",
          "    item.label = settings[i].action == SettingAction::KindleWifi          ? \"Wi-Fi\"\n"
          "                 : settings[i].action == SettingAction::KindleMaintenance ? \"Maintenance access\"\n"
+         "                 : settings[i].action == SettingAction::KindleHomePet     ? \"Home pet\"\n"
          "                                                                          : I18N.get(settings[i].nameId);\n"),
         ("      case SettingAction::About:\n",
          "      case SettingAction::KindleWifi:\n"
@@ -552,6 +598,21 @@ SOURCE_PATCHES = {
          "          startActivityForResult(std::move(activity), nullptr);\n"
          "        } else {\n"
          '          LOG_ERR("SETTINGS", "OOM: KindleMaintenanceActivity");\n'
+         "        }\n"
+         "        break;\n"
+         "      case SettingAction::KindleReadingGoal:\n"
+         "        startActivityForResult(\n"
+         "            std::make_unique<IntervalSelectionActivity>(renderer, mappedInput, \"KindleReadingGoal\",\n"
+         "                                                        StrId::STR_KINDLE_READING_GOAL, kindleHomeGoalMinutes(), 0,\n"
+         "                                                        120, 5, 15, StrId::STR_SLEEP_TIMER_VALUE_FORMAT),\n"
+         "            [this](const ActivityResult& result) {\n"
+         "              if (!result.isCancelled) kindleHomeSetGoalMinutes(std::get<IntervalResult>(result.data).value);\n"
+         "              requestUpdate();\n"
+         "            });\n"
+         "        break;\n"
+         "      case SettingAction::KindleHomePet:\n"
+         "        if (auto activity = makeUniqueNoThrow<KindlePetPickerActivity>(renderer, mappedInput)) {\n"
+         "          startActivityForResult(std::move(activity), nullptr);\n"
          "        }\n"
          "        break;\n"
          "      case SettingAction::About:\n"),
@@ -812,6 +873,23 @@ SOURCE_PATCHES = {
          "  bool kindleOpenNote(const std::string& href);\n"),
     ],
     "src/activities/reader/EpubReaderActivity.cpp": [
+        # Dyadell Home (src/KindleDyadellHome.cpp): closing the book saves
+        # where it was left, for Home's "Where you stopped", and flushes
+        # today's reading. Under ActivityManager's render lock, before the
+        # section goes.
+        ("  if (footnoteDepth > 0 && epub) saveLinkStack();\n\n  section.reset();\n",
+         "  if (footnoteDepth > 0 && epub) saveLinkStack();\n"
+         "  if (section) {  // Kindle\n"
+         "    kindleHomeSavePlace(epub.get(), section.get(), currentSpineIndex,\n"
+         "                        kindleChapterMinutesLeft(section->estimatedTotalPages(), section->currentPage));\n"
+         "  } else {\n"
+         "    kindleHomeSavePlace(nullptr, nullptr, 0, -1);  // flushes the reading only\n"
+         "  }\n"
+         "\n  section.reset();\n"),
+        ("EpubReaderActivity::~EpubReaderActivity() {\n",
+         "int kindleChapterMinutesLeft(float estimatedPages, int page);  // Kindle: KindleReaderExtras.cpp\n"
+         "void kindleHomeSavePlace(const Epub* epub, Section* section, int spine, int minutesLeft);  // Kindle\n"
+         "\nEpubReaderActivity::~EpubReaderActivity() {\n"),
         # Footnote popup (plan step 9): the only footnote on the page, the
         # picker's choice and a tapped footnote link show the note over the
         # page; "Go to note" in it is the old jump.

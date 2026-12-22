@@ -17,6 +17,10 @@
 
 #include "CrossPointSettings.h"
 
+// KindleDyadellHome.cpp
+void kindleHomeNoteRead(uint32_t ms);
+void kindleHomeFlush();
+
 namespace {
 
 constexpr const char* kPrefsPath = "/.crosspoint/kindle-reader.txt";
@@ -53,12 +57,18 @@ void kindleReaderPageShown(const int spine, const int page) {
   if (follower().shown(millis(), spine, page)) {
     prefs().pace = follower().pace();
     unsaved = true;
+    kindleHomeNoteRead(follower().lastReadMs());  // today's reading, the pet's card
   }
   if (unsaved && (lastSave == 0 || millis() - lastSave >= kPaceSaveGapMs)) {
     save();
+    kindleHomeFlush();
     lastSave = millis();
     unsaved = false;
   }
+}
+
+int kindleChapterMinutesLeft(const float estimatedPages, const int page) {
+  return reading_pace::minutesLeft(follower().pace(), reading_pace::pagesLeft(estimatedPages, page));
 }
 
 void kindleSetChapterTimeLeft(const float estimatedPages, const int page) {

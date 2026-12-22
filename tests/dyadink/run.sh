@@ -33,7 +33,22 @@ $cxx $defs $inc tests/dyadink/VisibleTextScannerTest.cpp dyadink/lib/Epub/Epub/V
   dyadink/lib/Epub/Epub/PhraseMatcher.cpp "$fw/lib/Epub/Epub/htmlEntities.cpp" "$fw/lib/Utf8/Utf8.cpp" \
   "$out/xmlparse.o" "$out/xmlrole.o" "$out/xmltok.o" -o "$out/visible_text_scanner"
 
-for t in jump_back book_search page_turn reading_pace spread_status note_text phrase_matcher visible_text_scanner; do
+# Home (src/KindleHome*): the last line, the reading log and the pet. The pet
+# tests include "../../ulp/pet.h" (dyad.ink's layout): they are compiled
+# from $out/t/p/, with $out/ulp linked to src/dyadink, where pet.h is here.
+$cxx -Isrc tests/dyadink/LastLineTest.cpp src/dyadink/LastLine.cpp -o "$out/last_line"
+$cxx -Isrc tests/dyadink/ReadingLogTest.cpp -o "$out/reading_log"
+mkdir -p "$out/t/p"
+ln -s "$here/src/dyadink" "$out/ulp"
+cc -c -Wall -funsigned-char src/dyadink/pet.c -o "$out/pet.o"
+for p in pet pet_stats pet_facing pet_floor home_pet; do
+  src=$(echo "$p" | awk -F_ '{for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2)}')Test
+  cp "tests/dyadink/$src.cpp" "$out/t/p/$src.cpp"
+  $cxx -I"$here/tests" -Isrc "$out/t/p/$src.cpp" "$out/pet.o" -o "$out/$p"
+done
+
+for t in jump_back book_search page_turn reading_pace spread_status note_text phrase_matcher visible_text_scanner \
+  last_line reading_log pet pet_stats pet_facing pet_floor home_pet; do
   printf '%s: ' "$t"
   "$out/$t"
 done
