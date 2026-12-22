@@ -19,6 +19,8 @@ inc="-I$fw/test/koreader_xpath_resolver/stubs -Idyadink/lib/Epub -Idyadink/lib/E
 $cxx -Isrc tests/dyadink/JumpBackTest.cpp -o "$out/jump_back"
 $cxx -Isrc tests/dyadink/BookSearchTest.cpp -o "$out/book_search"
 $cxx -Isrc/dyadink tests/dyadink/PageTurnTest.cpp -o "$out/page_turn"
+$cxx -Isrc tests/dyadink/ReadingPaceTest.cpp -o "$out/reading_pace"
+$cxx -Isrc tests/dyadink/SpreadStatusTest.cpp -o "$out/spread_status"
 $cxx $defs $inc tests/dyadink/PhraseMatcherTest.cpp dyadink/lib/Epub/Epub/PhraseMatcher.cpp \
   "$fw/lib/Utf8/Utf8.cpp" -o "$out/phrase_matcher"
 for c in xmlparse xmlrole xmltok; do
@@ -28,7 +30,7 @@ $cxx $defs $inc tests/dyadink/VisibleTextScannerTest.cpp dyadink/lib/Epub/Epub/V
   dyadink/lib/Epub/Epub/PhraseMatcher.cpp "$fw/lib/Epub/Epub/htmlEntities.cpp" "$fw/lib/Utf8/Utf8.cpp" \
   "$out/xmlparse.o" "$out/xmlrole.o" "$out/xmltok.o" -o "$out/visible_text_scanner"
 
-for t in jump_back book_search page_turn phrase_matcher visible_text_scanner; do
+for t in jump_back book_search page_turn reading_pace spread_status phrase_matcher visible_text_scanner; do
   printf '%s: ' "$t"
   "$out/$t"
 done

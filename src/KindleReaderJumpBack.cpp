@@ -12,6 +12,8 @@
 #include "KindleReaderMenu.h"
 #include "activities/reader/EpubReaderActivity.h"
 
+void kindleReaderPageShown(int spine, int page);  // KindleReaderExtras.cpp
+
 // Under the render lock, for each page shown (pageCount 0: an empty chapter,
 // which reading on passes through, never a jump).
 void EpubReaderActivity::kindleNoteShownForJumpBack(const int pageCount) {
@@ -32,6 +34,7 @@ void EpubReaderActivity::kindleNoteShownForJumpBack(const int pageCount) {
     kindleJumpBack.shown(shown);
   }
   kindle_reader_menu::canGoBack() = kindleJumpBack.canGoBack();
+  if (pageCount > 0) kindleReaderPageShown(currentSpineIndex, section->currentPage);  // time left (step 10)
 }
 
 // The menu's "Back to previous place": the page shown before the last jump,

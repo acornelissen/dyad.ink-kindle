@@ -531,7 +531,21 @@ SOURCE_PATCHES = {
          'kindle_reader_menu::label(moreItems[row].action, I18N.get(moreItems[row].labelId)) : "";'),
         ('#include "BookFontSystem.h"\n',
          '#include "BookFontSystem.h"\n#include "KindleBookSearchActivity.h"\n#include "KindleReaderMenu.h"\n#include "activities/util/ConfirmationActivity.h"\n'
-         '#include "dyadink/util/PageTurn.h"\n'),
+         '#include "dyadink/util/PageTurn.h"\n'
+         "// Kindle: time left in the chapter and the edge mark (src/KindleReaderExtras.cpp).\n"
+         "void kindleSetChapterTimeLeft(float estimatedPages, int page);\n"
+         "void kindleClearChapterTimeLeft();\n"
+         "void kindleDrawChapterEdge(const GfxRenderer& renderer, int page, int count, int textHeight);\n"),
+        # Time left in the chapter beside its page count, and the chapter edge
+        # mark (plan step 10; src/KindleReaderExtras.*, tested). The status bar
+        # is drawn with every page, so the mark goes with it.
+        ("  GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, textYOffset, true, currentPageBookmarked,\n"
+         "                    section ? section->isBuilding() : false);\n}\n",
+         "  if (section) kindleSetChapterTimeLeft(section->estimatedTotalPages(), section->currentPage);  // Kindle\n"
+         "  GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, textYOffset, true, currentPageBookmarked,\n"
+         "                    section ? section->isBuilding() : false);\n"
+         "  kindleClearChapterTimeLeft();  // Kindle: other readers draw no time left\n"
+         "  if (section) kindleDrawChapterEdge(renderer, currentPage, static_cast<int>(pageCount), buildViewportHeight);\n}\n"),
         # Chapter-edge page turns (dyad.ink PageTurn.h c5ff9ad0, copied to
         # src/dyadink/util/, tested): a forward turn at the end of a partial
         # cache builds on instead of skipping the rest of the chapter, and an
@@ -920,6 +934,43 @@ SOURCE_PATCHES = {
     ],
     # Home > Power (src/KindlePowerActivity.cpp) gets its own Home icon, the
     # Lucide "power" glyph (src/KindlePowerIcon.h, LyraTheme.cpp above).
+    # Time left in the chapter after its page count, e.g. "12/30 · 8 min"
+    # (plan step 10; empty until the pace is known, and outside the EPUB reader).
+    "src/components/themes/BaseTheme.cpp": [
+        ("void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,\n",
+         "const char* kindleChapterTimeLeft();  // Kindle: src/KindleReaderExtras.cpp\n\n"
+         "void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,\n"),
+        ("    char progressStr[32];\n", "    char progressStr[48];  // Kindle: room for the time left\n"),
+        ('      snprintf(progressStr, sizeof(progressStr), "%d/%d  %.0f%%", currentPage, pageCount, bookProgress);\n',
+         '      snprintf(progressStr, sizeof(progressStr), "%d/%d%s  %.0f%%", currentPage, pageCount, kindleChapterTimeLeft(),\n'
+         "               bookProgress);\n"),
+        ('      snprintf(progressStr, sizeof(progressStr), "%d/%d", currentPage, pageCount);\n',
+         '      snprintf(progressStr, sizeof(progressStr), "%d/%d%s", currentPage, pageCount, kindleChapterTimeLeft());\n'),
+    ],
+    # Customise status bar gains "Chapter edge mark" (plan step 10), off by
+    # default, kept in the port's own file (src/KindleReaderExtras.cpp), not in
+    # settings.json, so the web settings page shows no row without a label.
+    "src/activities/settings/StatusBarSettingsActivity.h": [
+        ("  static constexpr int MAX_STATUS_BAR_ITEMS = 8;\n",
+         "  static constexpr int MAX_STATUS_BAR_ITEMS = 9;  // Kindle: + Chapter edge mark\n"),
+    ],
+    "src/activities/settings/StatusBarSettingsActivity.cpp": [
+        ("  ITEM_XTC_STATUS_BAR,\n  ITEM_CLOCK,", "  ITEM_XTC_STATUS_BAR,\n  ITEM_KINDLE_EDGE,  // Kindle\n  ITEM_CLOCK,"),
+        ("    StrId::STR_XTC_STATUS_BAR,\n    StrId::STR_CLOCK,\n",
+         "    StrId::STR_XTC_STATUS_BAR,\n    StrId::STR_CHAPTER,  // Kindle: label set in onEnter\n    StrId::STR_CLOCK,\n"),
+        ("const int verticalPreviewTextPadding = 40;\n}  // namespace\n",
+         "const int verticalPreviewTextPadding = 40;\n}  // namespace\n\n"
+         "// Kindle: src/KindleReaderExtras.cpp\nbool kindleChapterEdgeOn();\nvoid kindleToggleChapterEdge();\n"),
+        ("    rowItems_[i].actionValue = static_cast<int16_t>(i);\n  }\n}\n",
+         "    rowItems_[i].actionValue = static_cast<int16_t>(i);\n  }\n"
+         "  rowItems_[ITEM_KINDLE_EDGE].label = \"Chapter edge mark\";  // Kindle: no firmware string\n}\n"),
+        ("    case ITEM_CLOCK:\n      SETTINGS.statusBarClock = (SETTINGS.statusBarClock + 1) % STATUS_BAR_CLOCK_ITEMS;\n      break;\n",
+         "    case ITEM_CLOCK:\n      SETTINGS.statusBarClock = (SETTINGS.statusBarClock + 1) % STATUS_BAR_CLOCK_ITEMS;\n      break;\n"
+         "    case ITEM_KINDLE_EDGE:  // Kindle: saved in its own file\n      kindleToggleChapterEdge();\n      return;\n"),
+        ("  GUI.setCheckboxRow(rowItems_[ITEM_BATTERY], SETTINGS.statusBarBattery);\n",
+         "  GUI.setCheckboxRow(rowItems_[ITEM_BATTERY], SETTINGS.statusBarBattery);\n"
+         "  GUI.setCheckboxRow(rowItems_[ITEM_KINDLE_EDGE], kindleChapterEdgeOn());  // Kindle\n"),
+    ],
     "src/components/themes/BaseTheme.h": [
         ("  Usb,\n  Blocks\n};\n", "  Usb,\n  Blocks,\n  Power  // Kindle: Home > Power\n};\n"),
     ],

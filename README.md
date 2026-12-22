@@ -107,6 +107,12 @@ A summary of everything changed on top of CrossPoint and its simulator.
   book, then from the start; case and accents are ignored. Results list as
   the search finds them (tap anywhere to stop it); tap one to go there. It
   pauses every 20 results ("Find more") and stops at 80.
+- Once you have read three pages at your own pace, the status bar shows the
+  time left in the chapter after its page count ("12/30 · 8 min"). The pace
+  is learned from your forward page turns (quick flicks and long breaks do
+  not count) and kept in `.crosspoint/kindle-reader.txt`. **Chapter edge
+  mark** (Settings > Reader > Customise status bar, off by default) shows
+  your place in the chapter as a small mark down the right edge of the page.
 
 **Power**
 - Sleep with the power button or by closing the cover. Wake the same way.

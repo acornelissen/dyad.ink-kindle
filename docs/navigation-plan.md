@@ -142,7 +142,7 @@ Each step ships alone and updates README and CLAUDE.md for what it moves.
 | 7 | Back strip on screens over the reader | S | Done: `kindleSetActivity` gets `isForegroundReader()` (ActivityManager patch). qemu: a left-edge tap in the reader menu closes it (it used to pick the row); on the page it still turns back. Needs an on-device check |
 | 8 | Settings headings, refile, Controls cleanup, chevrons, path trail, help lines | M | Part 1 done: refile (Library gains Show hidden files, Show file extensions, Clear reading cache), Display headings (`kindle_rows::displayGroup`, tested), Page buttons only with page keys (`kindle_input::hasPageKeys()`), "›" on action rows, no Sync clock now. Left: path trail and help lines (with step 12's breadcrumb header), Page turn long press under Taps and gestures where there are no keys (needs a touch long-press meaning), the sleep-content setting in Display |
 | 9 | Footnote popup | L | Security review of the HTML extractor; keep every bound |
-| 10 | Time left in chapter and chapter edge mark | M | One shared anchor in `renderStatusBar` |
+| 10 | Time left in chapter and chapter edge mark | M | Done: time left after the chapter page count once the pace is known (no setting); edge mark a Customise status bar row, off by default; both in `/.crosspoint/kindle-reader.txt` (`src/KindleReaderExtras.*`) |
 | 11 | Sleep screen layouts: book info, highlight, if-found footer, jacket, rotation | M | One hook in `SleepActivity::onEnter`; port-owned file |
 | 12 | Dyadell theme | L | See below. After step 2 (overrides file adds the theme name) and step 8 (headings) |
 

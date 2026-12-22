@@ -54,6 +54,7 @@ g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o /tmp/kop && /tmp/kop
 g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o /tmp/krw && /tmp/krw
 g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o /tmp/krm && /tmp/krm
 g++ -std=c++17 -Isrc tests/kindle_awake_test.cpp -o /tmp/kaw && /tmp/kaw
+g++ -std=c++17 -Isrc tests/kindle_reader_extras_test.cpp -o /tmp/kre && /tmp/kre
 g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o /tmp/kst2 && /tmp/kst2
 sh tests/dyadink/run.sh ../crosspoint-reader
 dash tests/launcher_conf_test.sh
@@ -118,7 +119,13 @@ menu in groups (`src/KindleReaderMenu.h`, from dyad.ink's
 More; an unknown upstream row goes into More before Delete book cache), its
 headings and "›" in `EpubReaderMenuActivity.h/.cpp` (the toolbar's More panel
 shares the order through `buildMenuItems`), and Delete book cache confirms
-(`EpubReaderActivity.cpp`); Back to previous place (`EpubReaderActivity.h/.cpp`
+(`EpubReaderActivity.cpp`); time left in the chapter after the page count
+and the chapter edge mark (`src/KindleReaderExtras.h/.cpp`, tested; dyad.ink
+`ReadingPace.h` and `SpreadStatus.h` copied unchanged to `src/dyadink/`):
+`renderStatusBar` sets the time left around `GUI.drawStatusBar` (patched
+`BaseTheme.cpp` page count) and draws the mark; Customise status bar gains
+"Chapter edge mark"; both kept in `/.crosspoint/kindle-reader.txt`, not
+settings.json; Back to previous place (`EpubReaderActivity.h/.cpp`
 hooks: each page shown, the reader's own re-layout move, the menu action;
 glue in `src/KindleReaderJumpBack.cpp`); Search in Go to
 (`src/KindleBookSearchActivity.cpp`, adapted from dyad.ink: one list, help in
