@@ -32,6 +32,11 @@ DEFINES = [
     "SIMULATOR_DEVICE_METALIO_EINK4_PLUS",
     "FREEINK_DEVICE_METALIO_EINK4_PLUS=1",
     "BOARD_HAS_PSRAM",
+    # FreeType's auto-hinter, as the device firmware's platformio.ini [base]
+    # has it (the simulator leaves it out): TtfEpdFont asks for Auto hinting
+    # so stems of the TTF/OTF book fonts survive its 50% ink threshold, and
+    # without the module it logs "Auto hinting unavailable" and draws unhinted.
+    "FREEINK_FONT_ENABLE_AUTOHINT=1",
     "CROSSPOINT_SIMULATOR_PROJECT_WEBSERVER",
     "ENABLE_SERIAL_LOG",
     "LOG_LEVEL=2",
