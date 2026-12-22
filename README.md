@@ -113,6 +113,12 @@ A summary of everything changed on top of CrossPoint and its simulator.
   not count) and kept in `.crosspoint/kindle-reader.txt`. **Chapter edge
   mark** (Settings > Reader > Customise status bar, off by default) shows
   your place in the chapter as a small mark down the right edge of the page.
+- Tapping a footnote or endnote number shows the note in a sheet at the
+  bottom of the page. **Go to note** jumps to it as before (Back to previous
+  place returns); **Close**, Back or a tap outside the sheet keeps your
+  place. A long note is cut short in the sheet. The same applies to the
+  footnote picker in the reader menu. A link that is not a note, or a note
+  that cannot be found, jumps as before.
 
 **Power**
 - Sleep with the power button or by closing the cover. Wake the same way.

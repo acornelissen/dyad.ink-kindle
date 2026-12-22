@@ -56,6 +56,7 @@ g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o /tmp/krm && /tmp/krm
 g++ -std=c++17 -Isrc tests/kindle_awake_test.cpp -o /tmp/kaw && /tmp/kaw
 g++ -std=c++17 -Isrc tests/kindle_reader_extras_test.cpp -o /tmp/kre && /tmp/kre
 g++ -std=c++17 -Isrc tests/kindle_get_books_test.cpp -o /tmp/kgb && /tmp/kgb
+F=../crosspoint-reader; g++ -std=c++17 -O1 -Idyadink/src -I$F/src -I$F/src/util -I$F/lib/Epub -I$F/lib/Utf8 tests/kindle_note_test.cpp dyadink/src/dyadink/NoteText.cpp $F/src/util/HtmlToPlainText.cpp $F/lib/Epub/Epub/htmlEntities.cpp -o /tmp/kno && /tmp/kno
 g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o /tmp/kst2 && /tmp/kst2
 sh tests/dyadink/run.sh ../crosspoint-reader
 dash tests/launcher_conf_test.sh
@@ -137,7 +138,14 @@ and the chapter edge mark (`src/KindleReaderExtras.h/.cpp`, tested; dyad.ink
 "Chapter edge mark"; both kept in `/.crosspoint/kindle-reader.txt`, not
 settings.json; Back to previous place (`EpubReaderActivity.h/.cpp`
 hooks: each page shown, the reader's own re-layout move, the menu action;
-glue in `src/KindleReaderJumpBack.cpp`); Search in Go to
+glue in `src/KindleReaderJumpBack.cpp`); the footnote popup
+(`src/KindleNoteActivity.h`, glue and screen in `src/KindleReaderNote.cpp`;
+dyad.ink `NoteText.h/.cpp` unchanged in `dyadink/src/dyadink/`, put into
+the mirror by `MIRROR_ADDS`): a tapped footnote link, the only footnote and
+the picker's choice show the note over the page; "Go to note" is the old
+jump; any other link or an unfound note jumps. The chapter is untrusted:
+NoteText scans at most 2 MB, keeps a 16 KB window and returns at most 1200
+characters (`tests/kindle_note_test.cpp`, hostile inputs); Search in Go to
 (`src/KindleBookSearchActivity.cpp`, adapted from dyad.ink: one list, help in
 each row's second line, a touch stops a scan; the chapter text is untrusted,
 see the bounds in its header comment); chapter-edge page turns

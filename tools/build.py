@@ -522,9 +522,24 @@ SOURCE_PATCHES = {
          "  int kindleJumpBackRepositionedSpine = -1;  // the reader's own move after a re-layout\n"
          "  int kindleJumpBackRepositionedPage = -1;\n"
          "  void kindleNoteShownForJumpBack(int pageCount);\n"
-         "  void kindleGoBack();\n"),
+         "  void kindleGoBack();\n"
+         "  // Kindle: a footnote opens in a popup (src/KindleReaderNote.cpp); false = follow it.\n"
+         "  bool kindleOpenNote(const std::string& href);\n"),
     ],
     "src/activities/reader/EpubReaderActivity.cpp": [
+        # Footnote popup (plan step 9): the only footnote on the page, the
+        # picker's choice and a tapped footnote link show the note over the
+        # page; "Go to note" in it is the old jump.
+        ("  if (currentPageFootnotes.size() == 1) {\n    navigateToHref(currentPageFootnotes[0].href, true);\n",
+         "  if (currentPageFootnotes.size() == 1) {\n"
+         "    if (!kindleOpenNote(currentPageFootnotes[0].href)) navigateToHref(currentPageFootnotes[0].href, true);\n"),
+        ("    const auto& footnoteResult = std::get<FootnoteResult>(result.data);\n"
+         "    navigateToHref(footnoteResult.href, true);\n",
+         "    const auto& footnoteResult = std::get<FootnoteResult>(result.data);\n"
+         "    if (kindleOpenNote(footnoteResult.href)) return;  // Kindle: the popup\n"
+         "    navigateToHref(footnoteResult.href, true);\n"),
+        ("      if (link) {\n        navigateToHref(link->href, true);\n",
+         "      if (link) {\n        if (!kindleOpenNote(link->href)) navigateToHref(link->href, true);  // Kindle\n"),
         ('    LOG_DBG("ERS", "No pages to render");\n',
          '    LOG_DBG("ERS", "No pages to render");\n'
          "    kindleNoteShownForJumpBack(0);  // Kindle: reading on through an empty chapter is not a jump\n"),
@@ -1197,6 +1212,10 @@ MIRROR_ADDS = {
     "lib/Epub/Epub/VisibleTextScanner.cpp": "dyadink/lib/Epub/Epub/VisibleTextScanner.cpp",
     "lib/Epub/Epub/PhraseMatcher.h": "dyadink/lib/Epub/Epub/PhraseMatcher.h",
     "lib/Epub/Epub/PhraseMatcher.cpp": "dyadink/lib/Epub/Epub/PhraseMatcher.cpp",
+    # Footnote popup (src/KindleReaderNote.cpp), dyad.ink 04994b31: the note
+    # extractor, every read of book HTML bounded (tests/kindle_note_test.cpp).
+    "src/dyadink/NoteText.h": "dyadink/src/dyadink/NoteText.h",
+    "src/dyadink/NoteText.cpp": "dyadink/src/dyadink/NoteText.cpp",
 }
 
 
@@ -1254,6 +1273,7 @@ def mirror_firmware(fw, dst, generated=None):
                      % (rel, repo_path))
         text = (HERE / repo_path).read_text()
         out = dst / rel
+        out.parent.mkdir(parents=True, exist_ok=True)  # a folder the firmware lacks
         if not out.exists() or out.read_text() != text:
             out.write_text(text)
 

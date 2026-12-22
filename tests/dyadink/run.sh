@@ -21,6 +21,9 @@ $cxx -Isrc tests/dyadink/BookSearchTest.cpp -o "$out/book_search"
 $cxx -Isrc/dyadink tests/dyadink/PageTurnTest.cpp -o "$out/page_turn"
 $cxx -Isrc tests/dyadink/ReadingPaceTest.cpp -o "$out/reading_pace"
 $cxx -Isrc tests/dyadink/SpreadStatusTest.cpp -o "$out/spread_status"
+$cxx -Idyadink/src -I"$fw/src" -I"$fw/src/util" -I"$fw/lib/Epub" -I"$fw/lib/Utf8" tests/dyadink/NoteTextTest.cpp \
+  dyadink/src/dyadink/NoteText.cpp "$fw/src/util/HtmlToPlainText.cpp" "$fw/lib/Epub/Epub/htmlEntities.cpp" \
+  -o "$out/note_text"
 $cxx $defs $inc tests/dyadink/PhraseMatcherTest.cpp dyadink/lib/Epub/Epub/PhraseMatcher.cpp \
   "$fw/lib/Utf8/Utf8.cpp" -o "$out/phrase_matcher"
 for c in xmlparse xmlrole xmltok; do
@@ -30,7 +33,7 @@ $cxx $defs $inc tests/dyadink/VisibleTextScannerTest.cpp dyadink/lib/Epub/Epub/V
   dyadink/lib/Epub/Epub/PhraseMatcher.cpp "$fw/lib/Epub/Epub/htmlEntities.cpp" "$fw/lib/Utf8/Utf8.cpp" \
   "$out/xmlparse.o" "$out/xmlrole.o" "$out/xmltok.o" -o "$out/visible_text_scanner"
 
-for t in jump_back book_search page_turn reading_pace spread_status phrase_matcher visible_text_scanner; do
+for t in jump_back book_search page_turn reading_pace spread_status note_text phrase_matcher visible_text_scanner; do
   printf '%s: ' "$t"
   "$out/$t"
 done

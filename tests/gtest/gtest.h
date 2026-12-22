@@ -80,11 +80,17 @@ struct Void {
 #define EXPECT_LT(a, b) MG_EXPECT((a) < (b), #a " < " #b)
 #define EXPECT_GT(a, b) MG_EXPECT((a) > (b), #a " > " #b)
 #define EXPECT_GE(a, b) MG_EXPECT((a) >= (b), #a " >= " #b)
+#define EXPECT_LE(a, b) MG_EXPECT((a) <= (b), #a " <= " #b)
+#define EXPECT_STREQ(a, b) MG_EXPECT(std::string(a) == std::string(b), #a " == " #b)
 #define EXPECT_NEAR(a, b, tol) MG_EXPECT(std::fabs(static_cast<double>(a) - static_cast<double>(b)) <= (tol), \
                                          "|" #a " - " #b "| <= " #tol)
 #define ASSERT_TRUE(c) MG_ASSERT((c), #c)
 #define ASSERT_FALSE(c) MG_ASSERT(!(c), "!(" #c ")")
 #define ASSERT_EQ(a, b) MG_ASSERT((a) == (b), #a " == " #b)
+#define ASSERT_NE(a, b) MG_ASSERT((a) != (b), #a " != " #b)
+#define ASSERT_GE(a, b) MG_ASSERT((a) >= (b), #a " >= " #b)
+#define ASSERT_LE(a, b) MG_ASSERT((a) <= (b), #a " <= " #b)
+#define ASSERT_LT(a, b) MG_ASSERT((a) < (b), #a " < " #b)
 
 #ifdef MINI_GTEST_MAIN
 int main() {
