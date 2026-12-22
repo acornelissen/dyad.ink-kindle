@@ -168,9 +168,9 @@ SOURCE_PATCHES = {
     # saved-networks screen, src/KindleWifiActivity.cpp) and "Maintenance
     # access" last (bare, trusted CPK_MAINT_CMD: src/KindleMaintenanceActivity.cpp).
     "src/activities/settings/SettingsActivity.h": [
-        ("  ControlsTouch,\n  About,\n};\n",
+        ("  ControlsTouch,\n  About,\n",
          "  ControlsTouch,\n  About,\n  KindleWifi,         // Kindle (tools/build.py)\n"
-         "  KindleMaintenance,  // Kindle (tools/build.py)\n};\n"),
+         "  KindleMaintenance,  // Kindle (tools/build.py)\n"),
     ],
     "src/activities/settings/SettingsActivity.cpp": [
         ('#include "fontIds.h"\n',
@@ -581,10 +581,9 @@ SOURCE_PATCHES = {
         # keyboard) count only while a touch or a server request came
         # recently (src/KindleAwakeHold.h); left open they held the Kindle
         # awake until the battery ran out.
-        ("  if (userInput || activityManager.preventAutoSleep()) {\n    lastActivityTime = millis();",
+        ("  if (userInput || activityManager.preventAutoSleep() || debugWifiConnecting ||\n",
          "  // Kindle: called every frame (it records the input), so not after ||.\n"
-         "  if (kindleHoldAwake(userInput, activityManager.preventAutoSleep()) || userInput) {\n"
-         "    lastActivityTime = millis();"),
+         "  if (kindleHoldAwake(userInput, activityManager.preventAutoSleep()) || userInput || debugWifiConnecting ||\n"),
         # Home > Power > Sleep: sleep as for a power-button sleep click.
         ("  } else if (mappedInputManager.powerSleepClick()) {\n    enterDeepSleep();\n",
          "  } else if (mappedInputManager.powerSleepClick() || kindleTakeSleepRequest()) {  // Kindle: Power > Sleep\n"
@@ -631,7 +630,7 @@ SOURCE_PATCHES = {
         ("      const unsigned long idleStart = millis();\n"
          "      while (millis() - idleStart < 50) {\n"
          "        delay(10);\n"
-         "        if (gpio.rawInputActive()) break;\n"
+         "        if (gpio.rawInputActive() || gpio.consumeTouchEdge()) break;\n"
          "      }\n",
          "      kindleIdleWait();\n"),
     ],
@@ -1054,7 +1053,7 @@ SOURCE_PATCHES = {
          "                                kindleServeError.c_str(), true);\n"
          "    }\n"),
         ("    const auto labels = mappedInput.mapLabels(tr(STR_EXIT), \"\", \"\", \"\");\n"
-         "    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);\n  }\n  renderer.displayBuffer();\n",
+         "    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);\n    if (statusOnly) {\n",
          "    if (kindleBare()) {  // Kindle: who can reach it, and for how long\n"
          "      int ky = pageHeight - metrics.buttonHintsHeight - height * 2 - metrics.verticalSpacing * 2;\n"
          "      renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, ky, \"Open to devices on this network\", true,\n"
@@ -1063,7 +1062,7 @@ SOURCE_PATCHES = {
          "      renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, ky, kindleServeIdleText().c_str());\n"
          "    }\n"
          "    const auto labels = mappedInput.mapLabels(tr(STR_EXIT), \"\", \"\", \"\");\n"
-         "    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);\n  }\n  renderer.displayBuffer();\n"),
+         "    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);\n    if (statusOnly) {\n"),
     ],
     "src/MappedInputManager.cpp": [
         ("                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonTapAction),\n",

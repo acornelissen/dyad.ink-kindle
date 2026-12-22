@@ -2264,6 +2264,6 @@ void HalGPIO::startDeepSleep() {
   SimulatorLifecycle::rebootAsPowerWake();
 }
 
-bool HalGPIO::verifyPowerButtonWakeup() { return true; }
+bool HalGPIO::verifyPowerButtonWakeup(unsigned long) { return true; }
 
 HalGPIO gpio;

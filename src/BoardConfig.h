@@ -197,6 +197,9 @@
 
 namespace BoardConfig {
 
+// Firmware 2.1.0 API: an input with no GPIO.
+inline constexpr int8_t PIN_UNASSIGNED = -1;
+
 enum class Board {
   XteinkX4,
   XteinkX3,
@@ -267,6 +270,10 @@ struct BoardProfile {
     int8_t up;
     int8_t down;
     int8_t toggleSwitch = -1;
+    // Firmware 2.1.0 reads these to tell a Back key shared with Power. The
+    // Kindle has neither as a GPIO: both stay unassigned.
+    int8_t back = -1;
+    int8_t power = -1;
   } input;
   ViewableInsets viewableInsets = {};
   uint16_t displayWidth = 800;
@@ -475,6 +482,11 @@ inline bool hasTouch() {
 inline bool hasHomeKey() { return isX4Pro() || isMetalioEInk4() || isEegoA4() || isMetalioEInk4Plus(); }
 inline bool hasPwmFrontlight() { return isX4Pro() || isPaperMono() || isMetalioEInk4Plus(); }
 inline bool hasI2cFrontlight() { return isEegoA4() || isPicco(); }
+
+// Firmware 2.1.0 API: no Left/Right front keys means a side rocker (keyboard
+// moves in a line, no front-button remap). The Kindle keeps the behaviour it
+// had up to 2.1.0rc, where every board was treated as having them.
+inline bool hasHorizontalKeys() { return true; }
 
 inline void holdPowerRails() {}
 

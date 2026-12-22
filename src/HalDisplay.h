@@ -74,6 +74,11 @@ public:
   void waitRefreshComplete();
   bool supportsAsyncRefresh() const;
   void displayWindow(int x, int y, int w, int h);
+  // Firmware 2.1.0 API: the flag powers the controller down after the window
+  // (fading fix); the Kindle EPDC keeps no such state, so it is ignored.
+  void displayWindow(uint16_t x, uint16_t y, uint16_t w, uint16_t h, bool) {
+    displayWindow(static_cast<int>(x), static_cast<int>(y), static_cast<int>(w), static_cast<int>(h));
+  }
   void refreshDisplay(RefreshMode mode = RefreshMode::FAST_REFRESH,
                       bool turnOffScreen = false);
   void setBusyWaitSliceHook(bool (*)(int8_t, uint8_t)) {}
@@ -85,6 +90,11 @@ public:
     return false;
   }
   void controllerIdle() {}
+  // Firmware 2.1.0 API. How light the four image gray levels look on this
+  // panel (black, dark, light, white): the levels HalDisplay.cpp presents.
+  void imageGrayLevels(uint8_t levels[4]) const;
+  // Firmware 2.1.0 API: VCOM measurement (EEGO A4); the Kindle EPDC has none.
+  void refreshVcom() {}
 
   // Power management
   void deepSleep();

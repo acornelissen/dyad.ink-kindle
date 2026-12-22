@@ -73,6 +73,10 @@ public:
   unsigned long getHeldTime() const;
   unsigned long getPowerButtonHeldTime() const;
   bool rawInputActive();
+  // Kindle port: firmware 2.1.0 API (an idle wait ends on a touch edge).
+  // The idle wait here is kindleIdleWait(), which polls the touch device,
+  // and rawInputActive() already reports a finger down.
+  bool consumeTouchEdge() { return false; }
   bool wasCapacitivePagePressed() const;
   bool isCapacitivePagePressed(uint8_t buttonIndex) const;
   bool hasTouch() const;
@@ -105,7 +109,8 @@ public:
 
   // Verify power button was held long enough after wakeup.
   // The host wake path is synthetic, so verification always succeeds.
-  bool verifyPowerButtonWakeup();
+  // Firmware 2.1.0 API (minimum hold); the Kindle wakes through its own path.
+  bool verifyPowerButtonWakeup(unsigned long /*minimumHoldMs*/);
 
   // Check if USB is connected
   bool isUsbConnected() const;

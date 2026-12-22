@@ -286,6 +286,13 @@ const char* HalDisplay::controllerName() const {
 }
 
 
+void HalDisplay::imageGrayLevels(uint8_t levels[4]) const {
+  levels[0] = kGrayBlack;
+  levels[1] = kGrayDark;
+  levels[2] = kGrayLight;
+  levels[3] = kGrayWhite;
+}
+
 void HalDisplay::begin() {
   if (!kindle_screen::begin(kindle_geometry::get().width, kindle_geometry::get().height)) {
     // Without a screen the user could not even see how to leave, so quit and

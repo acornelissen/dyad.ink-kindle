@@ -36,6 +36,13 @@ bool HalClock::localTime(struct tm &out) const {
 #endif
 }
 
+bool HalClock::utcNow(time_t &out) const {
+  if (!_available)
+    return false;
+  out = std::time(nullptr);
+  return true;
+}
+
 bool HalClock::getTime(uint8_t &hour, uint8_t &minute) const {
   if (!_available)
     return false;
