@@ -223,7 +223,7 @@ Tracked as a separate spike; Dyadell does not depend on it.
 | Item | Where | Fix |
 |---|---|---|
 | Cross-site guard | `src/WebServer.cpp` (`Access-Control-Allow-Origin: *`, no login) | Done. Bare: the rules of `0ee649f`. Framework: `checkFrameworkHead`/`checkFrameworkWsHandshake` (`KindleServeRules.h`): Host must be an IPv4 address, `crosspoint.local` or `localhost` (421), Origin if sent the same host (403); no Origin still works. `Access-Control-Allow-Origin` dropped in both modes |
-| Overall fetch time limit | `src/SimHttpFetch.h` | Add `--max-time`, short on the sleep path, sized for downloads; map curl exit 28 |
+| Overall fetch time limit | `src/SimHttpFetch.h` | Done: `--max-time` 900 s on every fetch (64 MB at about 75 KB/s), the Sync-on-sleep deadline (20 s) shortens it; exit 28 mapped for the log and the catalogue's error screen |
 | Waiting screens hold the device awake | `main.cpp` idle check, File transfer, Calibre | A hold counts only while a client or a touch was heard recently; a long upload counts for its whole length |
 | Torn saves | `src/HalStorage.cpp` | `writeFile`: temp, checked write, fsync, rename. `close()` returns the real result. One patch removes `Storage.remove(finalPath)` in `ProgressFile.h` |
 | Busy loop on waiting screens | `main.cpp`, `src/HalGPIO.cpp` | A short `poll()` wait in the `skipLoopDelay` branch; the reader's background build stays fast |

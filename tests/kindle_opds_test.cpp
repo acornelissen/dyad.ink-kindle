@@ -220,6 +220,15 @@ int main() {
   const std::string refused = curlRun("1", "jane:pa\nss", log);
   expect(refused == "43\n", "bare: a login with a line break is refused before curl runs");
 
+  // Every fetch has an overall time limit (a trickling server cannot hold
+  // the reader for ever); a deadline (Sync on sleep) shortens it.
+  expect(bareRun.find("ARG --max-time\nARG 900.000\n") != std::string::npos, "every fetch: --max-time 900 s");
+  expect(sim_http_fetch::maxTimeSec(0, 5000) == 900.0, "no deadline: 900 s");
+  expect(sim_http_fetch::maxTimeSec(25000, 5000) == 20.0, "deadline 20 s away: 20 s");
+  expect(sim_http_fetch::maxTimeSec(5000 + 2000000, 5000) == 900.0, "a far deadline: still 900 s");
+  expect(sim_http_fetch::maxTimeSec(5900, 5000) < 0, "under 1 s left: no fetch");
+  expect(sim_http_fetch::failureText(28) != nullptr, "timed out has words for the screen");
+
   // Framework: as before (-u on the command line).
   const std::string fwRun = curlRun("0", login, log);
   expect(fwRun.find("ARG -u\nARG " + login + "\n") != std::string::npos && fwRun.find("ARG -K") == std::string::npos,

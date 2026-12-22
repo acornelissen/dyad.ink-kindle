@@ -226,6 +226,8 @@ inline const char* failureText(int exitCode) {
       return "secure connection failed";
     case 63:
       return "download too large";
+    case 28:
+      return "the server took too long";
     case 1:
       return "only http and https links work";
     default:
@@ -258,6 +260,9 @@ inline void logCurlFailure(int exitCode) {
     case 63:
       what = "response too large";
       break;
+    case 28:
+      what = "timed out";
+      break;
     case 1:
       what = "protocol refused (http and https only)";
       break;
@@ -274,6 +279,21 @@ inline void logCurlFailure(int exitCode) {
 inline std::atomic<long long>& deadlineMs() {
   static std::atomic<long long> at{0};
   return at;
+}
+
+// Kindle: every fetch's overall limit. curl's other limits (connect, under
+// 1 byte/s for the read timeout) let a trickling server hold the reader for
+// ever. 15 min fits the 64 MB cap at about 75 KB/s.
+constexpr long long kMaxFetchSec = 900;
+
+// The --max-time for a fetch starting at `now`: the overall limit, or what
+// is left before `deadline` (0 = none) if that is shorter; below 0 = too
+// little left (under 1 s), so no fetch starts.
+inline double maxTimeSec(long long deadline, long long now) {
+  if (!deadline) return static_cast<double>(kMaxFetchSec);
+  const long long left = deadline - now;
+  if (left < 1000) return -1;
+  return std::min(left / 1000.0, static_cast<double>(kMaxFetchSec));
 }
 
 // Kindle, bare: request headers and body go to curl in 0600 files (-H @file,
@@ -330,16 +350,13 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
     logCurlFailure(1);
     return false;
   }
-  // Kindle: a deadline (Sync on sleep) caps the whole run.
-  double maxTimeSec = 0;
-  if (const long long deadline = deadlineMs().load()) {
-    const long long left = deadline - kindle_net::nowMs();
-    if (left < 1000) {
-      out.curlExitCode = 28;  // curl's "operation timed out"
-      std::fprintf(stderr, "[kindle] fetch failed: time limit reached\n");
-      return false;
-    }
-    maxTimeSec = left / 1000.0;
+  // Kindle: the overall limit; a deadline (Sync on sleep) shortens it.
+  const long long deadline = deadlineMs().load();
+  const double maxTime = maxTimeSec(deadline, deadline ? kindle_net::nowMs() : 0);
+  if (maxTime < 0) {
+    out.curlExitCode = 28;  // curl's "operation timed out"
+    std::fprintf(stderr, "[kindle] fetch failed: time limit reached\n");
+    return false;
   }
   // Kindle, bare: headers, body and the Basic-auth login in private files
   // (see privateFile, curlUserConfig).
@@ -402,10 +419,10 @@ inline bool fetchWithCurl(const std::string& url, const char* method, const std:
   std::string cmd = hard ? "curl -q -sS --proto =http,https --proto-redir =http,https -D - " : "curl -sS -D - ";
   if (hard) cmd += "--max-filesize " + std::to_string(kMaxResponseBytes) + " ";
   cmd += limits;
-  if (maxTimeSec > 0) {
-    char maxTime[48];
-    snprintf(maxTime, sizeof(maxTime), "--max-time %.3f ", maxTimeSec);
-    cmd += maxTime;
+  {
+    char maxTimeArg[48];
+    snprintf(maxTimeArg, sizeof(maxTimeArg), "--max-time %.3f ", maxTime);
+    cmd += maxTimeArg;
   }
   if (followRedirects) cmd += "-L ";
   cmd += "-o " + shellQuote(tmpTemplate);

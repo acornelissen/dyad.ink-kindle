@@ -449,7 +449,9 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   every Kindle (`kindle_rows`). Rules: `outgoingRule`/`serversRule`,
   `tests/kindle_net_test.cpp`. Fetches are hardened in both modes
   (`SimHttpFetch.h hardened()`): curl `-q`, `--proto =http,https` (also
-  redirects), `--url`, 64 MB cap (`--max-filesize` and a size check before
+  redirects), `--url`, `--max-time` 900 s on every fetch (`kMaxFetchSec`,
+  `maxTimeSec`; less before a Sync-on-sleep deadline; exit 28 = "the server
+  took too long" on the catalogue's error screen), 64 MB cap (`--max-filesize` and a size check before
   reading), curl's stderr to /dev/null with `[kindle] fetch failed:` lines
   by exit code, file:// only with `CROSSPOINT_SIM_HTTP_MOCK_ROOT` (the bare
   launcher refuses `CROSSPOINT_SIM_HTTP_*` from crosspoint.conf); TLS is
