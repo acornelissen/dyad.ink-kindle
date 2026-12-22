@@ -31,6 +31,15 @@ class KindleDyadellTheme : public LyraTheme {
                       const std::function<std::string(int index)>& buttonLabel,
                       const std::function<UIIcon(int index)>& rowIcon) const override;
 
+  // The next header's title is a name (a folder, a book, a catalogue), so
+  // it takes no full stop. One header only.
+  static void nextTitleIsName();
+
+  // A calm full page for something that went wrong (dyad.ink): the header
+  // with `title` as its sentence, then `body` saying what to do. The caller
+  // clears the screen first and displays it after.
+  static void drawMessagePage(const GfxRenderer& renderer, const char* title, const char* body);
+
   // The page margin, the same on both sides.
   static int margin();
 };

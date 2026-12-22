@@ -398,8 +398,9 @@ Clear reading cache; Controls shows Page buttons only on a Kindle with
 page-turn keys. Rows that open another screen end in "›".
 The look is **Dyadell** (Display → UI theme; the default for a new
 settings file, Lyra and the others are still there): each screen's header
-names the screen Back returns to ("‹ Settings"), and tapping that name goes
-back; the focused row is marked by a bar and a bold label.
+names the screen Back returns to ("‹ SETTINGS"), and tapping that name goes
+back; titles end with a full stop unless they are names; the focused row is
+marked by a bar and a bold label; text is in Archivo.
 **Display → Sleep screen** has three more choices: **Book info** (the open
 book's title, author, chapter and how far you are), **Highlight** (one of
 the book's saved highlights; Book info when it has none) and **Rotate**

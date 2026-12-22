@@ -63,6 +63,105 @@ SRC_EXCLUDE = {
 # string no longer matches, the build stops and names the file (pinned
 # firmware revision: see tools/setup.sh). Injected code is marked "Kindle".
 SOURCE_PATCHES = {
+    "src/activities/UiTabListActivity.cpp": [
+        # Dyadell (dyad.ink 776ab55d): tabs with no grey band or pill; the active tab
+        # underlined, thicker while the tabs have the focus; the rule on the page's
+        # margins. Sizes in whole panel pixels (KindleGeometry.h).
+        ('#include "components/UITheme.h"\n',
+         '#include "components/UITheme.h"\n'
+         '#include "KindleDyadellTheme.h"  // Kindle\n'
+         '#include "KindleGeometry.h"     // Kindle\n'),
+        ('  // Focus/flash states keep the pill instead of falling back to an unset\n'
+         '  // (blank) style.\n',
+         '  const bool dyadell = metrics.listSelectionStyle == static_cast<int>(fui::SelectionStyle::Bar);  // Kindle\n'
+         '  if (dyadell) {\n'
+         '    tabStyles.selected = tabStyles.normal;\n'
+         '    tabProps.selectedUnderline = static_cast<uint8_t>(kindle_geometry::crispPx(tabsFocused ? 4 : 2));\n'
+         '  }\n'
+         '  // Focus/flash states keep the pill instead of falling back to an unset\n'
+         '  // (blank) style.\n'),
+        ('  if (tabsFocused && !metrics.tabPillFullSlot) {\n',
+         '  if (tabsFocused && !metrics.tabPillFullSlot && !dyadell) {  // Kindle: no band under Dyadell\n'),
+        ('  screen.target().fill(fui::Rect{tabRect.x, static_cast<int16_t>(tabRect.bottom() - divider), tabRect.width, divider},\n'
+         '                       fui::Paint::solid(fui::Color::Black));\n',
+         "  if (dyadell) {  // Kindle: the header rule's margins and thickness\n"
+         '    const int rule = kindle_geometry::crispPx(1);\n'
+         '    const int margin = KindleDyadellTheme::margin();\n'
+         '    screen.target().fill(fui::Rect{static_cast<int16_t>(margin), static_cast<int16_t>(tabRect.bottom() - rule),\n'
+         '                                   static_cast<int16_t>(renderer.getScreenWidth() - 2 * margin), static_cast<int16_t>(rule)},\n'
+         '                         fui::Paint::solid(fui::Color::Black));\n'
+         '  } else {\n'
+         '    screen.target().fill(fui::Rect{tabRect.x, static_cast<int16_t>(tabRect.bottom() - divider), tabRect.width, divider},\n'
+         '                         fui::Paint::solid(fui::Color::Black));\n'
+         '  }\n'),
+    ],
+    "src/components/OptionPopup.h": [
+        # Dyadell (Bar focus): the focused choice as a square black fill with white
+        # text, not the grey dither, which blurs when scaled to the panel.
+        ('      fui::setStyleRadius(props.buttonStyles, theme.listRowRadius);\n'
+         '    }\n',
+         '      fui::setStyleRadius(props.buttonStyles, theme.listRowRadius);\n'
+         '    }\n'
+         '    if (theme.listSelectionStyle == fui::SelectionStyle::Bar) {  // Kindle\n'
+         '      props.buttonStyles = fui::defaultButtonStyles();\n'
+         '      props.buttonStyles.focused = props.buttonStyles.selected;\n'
+         '      fui::setStyleRadius(props.buttonStyles, 0);\n'
+         '    }\n'),
+    ],
+    "src/activities/reader/DictionaryDefinitionActivity.cpp": [
+        # Dyadell: the headword takes no full stop.
+        ('  GUI.drawHeader(renderer, Rect{contentX, contentY + metrics.topPadding, contentWidth, metrics.headerHeight},\n'
+         '                 content.headword.c_str(), counter[0] ? counter : nullptr);\n',
+         '  KindleDyadellTheme::nextTitleIsName();  // Kindle\n'
+         '  GUI.drawHeader(renderer, Rect{contentX, contentY + metrics.topPadding, contentWidth, metrics.headerHeight},\n'
+         '                 content.headword.c_str(), counter[0] ? counter : nullptr);\n'),
+        ('#include "DictionaryDefinitionActivity.h"\n',
+         '#include "DictionaryDefinitionActivity.h"\n'
+         '\n'
+         '#include "KindleDyadellTheme.h"  // Kindle\n'),
+    ],
+    "src/components/CatalogScreens.cpp": [
+        # Dyadell (plan step 12): a catalogue's header is the theme's, its title a
+        # name (no full stop), as dyad.ink's drawCatalogHeader. With a Search button
+        # the firmware's header stays, so the button keeps working.
+        ('#include "icons/headerIcons.h"\n',
+         '#include "icons/headerIcons.h"\n'
+         '#include <cstring>\n\n#include "CrossPointSettings.h"  // Kindle\n#include "KindleDyadellTheme.h"  // Kindle\n'),
+        ('  const auto& metrics = UITheme::getInstance().getMetrics();\n'
+         '  const auto& theme = screen.theme();\n'
+         '  fui::HeaderProps header;\n',
+         '  const auto& metrics = UITheme::getInstance().getMetrics();\n'
+         '  if (SETTINGS.uiTheme == CrossPointSettings::KINDLE_DYADELL && trailingAction == fui::NO_ACTION) {  // Kindle\n'
+         '    if (!title || strcmp(title, tr(STR_PLUGINS)) != 0) KindleDyadellTheme::nextTitleIsName();\n'
+         '    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, title);\n'
+         '    screen.setContentMarginFromScreen(catalogContentMargin());\n'
+         '    return;\n'
+         '  }\n'
+         '  const auto& theme = screen.theme();\n'
+         '  fui::HeaderProps header;\n'),
+    ],
+    "src/components/UiAppHelpers.h": [
+        # The label slot (group labels, header battery) takes Archivo's label face
+        # under Dyadell (src/KindleDyadellFonts.h).
+        ('#include <I18n.h>\n',
+         '#include <I18n.h>\n'
+         '\n'
+         'int kindleDyadellLabelFontId();  // Kindle: src/KindleDyadellFonts.cpp\n'),
+        ('  target.setFont(freeink::ui::GfxRendererTarget::FONT_LABEL, SMALL_FONT_ID);\n',
+         '  target.setFont(freeink::ui::GfxRendererTarget::FONT_LABEL, kindleDyadellLabelFontId());  // Kindle\n'),
+    ],
+    "src/SdCardFontSystem.h": [
+        # Dyadell (src/KindleDyadellFonts.cpp) swaps the built-in UI faces; the
+        # caller then runs applyUiFont() under the render lock.
+        ('  bool applyUiFont(GfxRenderer& renderer, const char* name);\n',
+         '  bool applyUiFont(GfxRenderer& renderer, const char* name);\n'
+         '  // Kindle: the built-in UI faces applyUiFont() restores and falls back to.\n'
+         '  void kindleSetBuiltinUiFonts(const EpdFontFamily& small, const EpdFontFamily& ui10, const EpdFontFamily& ui12) {\n'
+         '    builtinUiFonts_[0] = &small;\n'
+         '    builtinUiFonts_[1] = &ui10;\n'
+         '    builtinUiFonts_[2] = &ui12;\n'
+         '  }\n'),
+    ],
     # Board name reported to the web UI and logs.
     "src/network/FirmwareBoardTag.cpp": [
         ("#if FREEINK_DEVICE_X4PRO\n",
@@ -155,6 +254,13 @@ SOURCE_PATCHES = {
          "      break;\n"
          "    }\n"
          "    case CrossPointSettings::UI_THEME::LYRA: {"),
+        # Dyadell's Archivo faces follow the theme (applied by the activity loop).
+        ('#include "KindleDyadellTheme.h"  // Kindle\n',
+         '#include "KindleDyadellTheme.h"  // Kindle\n'
+         '#include "KindleDyadellFonts.h"  // Kindle\n'),
+        ('  // Kindle: value 4 is Dyadell here, not Cover Grid.\n',
+         '  // Kindle: value 4 is Dyadell here, not Cover Grid.\n'
+         '  kindleDyadellFontsWanted(type == CrossPointSettings::KINDLE_DYADELL);\n'),
     ],
     # Dyadell's list tokens (src/KindleDyadellTheme.cpp): rows at least 7 mm
     # on touch. A no-op under other themes.
@@ -172,6 +278,10 @@ SOURCE_PATCHES = {
         ("  Triangle,   // rows keep their normal style; triangle marker\n",
          "  Triangle,   // rows keep their normal style; triangle marker\n"
          "  Bar,        // Kindle: a bar beside the label, label bold (dyad.ink)\n"),
+        # Group labels in tracked capitals in the label font (dyad.ink SDK ba964271).
+        ('  SelectionStyle listSelectionStyle = SelectionStyle::InvertFill;\n',
+         '  SelectionStyle listSelectionStyle = SelectionStyle::InvertFill;\n'
+         '  bool listHeaderCaps = false;  // Kindle: group labels in tracked capitals, label font\n'),
     ],
     "freeink-sdk/libs/ui/FreeInkUI/include/FreeInkApp.h": [
         ("      case SelectionStyle::Underline:\n",
@@ -186,6 +296,13 @@ SOURCE_PATCHES = {
          "        themed.boldSelected = true;\n"
          "        break;\n"
          "      case SelectionStyle::Underline:\n"),
+        ('    if (textStyleUnset(themed.headerText))\n'
+         '      themed.headerText = theme_.smallText;\n',
+         '    if (textStyleUnset(themed.headerText)) {\n'
+         '      themed.headerText = theme_.smallText;\n'
+         '      if (theme_.listHeaderCaps) themed.headerText.font = 3;  // Kindle: GfxRendererTarget::FONT_LABEL\n'
+         '    }\n'
+         '    if (theme_.listHeaderCaps) themed.headerCaps = true;  // Kindle\n'),
     ],
     "freeink-sdk/libs/ui/FreeInkUI/include/components/lists/list.h": [
         ("  Bitmap, // caller-supplied glyph (markerBitmap/markerAsset) at the left edge\n",
@@ -207,6 +324,43 @@ SOURCE_PATCHES = {
          "                                 props.markerThickness, barH},\n"
          "                            props.markerPaint);\n"
          "      } else if (props.selectionMarker == SelectionMarker::Bitmap) {\n"),
+        ('  bool headerUnderline = true;\n',
+         '  bool headerUnderline = true;\n'
+         '  bool headerCaps = false;  // Kindle: tracked ASCII capitals (dyad.ink)\n'),
+        ("namespace freeink {\nnamespace ui {\n\nstruct ListItem {\n",
+         "namespace freeink {\nnamespace ui {\n\n"
+         "// Kindle (dyad.ink ba964271): a group label in tracked capitals, a hair\n"
+         "// space (U+200A) between letters and each space tripled; at most what\n"
+         "// fits in out. Returns out, or text unchanged when caps is false.\n"
+         "inline const char* kindleHeaderCaps(const char* text, const bool caps, char (&out)[160]) {\n"
+         "  if (!text || !caps) return text;\n"
+         "  size_t n = 0;\n"
+         "  for (size_t k = 0; text[k] && n + 8 < sizeof(out); ++k) {\n"
+         "    const char c = text[k];\n"
+         "    if (c == ' ') {\n"
+         "      out[n++] = ' ';\n"
+         "      out[n++] = ' ';\n"
+         "      out[n++] = ' ';\n"
+         "      continue;\n"
+         "    }\n"
+         "    if (k > 0 && text[k - 1] != ' ' && static_cast<unsigned char>(c) < 0x80) {\n"
+         "      out[n++] = '\\xE2';\n"
+         "      out[n++] = '\\x80';\n"
+         "      out[n++] = '\\x8A';\n"
+         "    }\n"
+         "    out[n++] = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c;\n"
+         "  }\n"
+         "  out[n] = '\\0';\n"
+         "  return out;\n"
+         "}\n\n"
+         "struct ListItem {\n"),
+        ("      frame.target().text(headerRow, item.label, props.headerText);\n",
+         "      char caps[160];  // Kindle\n"
+         "      frame.target().text(headerRow, kindleHeaderCaps(item.label, props.headerCaps, caps), props.headerText);\n"),
+        ("      frame.target().text(headerRow, item.sectionHeading, props.headerText);\n",
+         "      char caps[160];  // Kindle\n"
+         "      frame.target().text(headerRow, kindleHeaderCaps(item.sectionHeading, props.headerCaps, caps),\n"
+         "                          props.headerText);\n"),
     ],
     # Bare system with the servers off: no File transfer row on Home
     # (KindleNet.h), so the row index <-> item mapping skips it. The Cover
@@ -581,6 +735,14 @@ SOURCE_PATCHES = {
          "  items.push_back({MenuAction::SEARCH, StrId::STR_SEARCH});  // Kindle\n"
          "  if (kindle_reader_menu::canGoBack()) items.push_back({MenuAction::JUMP_BACK, StrId::STR_NONE_OPT});  // Kindle\n"
          "  kindle_reader_menu::arrange(items);  // Kindle (tools/build.py)\n}\n"),
+        # Dyadell: the book's title takes no full stop.
+        ('  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), title.c_str());\n',
+         '  KindleDyadellTheme::nextTitleIsName();  // Kindle\n'
+         '  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), title.c_str());\n'),
+        ('#include "EpubReaderMenuActivity.h"\n',
+         '#include "EpubReaderMenuActivity.h"\n'
+         '\n'
+         '#include "KindleDyadellTheme.h"  // Kindle\n'),
     ],
     # Delete book cache asks first (both the list menu and the More panel end
     # here); the book is laid out again next time and the place is kept.
@@ -696,6 +858,32 @@ SOURCE_PATCHES = {
          "          }\n        }\n      }\n      onGoHome();\n      return;\n    }\n",
          "            LOG_ERR(\"ERS\", \"Failed to save progress before cache clear\");\n"
          "          }\n        }\n      }\n      onGoHome();\n      });\n      return;\n    }\n"),
+        # Dyadell: a calm message page, not a popup or a bare line, when a chapter
+        # cannot be built or a page cannot load (dyad.ink).
+        ('    renderer.clearScreen();\n'
+         '    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");\n'
+         '    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);\n'
+         '    GUI.drawPopup(renderer, message ? message : tr(STR_INDEX_FAILED));\n',
+         '    renderer.clearScreen();\n'
+         '    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");\n'
+         '    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);\n'
+         '    if (!message && SETTINGS.uiTheme == CrossPointSettings::KINDLE_DYADELL) {  // Kindle\n'
+         '      KindleDyadellTheme::drawMessagePage(renderer, tr(STR_KINDLE_BOOK_WONT_OPEN), tr(STR_KINDLE_BOOK_WONT_OPEN_BODY));\n'
+         '      renderer.displayBuffer();\n'
+         '      automaticPageTurnActive = false;\n'
+         '      return;\n'
+         '    }\n'
+         '    GUI.drawPopup(renderer, message ? message : tr(STR_INDEX_FAILED));\n'),
+        ('        renderer.drawCenteredText(UI_12_FONT_ID, 300, tr(STR_PAGE_LOAD_ERROR), true, EpdFontFamily::BOLD);\n',
+         '        if (SETTINGS.uiTheme == CrossPointSettings::KINDLE_DYADELL) {  // Kindle\n'
+         '          KindleDyadellTheme::drawMessagePage(renderer, tr(STR_KINDLE_PAGE_WONT_LOAD), tr(STR_KINDLE_PAGE_WONT_LOAD_BODY));\n'
+         '        } else {\n'
+         '          renderer.drawCenteredText(UI_12_FONT_ID, 300, tr(STR_PAGE_LOAD_ERROR), true, EpdFontFamily::BOLD);\n'
+         '        }\n'),
+        ('#include "EpubReaderActivity.h"\n',
+         '#include "EpubReaderActivity.h"\n'
+         '\n'
+         '#include "KindleDyadellTheme.h"  // Kindle\n'),
     ],
     # Progress saves: rename replaces the old file atomically on the
     # Kindle's filesystems (POSIX), unlike SdFat's; removing it first left a
@@ -766,6 +954,13 @@ SOURCE_PATCHES = {
          "        if (gpio.rawInputActive() || gpio.consumeTouchEdge()) break;\n"
          "      }\n",
          "      kindleIdleWait();\n"),
+        # Dyadell's Archivo faces (src/KindleDyadellFonts.*): the label and title
+        # faces, and the UI set for the theme, before the font system starts.
+        ('#include <builtinFonts/all.h>\n',
+         '#include <builtinFonts/all.h>\n'
+         '#include "KindleDyadellFonts.h"  // Kindle\n'),
+        ('  sdFontSystem.begin(renderer, smallFontFamily, ui10FontFamily, ui12FontFamily);\n',
+         "  kindleDyadellFontsBegin();  // Kindle: sdFontSystem.begin() with the theme's UI faces\n"),
     ],
     # Kindle reader touch layout. Swipes work as in stock CrossPoint (sideways
     # = pages, bottom-edge up = menu). Taps; strips are 1/12 of the height:
@@ -880,6 +1075,17 @@ SOURCE_PATCHES = {
          "                     !HeaderBackTapTarget::contains(tx, ty) &&\n"
          "                     tx >= renderer.getScreenWidth() / 3 &&\n"
          "                     tx < renderer.getScreenWidth() - renderer.getScreenWidth() / 3;"),
+        # Swap the UI faces when the theme changed, under the render lock as the
+        # UI font recovery below does.
+        ('#include "dyadink/Breadcrumbs.h"  // Kindle\n',
+         '#include "dyadink/Breadcrumbs.h"  // Kindle\n'
+         '#include "KindleDyadellFonts.h"  // Kindle\n'),
+        ('void ActivityManager::loop() {\n',
+         'void ActivityManager::loop() {\n'
+         '  if (kindleDyadellFontsPoll()) {  // Kindle\n'
+         '    refreshSharedUiThemeTokens(makeUiTarget(renderer));\n'
+         '    requestUpdate();\n'
+         '  }\n'),
     ],
     # Kindle system and jailbreak folders at the top of the drive: left out of
     # the Library and hidden in Browse Files. Keep both lists the same, and
@@ -909,6 +1115,37 @@ SOURCE_PATCHES = {
          "  return false;\n"
          "}\n\n"
          "void FileBrowserActivity::loadFiles() {\n"),
+        # Dyadell: a folder's name takes no full stop (dyad.ink), nor the root's.
+        ('  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName.c_str());\n',
+         '  // Kindle: the root is "Kindle" here, a name too.\n'
+         '  if (mode != Mode::PickFirmware) KindleDyadellTheme::nextTitleIsName();  // Kindle\n'
+         '  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName.c_str());\n'),
+        ('#include "FileBrowserActivity.h"\n',
+         '#include "FileBrowserActivity.h"\n'
+         '\n'
+         '#include "KindleDyadellTheme.h"  // Kindle\n'),
+        # Dyadell (dyad.ink 776ab55d): the path footer's rule and text on the page's
+        # margins, the rule as thick as the header's.
+        ('    screen.target().fill(fui::Rect{band.x, band.y, band.width, 3}, fui::Paint::solid(fui::Color::Black));\n',
+         '    const bool dyadell = SETTINGS.uiTheme == CrossPointSettings::KINDLE_DYADELL;  // Kindle\n'
+         '    const int dyMargin = KindleDyadellTheme::margin();\n'
+         '    const int pathLeft = dyadell ? dyMargin : band.x + metrics.contentSidePadding;\n'
+         '    if (dyadell) {\n'
+         '      screen.target().fill(fui::Rect{static_cast<int16_t>(dyMargin), band.y,\n'
+         '                                     static_cast<int16_t>(renderer.getScreenWidth() - 2 * dyMargin),\n'
+         '                                     static_cast<int16_t>(kindle_geometry::crispPx(1))},\n'
+         '                           fui::Paint::solid(fui::Color::Black));\n'
+         '    } else {\n'
+         '      screen.target().fill(fui::Rect{band.x, band.y, band.width, 3}, fui::Paint::solid(fui::Color::Black));\n'
+         '    }\n'),
+        ('    const int pathMaxWidth = band.width - metrics.contentSidePadding * 2;\n',
+         '    const int pathMaxWidth =\n'
+         '        dyadell ? renderer.getScreenWidth() - 2 * dyMargin : band.width - metrics.contentSidePadding * 2;  // Kindle\n'),
+        ('    renderer.drawText(SMALL_FONT_ID, band.x + metrics.contentSidePadding, pathY, pathDisplay);\n',
+         '    renderer.drawText(SMALL_FONT_ID, pathLeft, pathY, pathDisplay);  // Kindle: pathLeft\n'),
+        ('#include "KindleDyadellTheme.h"  // Kindle\n',
+         '#include "KindleDyadellTheme.h"  // Kindle\n'
+         '#include "KindleGeometry.h"      // Kindle\n'),
     ],
     # Password fields (InputType::Password; Settings > "Wi-Fi" (bare) types a
     # Wi-Fi password here, src/KindleWifiActivity.cpp):
@@ -1141,6 +1378,13 @@ SOURCE_PATCHES = {
          "               bookProgress);\n"),
         ('      snprintf(progressStr, sizeof(progressStr), "%d/%d", currentPage, pageCount);\n',
          '      snprintf(progressStr, sizeof(progressStr), "%d/%d%s", currentPage, pageCount, kindleChapterTimeLeft());\n'),
+        # The label slot as in UiAppHelpers.h.
+        ('#include "BaseTheme.h"\n',
+         '#include "BaseTheme.h"\n'
+         '\n'
+         'int kindleDyadellLabelFontId();  // Kindle: src/KindleDyadellFonts.cpp\n'),
+        ('  ui.target.setFont(fui::GfxRendererTarget::FONT_LABEL, SMALL_FONT_ID);\n',
+         '  ui.target.setFont(fui::GfxRendererTarget::FONT_LABEL, kindleDyadellLabelFontId());  // Kindle\n'),
     ],
     # Customise status bar gains "Chapter edge mark" (plan step 10), off by
     # default, kept in the port's own file (src/KindleReaderExtras.cpp), not in
@@ -1368,6 +1612,16 @@ MIRROR_ADDS = {
     # extractor, every read of book HTML bounded (tests/kindle_note_test.cpp).
     "src/dyadink/NoteText.h": "dyadink/src/dyadink/NoteText.h",
     "src/dyadink/NoteText.cpp": "dyadink/src/dyadink/NoteText.cpp",
+    # Dyadell's Archivo faces (src/KindleDyadellFonts.*), dyad.ink cb0e4d66,
+    # generated by its convert-dyadell-fonts.py; OFL in licenses/Archivo-OFL.txt.
+    "lib/EpdFont/builtinFonts/archivo_7_label.h": "dyadink/lib/EpdFont/builtinFonts/archivo_7_label.h",
+    "lib/EpdFont/builtinFonts/archivo_8_regular.h": "dyadink/lib/EpdFont/builtinFonts/archivo_8_regular.h",
+    "lib/EpdFont/builtinFonts/archivo_8_bold.h": "dyadink/lib/EpdFont/builtinFonts/archivo_8_bold.h",
+    "lib/EpdFont/builtinFonts/archivo_10_regular.h": "dyadink/lib/EpdFont/builtinFonts/archivo_10_regular.h",
+    "lib/EpdFont/builtinFonts/archivo_10_bold.h": "dyadink/lib/EpdFont/builtinFonts/archivo_10_bold.h",
+    "lib/EpdFont/builtinFonts/archivo_11_regular.h": "dyadink/lib/EpdFont/builtinFonts/archivo_11_regular.h",
+    "lib/EpdFont/builtinFonts/archivo_11_medium.h": "dyadink/lib/EpdFont/builtinFonts/archivo_11_medium.h",
+    "lib/EpdFont/builtinFonts/archivo_15_light.h": "dyadink/lib/EpdFont/builtinFonts/archivo_15_light.h",
 }
 
 

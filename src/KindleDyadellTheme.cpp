@@ -1,7 +1,7 @@
 // Kindle: Dyadell for the Kindle panel (see KindleDyadellTheme.h). Drawing
 // adapted from dyad.ink's DyadellTheme.cpp (04994b31): its two-panel margins
 // (48/28 px), hint tab and Archivo faces are replaced by one symmetric
-// margin in millimetres and the built-in fonts.
+// margin in millimetres; the Archivo faces come from KindleDyadellFonts.h.
 
 #include "KindleDyadellTheme.h"
 
@@ -13,10 +13,12 @@
 #include <string>
 
 #include "CrossPointSettings.h"
+#include "KindleDyadellFonts.h"
 #include "KindleGeometry.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
 #include "dyadink/Breadcrumbs.h"
+#include "dyadink/DyadellFonts.h"
 #include "fontIds.h"
 
 namespace {
@@ -25,10 +27,22 @@ using kindle_geometry::crispPx;
 using kindle_geometry::mmToLogical;
 
 constexpr int kSidePadding = 20;  // text inside a row; the margin minus this is the row inset
-constexpr int kCrumbFont = SMALL_FONT_ID;
-constexpr int kTitleFont = NOTOSANS_18_FONT_ID;
+bool titleIsName = false;
 
 bool dyadellActive() { return SETTINGS.uiTheme == CrossPointSettings::KINDLE_DYADELL; }
+
+// Archivo's light title face, or Noto Sans 18 before the faces are swapped in.
+int titleFont() {
+  const int id = kindleDyadellTitleFontId();
+  return id != 0 ? id : NOTOSANS_18_FONT_ID;
+}
+
+bool endsInPunctuation(const std::string& text) {
+  if (text.empty()) return true;
+  const char last = text.back();
+  return last == '.' || last == '?' || last == '!' || last == ':' ||
+         (text.size() >= 3 && text.compare(text.size() - 3, 3, "\xE2\x80\xA6") == 0);  // …
+}
 
 }  // namespace
 
@@ -61,12 +75,19 @@ void kindleThemeTokens(freeink::ui::ThemeTokens& tokens) {
   if (!dyadellActive()) return;
   const auto rowMin = static_cast<int16_t>(mmToLogical(7.0f));
   if (tokens.listMinRowHeight < rowMin) tokens.listMinRowHeight = rowMin;
+  tokens.listHeaderCaps = true;  // group labels in tracked capitals (SDK patch)
 }
+
+void KindleDyadellTheme::nextTitleIsName() { titleIsName = true; }
 
 void KindleDyadellTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const char* title,
                                     const char* subtitle, const bool backButton) const {
   HeaderBackTapTarget::clear();
+  const bool name = titleIsName;
+  titleIsName = false;
   if (title) breadcrumbs::noteTitle(title);  // Home draws an untitled band
+  const int kCrumbFont = kindleDyadellLabelFontId();
+  const int kTitleFont = titleFont();
 
   const int left = margin();
   const int right = renderer.getScreenWidth() - margin();
@@ -99,11 +120,17 @@ void KindleDyadellTheme::drawHeader(const GfxRenderer& renderer, const Rect rect
   if (backButton && !parent.empty()) {
     std::string crumb = parent;
     if (crumb.rfind("\xC2\xAB ", 0) == 0) crumb.erase(0, 3);  // a back label's "« "
-    crumb = "\xE2\x80\xB9 " + crumb;                            // ‹
+    // Tracked capitals as dyad.ink; on touch a "‹" says the crumb is a button.
+    crumb = dyadellCaps(crumb);
+    if (gpio.hasTouch()) crumb = "\xE2\x80\xB9   " + crumb;  // spaces tripled as dyadellCaps does
     const std::string fitted = renderer.truncatedText(kCrumbFont, crumb.c_str(), pctX - 16 - left);
-    renderer.drawText(kCrumbFont, left, crumbY, fitted.c_str(), true, EpdFontFamily::BOLD);
+    renderer.drawText(kCrumbFont, left, crumbY, fitted.c_str(), true, EpdFontFamily::REGULAR,
+                      BidiUtils::BidiBaseDir::AUTO, DYADELL_LABEL_TRACKING);
     if (gpio.hasTouch()) {
-      const int crumbW = renderer.getTextWidth(kCrumbFont, fitted.c_str(), EpdFontFamily::BOLD);
+      // Tracking adds DYADELL_LABEL_TRACKING after each byte at most: an
+      // over-estimate widens the tap area a little, never narrows it.
+      const int crumbW = renderer.getTextWidth(kCrumbFont, fitted.c_str()) +
+                         DYADELL_LABEL_TRACKING * static_cast<int>(fitted.size());
       const int tapH = std::max(mmToLogical(9.0f), crumbH);
       const int tapY = std::max(0, crumbY + crumbH / 2 - tapH / 2);
       HeaderBackTapTarget::set(0, tapY, left + crumbW + mmToLogical(4.0f), tapH);
@@ -116,8 +143,12 @@ void KindleDyadellTheme::drawHeader(const GfxRenderer& renderer, const Rect rect
     renderer.drawText(kCrumbFont, right - subW, titleY + titleH - crumbH, subtitle);
     titleRight = right - subW - 16;
   }
+  // A sentence with a full stop, as dyad.ink; a name (a folder, a book, a
+  // catalogue) as it is.
+  std::string text = title;
+  if (!name && !endsInPunctuation(text)) text += '.';
   renderer.drawText(kTitleFont, left, titleY,
-                    renderer.truncatedText(kTitleFont, title, titleRight - left).c_str());
+                    renderer.truncatedText(kTitleFont, text.c_str(), titleRight - left).c_str());
 
   // The rule closes the header at its band's bottom edge.
   renderer.fillRect(left, ruleY, right - left, rule, true);
@@ -183,4 +214,18 @@ void KindleDyadellTheme::drawButtonMenu(GfxRenderer& renderer, const Rect rect, 
   renderer.fillRect(tileX, tileY + (lyra.menuRowHeight - barH) / 2, bar, barH, true);
   renderer.fillRect(textX, tileY, tileX + tileW - textX, lyra.menuRowHeight, false);
   renderer.drawText(UI_12_FONT_ID, textX, textY, buttonLabel(selectedIndex).c_str(), true, EpdFontFamily::BOLD);
+}
+
+void KindleDyadellTheme::drawMessagePage(const GfxRenderer& renderer, const char* title, const char* body) {
+  const auto& m = UITheme::getInstance().getMetrics();
+  GUI.drawHeader(renderer, Rect{0, m.topPadding, renderer.getScreenWidth(), m.headerHeight}, title);
+  if (!body) return;
+  const int left = margin();
+  const int width = renderer.getScreenWidth() - 2 * left;
+  int y = m.topPadding + m.headerHeight + mmToLogical(3.0f);
+  const int line = renderer.getLineHeight(UI_12_FONT_ID) + 4;
+  for (const auto& text : renderer.wrappedText(UI_12_FONT_ID, body, width, 10)) {
+    renderer.drawText(UI_12_FONT_ID, left, y, text.c_str());
+    y += line;
+  }
 }

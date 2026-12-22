@@ -168,7 +168,21 @@ screen pushed over Home or the reader names it "Home" or "Book") whose
 crumb is the header's Back tap target, the SDK's Bar selection style
 (`FreeInkUICore.h`, `FreeInkApp.h`, `list.h` patches, from dyad.ink SDK
 `ba964271`), rows at least 7 mm (`UIThemeTokens.h` calls
-`kindleThemeTokens`), Home rows with the same bar;
+`kindleThemeTokens`), Home rows with the same bar; part 2: dyad.ink's
+built-in Archivo faces (`dyadink/lib/EpdFont/builtinFonts/`, MIRROR_ADDS;
+OFL in `licenses/`) take the three UI font slots while Dyadell is the
+theme (`src/KindleDyadellFonts.*`: `main.cpp` starts the font system with
+them, a theme change is applied by `ActivityManager::loop` under the
+render lock; a UI font from the storage still wins), label and title
+faces; the breadcrumb and group labels in tracked capitals (`list.h`
+`kindleHeaderCaps`, the label font slot in `UiAppHelpers.h`/`BaseTheme.cpp`),
+titles with a full stop unless `KindleDyadellTheme::nextTitleIsName()`
+(folders, the book in the reader menu, the dictionary headword,
+catalogues); the reader's "won't open"/"won't load" message pages
+(`drawMessagePage`, `STR_KINDLE_*` strings); option popups focus in black;
+tabs underlined, no grey; Browse files' path footer on the margins.
+Library and catalogues with a Search button keep the firmware header (its
+buttons);
 Search in Go to
 (`src/KindleBookSearchActivity.cpp`, adapted from dyad.ink: one list, help in
 each row's second line, a touch stops a scan; the chapter text is untrusted,

@@ -10,3 +10,9 @@ STR_KINDLE_SLEEP_ROTATE: "Rotate"
 
 # Display > UI theme: Dyadell in Cover Grid's place (src/KindleDyadellTheme.h)
 STR_KINDLE_THEME_DYADELL: "Dyadell"
+
+# Dyadell message pages in the reader (src/KindleDyadellTheme.h, from dyad.ink)
+STR_KINDLE_BOOK_WONT_OPEN: "This book won't open"
+STR_KINDLE_BOOK_WONT_OPEN_BODY: "The file may be damaged, or in a form this reader can't read. Go back and choose another book."
+STR_KINDLE_PAGE_WONT_LOAD: "This page won't load"
+STR_KINDLE_PAGE_WONT_LOAD_BODY: "Turn the page to carry on, or go back and open the book again."
