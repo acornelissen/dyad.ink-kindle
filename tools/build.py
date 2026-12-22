@@ -83,64 +83,92 @@ SOURCE_PATCHES = {
     # (kindleNoFileTransfer: no trusted CPK_WIFI_CMD hides it; KindleNet.h).
     "src/activities/home/HomeActivity.cpp": [
         ('#include "fontIds.h"\n',
-         '#include "fontIds.h"\n#include "activities/util/ConfirmationActivity.h"\n'
-         '#include "KindlePowerActivity.h"\n'
-         '\nbool kindleBare();            // Kindle HAL: no Amazon framework\n'
-         'bool kindleNoFileTransfer();  // Kindle HAL: bare with the servers off\n'
-         'bool kindleUsbTransfer();     // Kindle HAL: bare and CPK_USB_TRANSFER=1\n'
-         'void kindleShowUsbTransferAndExit(GfxRenderer&);  // src/KindleUsbTransfer.cpp\n'),
+         '#include "fontIds.h"\n'
+         '#include "KindleGetBooksActivity.h"\n'
+         '#include "KindlePowerActivity.h"\n'),
         ("  int count = 4;  // File Browser, Library, File transfer, Settings\n",
-         "  // File Browser, Library, File transfer (not when bare with the servers\n"
-         "  // off), Settings, USB transfer (bare with CPK_USB_TRANSFER=1), then Power\n"
-         "  // (Kindle, always last).\n"
-         "  int count = 4 - (kindleNoFileTransfer() ? 1 : 0) + (kindleUsbTransfer() ? 1 : 0) + 1;\n"),
+         "  int count = kindle_home::kCount;  // Kindle: five fixed rows (src/KindleGetBooks.h)\n"),
+        ("  if (slotItem() != HomeMenuItem::NONE) {\n    count++;\n  }\n  return count;\n",
+         "  return count;\n"),
         ("    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n",
-         "    if (static_cast<int>(selectorIndex) == getMenuItemCount() - 1) {\n"
-         "      // Kindle: Power (Sleep, restarts, Exit to Kindle), the last row.\n"
+         "    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n"
+         "    if (kindle_home::rowAt(menuIndex) == kindle_home::Row::Power) {\n"
+         "      // Kindle: Power (Sleep, restarts, Exit to Kindle).\n"
          "      if (auto power = makeUniqueNoThrow<KindlePowerActivity>(renderer, mappedInput)) {\n"
          "        startActivityForResult(std::move(power), nullptr);\n"
          "      }\n"
          "      return;\n"
-         "    }\n"
-         "    if (kindleUsbTransfer() && static_cast<int>(selectorIndex) == getMenuItemCount() - 2) {\n"
-         "      // Bare system with CPK_USB_TRANSFER=1 only; above Power.\n"
-         "      auto confirm = makeUniqueNoThrow<ConfirmationActivity>(\n"
-         '          renderer, mappedInput, "USB transfer?",\n'
-         '          "The reader stops. The Kindle restarts by itself when the computer ejects it.",\n'
-         '          "Cancel", "Continue");\n'
-         "      if (!confirm) return;\n"
-         "      startActivityForResult(std::move(confirm), [this](const ActivityResult& result) {\n"
-         "        if (result.isCancelled) return;\n"
-         "        kindleShowUsbTransferAndExit(renderer);\n"
-         "      });\n"
-         "      return;\n"
-         "    }\n"
-         "    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n"),
-        ("  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};\n",
+         "    }\n"),
+        ("      case HomeMenuItem::FILE_TRANSFER:\n        onFileTransferOpen();\n",
+         "      case HomeMenuItem::FILE_TRANSFER:  // Kindle: the Get books row\n"
+         "        if (auto hub = makeUniqueNoThrow<KindleGetBooksActivity>(renderer, mappedInput)) {\n"
+         "          startActivityForResult(std::move(hub), nullptr);\n"
+         "        }\n"),
+        ("  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),\n"
+         "                                        tr(STR_SETTINGS_TITLE)};\n"
          "  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};\n"
-         "  if (kindleNoFileTransfer()) {  // no File transfer row (bare, servers off)\n"
-         "    menuItems.erase(menuItems.begin() + 2);\n"
-         "    menuIcons.erase(menuIcons.begin() + 2);\n"
-         "  }\n"
-         '  if (kindleUsbTransfer()) {\n'
-         '    menuItems.push_back("USB transfer");\n'
-         "    menuIcons.push_back(Usb);\n"
-         "  }\n"
-         '  menuItems.push_back("Power");  // Kindle: KindlePowerActivity\n'
-         "  menuIcons.push_back(Power);\n"),
+         "\n"
+         "  if (slotItem() != HomeMenuItem::NONE) {\n"
+         "    menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));\n"
+         "    menuIcons.insert(menuIcons.begin() + 2, hasPlugins ? Plugins : Book);\n"
+         "  }\n",
+         "  // Kindle: the five fixed rows, from src/KindleGetBooks.h.\n"
+         "  std::vector<const char*> menuItems;\n"
+         "  std::vector<UIIcon> menuIcons;\n"
+         "  for (const auto row : kindle_home::kRows) {\n"
+         "    switch (row) {\n"
+         "      case kindle_home::Row::Library:\n"
+         "        menuItems.push_back(tr(STR_LIBRARY));\n        menuIcons.push_back(Library);\n        break;\n"
+         "      case kindle_home::Row::BrowseFiles:\n"
+         "        menuItems.push_back(tr(STR_BROWSE_FILES));\n        menuIcons.push_back(Folder);\n        break;\n"
+         "      case kindle_home::Row::GetBooks:\n"
+         '        menuItems.push_back("Get books");\n        menuIcons.push_back(Transfer);\n        break;\n'
+         "      case kindle_home::Row::Settings:\n"
+         "        menuItems.push_back(tr(STR_SETTINGS_TITLE));\n        menuIcons.push_back(Settings);\n        break;\n"
+         "      case kindle_home::Row::Power:\n"
+         '        menuItems.push_back("Power");\n        menuIcons.push_back(Power);\n        break;\n'
+         "    }\n"
+         "  }\n"),
+    ],
+    # Cover Grid leaves UI theme (plan step 5): no Get books or Power there.
+    # The firmware hides it on boards without PSRAM and shows a saved Cover
+    # Grid as Lyra (the settings load clamps the value), so say "none".
+    "src/components/UITheme.cpp": [
+        ("bool UITheme::supportsCoverGrid() { return HalMemory::getPsramHeap().totalBytes > 0; }\n",
+         "bool UITheme::supportsCoverGrid() { return false; }  // Kindle: Cover Grid removed (plan step 5)\n"),
     ],
     # Bare system with the servers off: no File transfer row on Home
     # (KindleNet.h), so the row index <-> item mapping skips it. The Cover
     # Grid theme's tab bar leaves out its File transfer tab the same way.
+    # Home's five fixed rows (plan step 5; src/KindleGetBooks.h, tested):
+    # Library, Browse files, Get books, Settings, Power. File transfer, OPDS
+    # and plugins moved into Get books, so returning from them focuses it.
     "src/activities/home/HomeActivity.h": [
-        ("#pragma once\n",
-         "#pragma once\n\nbool kindleNoFileTransfer();  // Kindle HAL: bare with the servers off (tools/build.py)\n"),
-        ("    if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;\n    ++i;\n",
-         "    if (item == HomeMenuItem::FILE_TRANSFER && kindleNoFileTransfer()) return 0;  // Kindle: no such row\n"
-         "    if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;\n"
-         "    if (!kindleNoFileTransfer()) ++i;  // Kindle\n"),
-        ("    if (idx == i++) return HomeMenuItem::FILE_TRANSFER;\n",
-         "    if (!kindleNoFileTransfer() && idx == i++) return HomeMenuItem::FILE_TRANSFER;  // Kindle: none when off\n"),
+        ("#pragma once\n", "#pragma once\n\n#include \"KindleGetBooks.h\"  // Kindle: Home rows\n"),
+        ("  static int menuItemToIndex(HomeMenuItem item, HomeMenuItem slot) {\n",
+         "  static int menuItemToIndex(HomeMenuItem item, HomeMenuItem) {  // Kindle: kindle_home rows\n"
+         "    using kindle_home::Row;\n"
+         "    switch (item) {\n"
+         "      case HomeMenuItem::LIBRARY:\n        return kindle_home::indexOf(Row::Library);\n"
+         "      case HomeMenuItem::FILE_BROWSER:\n        return kindle_home::indexOf(Row::BrowseFiles);\n"
+         "      case HomeMenuItem::SETTINGS_MENU:\n        return kindle_home::indexOf(Row::Settings);\n"
+         "      case HomeMenuItem::FILE_TRANSFER:\n      case HomeMenuItem::OPDS_BROWSER:\n      case HomeMenuItem::PLUGINS:\n"
+         "        return kindle_home::indexOf(Row::GetBooks);\n"
+         "      default:\n        return 0;\n"
+         "    }\n"
+         "  }\n"
+         "  static int upstreamMenuItemToIndex(HomeMenuItem item, HomeMenuItem slot) {  // unused\n"),
+        ("  static HomeMenuItem indexToMenuItem(int idx, HomeMenuItem slot) {\n",
+         "  static HomeMenuItem indexToMenuItem(int idx, HomeMenuItem) {  // Kindle: kindle_home rows\n"
+         "    switch (kindle_home::rowAt(idx)) {\n"
+         "      case kindle_home::Row::Library:\n        return HomeMenuItem::LIBRARY;\n"
+         "      case kindle_home::Row::BrowseFiles:\n        return HomeMenuItem::FILE_BROWSER;\n"
+         "      case kindle_home::Row::GetBooks:\n        return HomeMenuItem::FILE_TRANSFER;  // opens Get books\n"
+         "      case kindle_home::Row::Settings:\n        return HomeMenuItem::SETTINGS_MENU;\n"
+         "      default:\n        return HomeMenuItem::NONE;  // Power: handled in loop()\n"
+         "    }\n"
+         "  }\n"
+         "  static HomeMenuItem upstreamIndexToMenuItem(int idx, HomeMenuItem slot) {  // unused\n"),
     ],
     "src/components/CoverGridHomeUi.cpp": [
         ('#include "CoverGridHomeUi.h"\n',
@@ -1004,7 +1032,28 @@ SOURCE_PATCHES = {
          "bool kindleBare();\n"
          "int kindleServeStatus();  // 1 open, 2 closed by the idle timer, 3 failed\n"
          "std::string kindleServeReason(bool* wasOpen);\n"
-         "std::string kindleServeIdleText();\n"),
+         "std::string kindleServeIdleText();\n"
+         "int kindleTakeWebStartMode();  // KindleGetBooksActivity.cpp: -1 = the mode picker\n"
+         "static bool kindleDirectMode = false;  // opened from Get books in one mode\n"),
+        # Get books opens Wi-Fi transfer or Calibre straight away (plan step 5):
+        # no mode picker (it offered Create hotspot), and leaving goes Home.
+        ("  // Launch network mode selection subactivity\n",
+         "  // Kindle: Get books asked for one mode.\n"
+         "  if (const int kindleMode = kindleTakeWebStartMode(); kindleMode >= 0) {\n"
+         "    kindleDirectMode = true;\n"
+         "    onNetworkModeSelected(static_cast<NetworkMode>(kindleMode));\n"
+         "    return;\n"
+         "  }\n"
+         "  kindleDirectMode = false;\n"
+         "  // Launch network mode selection subactivity\n"),
+        ("          state = WebServerActivityState::MODE_SELECTION;\n\n"
+         "          startActivityForResult(std::make_unique<NetworkModeSelectionActivity>(renderer, mappedInput),\n",
+         "          state = WebServerActivityState::MODE_SELECTION;\n"
+         "          if (kindleDirectMode) {  // Kindle: from Get books, back goes Home\n"
+         "            onGoHome();\n"
+         "            return;\n"
+         "          }\n\n"
+         "          startActivityForResult(std::make_unique<NetworkModeSelectionActivity>(renderer, mappedInput),\n"),
         ("  webServer->begin(renderer);\n\n  if (webServer->isRunning()) {\n",
          "  webServer->begin(renderer);\n\n"
          "  // Kindle, bare: the helper refused to open the firewall, or no server\n"

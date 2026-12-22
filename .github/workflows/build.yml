@@ -77,6 +77,7 @@ jobs:
           g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o krm && ./krm
           g++ -std=c++17 -Isrc tests/kindle_awake_test.cpp -o kaw && ./kaw
           g++ -std=c++17 -Isrc tests/kindle_reader_extras_test.cpp -o kre && ./kre
+          g++ -std=c++17 -Isrc tests/kindle_get_books_test.cpp -o kgb && ./kgb
           g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o kst2 && ./kst2
           sh tests/dyadink/run.sh "$WORK/crosspoint-reader"
 

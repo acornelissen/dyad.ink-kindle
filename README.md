@@ -169,7 +169,7 @@ A summary of everything changed on top of CrossPoint and its simulator.
   with status 10, which `crosspoint-bare.sh` passes on as its own; what
   happens next is up to whatever started it. CrossPoint does not reboot the
   device itself. With `CPK_USB_TRANSFER=1` in the environment (never from
-  `crosspoint.conf`), Home also shows **USB transfer** above Power (asks
+  `crosspoint.conf`), Home > Get books also shows **USB transfer** (asks
   first): CrossPoint shows a last screen and exits with status 12, which the
   launcher passes on. The caller is meant to offer the storage to a computer
   over USB and restart the Kindle on eject; CrossPoint does nothing with USB.
@@ -318,13 +318,14 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | Long press | Select text (copy, dictionary), as in stock CrossPoint |
 | Two-finger tap | Home (always; Settings → Controls → Home Button Gestures sets only the double tap) |
 | Power button, or close the cover | Sleep. Press again, or open the cover, to wake |
-| Home → Power | Sleep; Exit to Kindle (asks first). Bare system: also Restart CrossPoint, and Restart Kindle with `CPK_KINDLE_RESTART=1`; Exit to Kindle boots the stock Kindle. Home → USB transfer with `CPK_USB_TRANSFER=1` |
+| Home | Your recent book, then Library, Browse files, Get books, Settings, Power. **Get books** lists what this Kindle can use: Catalogues (OPDS), Plugins, Wi-Fi transfer, Calibre, USB transfer |
+| Home → Power | Sleep; Exit to Kindle (asks first). Bare system: also Restart CrossPoint, and Restart Kindle with `CPK_KINDLE_RESTART=1`; Exit to Kindle boots the stock Kindle. Home → Get books → USB transfer with `CPK_USB_TRANSFER=1` |
 
 If something goes badly wrong, holding the power button for 20–40 seconds
 restarts the Kindle.
 
 **Wi-Fi file transfer:** set up Wi-Fi in the Kindle's own settings first.
-In CrossPoint choose **File Transfer → Join a Network → Kindle Wi-Fi**. It may
+In CrossPoint choose **Get books → Wi-Fi transfer → Kindle Wi-Fi**. It may
 take a few seconds while the Kindle rejoins your network. Then open the
 address it shows in a browser on the same network. Leaving File Transfer
 turns Wi-Fi off again. The screen keeps the Kindle awake only while you

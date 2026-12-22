@@ -55,6 +55,7 @@ g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o /tmp/krw && /tmp/krw
 g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o /tmp/krm && /tmp/krm
 g++ -std=c++17 -Isrc tests/kindle_awake_test.cpp -o /tmp/kaw && /tmp/kaw
 g++ -std=c++17 -Isrc tests/kindle_reader_extras_test.cpp -o /tmp/kre && /tmp/kre
+g++ -std=c++17 -Isrc tests/kindle_get_books_test.cpp -o /tmp/kgb && /tmp/kgb
 g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o /tmp/kst2 && /tmp/kst2
 sh tests/dyadink/run.sh ../crosspoint-reader
 dash tests/launcher_conf_test.sh
@@ -76,9 +77,17 @@ firmware checkout is never modified. English text: `i18n/english-overrides.yaml`
 `lib/I18n` output goes into the mirror only. The build stops on a key that
 english.yaml lacks or a changed printf specifier. New labels from an
 upstream release arrive in Title Case until an override is added. Each patch carries its reason. They
-cover: board tag; Home's last row "Power" in both modes (`HomeActivity.cpp`, opening
-`src/KindlePowerActivity.cpp`; icon: `UIIcon::Power` in `BaseTheme.h`, bitmaps in
-`LyraTheme.cpp`), with bare "USB transfer" above it; Settings
+cover: board tag; Home's five fixed rows in every theme and mode, Library,
+Browse files, Get books, Settings, Power (`src/KindleGetBooks.h`
+`kindle_home`, tested; `HomeActivity.h/.cpp`; Power opens
+`src/KindlePowerActivity.cpp`, icon `UIIcon::Power` in `BaseTheme.h`, bitmaps in
+`LyraTheme.cpp`); Get books (`src/KindleGetBooksActivity.cpp`, rows by device
+in `kindle_get_books`, tested): Catalogues with outgoing network, Plugins when
+on, Wi-Fi transfer and Calibre with servers allowed (straight into that mode of
+`CrossPointWebServerActivity`, no mode picker, so no Create hotspot; leaving
+goes Home), USB transfer (bare, `CPK_USB_TRANSFER=1`), else a line saying
+how; returning from them focuses Get books; Cover Grid is gone from UI theme
+(`UITheme.cpp supportsCoverGrid()` false: a saved Cover Grid loads as Lyra); Settings
 rows by device (`src/KindleSettingsRows.h`, `kindle_rows::shown`, tested):
 `SettingsActivity.cpp`'s `addAction` drops action rows this Kindle cannot use
 (firmware Wi-Fi networks on bare or offline; Sync, OPDS servers and Manage
@@ -104,8 +113,9 @@ zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
 `KindleSettings.cpp`); a 32-bit framebuffer index (`DirectPixelWriter.h`); Screen Margin up to 250
 (`CrossPointSettings.h`, for the Scribe's long lines); bare networking (see
 "Wi-Fi link"): the connect step in `WifiSelectionActivity.cpp`, the
-credential store off (`WifiCredentialStore.h/.cpp`), no File
-transfer on Home (`HomeActivity.h/.cpp`, `CoverGridHomeUi.cpp`), activity
+credential store off (`WifiCredentialStore.h/.cpp`), no Wi-Fi
+transfer or Calibre in Get books with the servers off (`CoverGridHomeUi.cpp`
+keeps its patch, unreachable since Cover Grid left), activity
 hooks (`ActivityManager.cpp`) and the refused-fetch text
 (`CatalogActivity.cpp`); bare KOReader sync (see "KOReader sync"): its
 credential store (`KOReaderCredentialStore.h/.cpp`), the account key
@@ -223,7 +233,7 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   environment, so a new launcher, helper or default takes effect; without
   the variable Restart re-executes the binary as before), 10 = Power > "Exit to
   Kindle" (bare, was "Boot stock Kindle"; `kindle_system::kBootStockExitStatus`; `crosspoint-bare.sh`
-  passes it on as its own), 12 = Home > "USB transfer" (bare,
+  passes it on as its own), 12 = Home > Get books > "USB transfer" (bare,
   `kUsbTransferExitStatus`, passed on the same way), 13 = Home > Power >
   "Restart Kindle" (bare, only with `CPK_KINDLE_RESTART=1`, environment only;
   `kKindleRestartExitStatus`, passed on the same way: the caller shuts the
@@ -323,8 +333,9 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   the stock Kindle…" under the render lock, `kindleRequestBootStock()`
   freezes the panel (`kindleFreezeScreen`, so the menu's repaint never
   shows) and exits with status 10. CrossPoint never reboots the device; the
-  launcher logs one line and exits 10 too. Home's "USB transfer" (above
-  Power, with the Lucide usb icon `src/KindleUsbIcon.h`; only with
+  launcher logs one line and exits 10 too. Get books' "USB transfer" (was a
+  Home row above Power until plan step 5; its Lucide usb icon
+  `src/KindleUsbIcon.h` is now unused; only with
   `CPK_USB_TRANSFER=1` in the environment, refused from crosspoint.conf by
   both launchers; `kindleUsbTransfer()`) confirms, draws its last frame
   (`KindleUsbTransfer.cpp`), freezes it and exits 12 the same way;
@@ -473,8 +484,8 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   and mDNS. Framework: both follow `CPK_NETWORK` (default on), as before.
   Bare: outgoing = `CPK_NETWORK` if set (0 = all off), else on exactly when
   `CPK_WIFI_CMD` is trusted; servers only with outgoing on AND a trusted
-  helper (`CPK_NETWORK=1` alone: no File transfer row on Home; Calibre is
-  reached only through it), and then only while File transfer or Calibre
+  helper (`CPK_NETWORK=1` alone: no Wi-Fi transfer or Calibre row in Get
+  books), and then only while File transfer or Calibre
   is open (below). The firmware update rows are hidden on
   every Kindle (`kindle_rows`). Rules: `outgoingRule`/`serversRule`,
   `tests/kindle_net_test.cpp`. Fetches are hardened in both modes
