@@ -103,6 +103,11 @@ SOURCE_PATCHES = {
          '    screen.target().fill(fui::Rect{tabRect.x, static_cast<int16_t>(tabRect.bottom() - divider), tabRect.width, divider},\n'
          '                         fui::Paint::solid(fui::Color::Black));\n'
          '  }\n'),
+        # Tabs at least 9 mm tall (src/KindleTouch.h).
+        ('constexpr int16_t TOUCH_TAB_BAR_HEIGHT = 50;\n',
+         'constexpr kindle_touch::Px TOUCH_TAB_BAR_HEIGHT{50};  // Kindle: at least 9 mm\n'),
+        ('#include "components/UITheme.h"\n',
+         '#include "components/UITheme.h"\n#include "KindleTouch.h"  // Kindle\n'),
     ],
     "src/components/OptionPopup.h": [
         # Dyadell (Bar focus): the focused choice as a square black fill with white
@@ -116,6 +121,11 @@ SOURCE_PATCHES = {
          '      props.buttonStyles.focused = props.buttonStyles.selected;\n'
          '      fui::setStyleRadius(props.buttonStyles, 0);\n'
          '    }\n'),
+        # Choices at least 9 mm tall (src/KindleTouch.cpp).
+        ('    props.buttonHeight =\n        fui::clampI16(target.lineHeight(fui::GfxRendererTarget::FONT_BODY) + metrics.optionPopupSelectionVPadding * 2);\n',
+         '    props.buttonHeight = fui::clampI16(std::max<int>(  // Kindle: at least 9 mm\n        kindleMinTouchSize(),\n        target.lineHeight(fui::GfxRendererTarget::FONT_BODY) + metrics.optionPopupSelectionVPadding * 2));\n'),
+        ('#include "components/UiAppHelpers.h"\n',
+         '#include "components/UiAppHelpers.h"\n\nint16_t kindleMinTouchSize();  // Kindle: src/KindleTouch.cpp (9 mm)\n'),
     ],
     "src/activities/reader/DictionaryDefinitionActivity.cpp": [
         # Dyadell: the headword takes no full stop.
@@ -237,6 +247,10 @@ SOURCE_PATCHES = {
          '        menuItems.push_back("Power");\n        menuIcons.push_back(Power);\n        break;\n'
          "    }\n"
          "  }\n"),
+        # Home rows: the gap below a row is that row's, so no tap between rows
+        # is lost (docs/dyadell-touch-audit.md).
+        ('  const auto menuTouch = mappedInput.rowTouch(menuRow, menuTop, menuRowHeight + metrics.menuSpacing, renderedMenuCount,\n                                              0, INT32_MAX, menuRowHeight);\n',
+         '  const auto menuTouch = mappedInput.rowTouch(menuRow, menuTop, menuRowHeight + metrics.menuSpacing, renderedMenuCount,\n                                              0, INT32_MAX, menuRowHeight + metrics.menuSpacing);  // Kindle\n'),
     ],
     # Cover Grid leaves UI theme (plan step 5): no Get books or Power there.
     # The firmware hides it on boards without PSRAM and shows a saved Cover
@@ -270,9 +284,15 @@ SOURCE_PATCHES = {
         ('  // Kindle: value 4 is Dyadell here, not Cover Grid.\n',
          '  // Kindle: value 4 is Dyadell here, not Cover Grid.\n'
          '  kindleDyadellFontsWanted(type == CrossPointSettings::KINDLE_DYADELL);\n'),
+        # Touch targets at least 9 mm in every theme (src/KindleTouch.cpp):
+        # menu rows, tabs and keyboard keys from the metrics.
+        ('    if (hintsHidden) {\n      adjustedMetrics.buttonHintsHeight = 0;\n    }\n',
+         '    if (hintsHidden) {\n      adjustedMetrics.buttonHintsHeight = 0;\n    }\n    kindleTouchMetrics(adjustedMetrics);  // Kindle: 9 mm targets\n'),
+        ('const ThemeMetrics& UITheme::getMetrics() const {\n',
+         'void kindleTouchMetrics(ThemeMetrics& m);  // Kindle: src/KindleTouch.cpp\n\nconst ThemeMetrics& UITheme::getMetrics() const {\n'),
     ],
-    # Dyadell's list tokens (src/KindleDyadellTheme.cpp): rows at least 7 mm
-    # on touch. A no-op under other themes.
+    # Touch sizes for every theme (9 mm, src/KindleTouch.h) and Dyadell's
+    # list tokens (src/KindleDyadellTheme.cpp kindleThemeTokens).
     "src/components/UIThemeTokens.h": [
         ('#include "UITheme.h"\n',
          '#include "UITheme.h"\n\nvoid kindleThemeTokens(freeink::ui::ThemeTokens& tokens);  // Kindle: KindleDyadellTheme.cpp\n'),
@@ -291,6 +311,13 @@ SOURCE_PATCHES = {
         ('  SelectionStyle listSelectionStyle = SelectionStyle::InvertFill;\n',
          '  SelectionStyle listSelectionStyle = SelectionStyle::InvertFill;\n'
          '  bool listHeaderCaps = false;  // Kindle: group labels in tracked capitals, label font\n'),
+        # A tap in the gap between two targets goes to the nearest one within
+        # touchGapSlop px (set by src/KindleDyadellTheme.cpp kindleThemeTokens), so
+        # no tap between rows, keys or tabs is lost (docs/dyadell-touch-audit.md).
+        ('struct ThemeTokens {\n',
+         "// Kindle: see findTouch. 0 = exact hits only (the SDK's behaviour).\ninline int16_t touchGapSlop = 0;\n\nstruct ThemeTokens {\n"),
+        ('      if (interaction.rect.contains(x, y))\n        return i;\n    }\n    return -1;\n  }\n',
+         '      if (interaction.rect.contains(x, y))\n        return i;\n    }\n    // Kindle: no exact hit, so the nearest target within touchGapSlop px\n    // (newest first on a tie, as above).\n    int16_t nearest = -1;\n    int32_t nearestDist = static_cast<int32_t>(touchGapSlop) + 1;\n    for (int16_t i = static_cast<int16_t>(count_[slot]) - 1; i >= 0 && touchGapSlop > 0; --i) {\n      const Interaction &interaction = interactions[i];\n      if (hasState(interaction.state, StateDisabled))\n        continue;\n      const bool acceptsTouchFallback =\n          kind != InputLongPress && kind != InputDrag &&\n          acceptsInput(interaction.inputMask, InputTouch);\n      if (!acceptsInput(interaction.inputMask, kind) && !acceptsTouchFallback)\n        continue;\n      const Rect &r = interaction.rect;\n      if (r.width <= 0 || r.height <= 0)\n        continue;\n      const int32_t right = static_cast<int32_t>(r.x) + r.width - 1;\n      const int32_t bottom = static_cast<int32_t>(r.y) + r.height - 1;\n      const int32_t dx = x < r.x ? r.x - x : (x > right ? x - right : 0);\n      const int32_t dy = y < r.y ? r.y - y : (y > bottom ? y - bottom : 0);\n      const int32_t dist = dx > dy ? dx : dy;\n      if (dist < nearestDist) {\n        nearest = i;\n        nearestDist = dist;\n      }\n    }\n    return nearest;\n  }\n'),
     ],
     "freeink-sdk/libs/ui/FreeInkUI/include/FreeInkApp.h": [
         ("      case SelectionStyle::Underline:\n",
@@ -1367,6 +1394,10 @@ SOURCE_PATCHES = {
          "        renderer.drawIcon(iconBitmap, textX, textY, mainMenuIconSize, !selected);\n"),
         ("    renderer.drawText(UI_12_FONT_ID, textX, textY, label, true);\n",
          "    renderer.drawText(UI_12_FONT_ID, textX, textY, label, !selected);\n"),
+        # Home rows drawn at the adjusted height (at least 9 mm, src/KindleTouch.cpp),
+        # the one HomeActivity's touch rows use.
+        ('    Rect tileRect = Rect{rect.x + LyraMetrics::values.contentSidePadding,\n                         rect.y + i * (LyraMetrics::values.menuRowHeight + LyraMetrics::values.menuSpacing), tileWidth,\n                         LyraMetrics::values.menuRowHeight};\n\n    const bool selected = selectedIndex == i;\n\n    if (selected) {\n      renderer.fillRoundedRect(tileRect.x, tileRect.y, tileRect.width, tileRect.height, cornerRadius, Color::Black);\n    }\n\n    std::string labelStr = buttonLabel(i);\n    const char* label = labelStr.c_str();\n    int textX = tileRect.x + 16;\n    const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);\n    const int textY = tileRect.y + (LyraMetrics::values.menuRowHeight - lineHeight) / 2;\n',
+         '    Rect tileRect = Rect{rect.x + LyraMetrics::values.contentSidePadding,\n                         rect.y + i * (UITheme::getInstance().getMetrics().menuRowHeight + UITheme::getInstance().getMetrics().menuSpacing), tileWidth,\n                         UITheme::getInstance().getMetrics().menuRowHeight};\n\n    const bool selected = selectedIndex == i;\n\n    if (selected) {\n      renderer.fillRoundedRect(tileRect.x, tileRect.y, tileRect.width, tileRect.height, cornerRadius, Color::Black);\n    }\n\n    std::string labelStr = buttonLabel(i);\n    const char* label = labelStr.c_str();\n    int textX = tileRect.x + 16;\n    const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);\n    const int textY = tileRect.y + (UITheme::getInstance().getMetrics().menuRowHeight - lineHeight) / 2;\n'),
     ],
     "src/components/themes/lyra/Lyra3CoversTheme.cpp": [
         ("        renderer.fillRoundedRect(tileX, tileY, tileWidth, hPaddingInSelection, cornerRadius, true, true, false, false,\n"
@@ -1405,6 +1436,16 @@ SOURCE_PATCHES = {
          'int kindleDyadellLabelFontId();  // Kindle: src/KindleDyadellFonts.cpp\n'),
         ('  ui.target.setFont(fui::GfxRendererTarget::FONT_LABEL, SMALL_FONT_ID);\n',
          '  ui.target.setFont(fui::GfxRendererTarget::FONT_LABEL, kindleDyadellLabelFontId());  // Kindle\n'),
+        # Home rows drawn at the adjusted height (at least 9 mm, src/KindleTouch.cpp),
+        # the one HomeActivity's touch rows use.
+        ('    const int tileY = BaseMetrics::values.verticalSpacing + rect.y +\n                      static_cast<int>(i) * (BaseMetrics::values.menuRowHeight + BaseMetrics::values.menuSpacing);\n\n    const bool selected = selectedIndex == i;\n\n    if (selected) {\n      renderer.fillRect(rect.x + BaseMetrics::values.contentSidePadding, tileY,\n                        rect.width - BaseMetrics::values.contentSidePadding * 2, BaseMetrics::values.menuRowHeight);\n    } else {\n      renderer.drawRect(rect.x + BaseMetrics::values.contentSidePadding, tileY,\n                        rect.width - BaseMetrics::values.contentSidePadding * 2, BaseMetrics::values.menuRowHeight);\n    }\n\n    std::string labelStr = buttonLabel(i);\n    const char* label = labelStr.c_str();\n    const int textWidth = renderer.getTextWidth(UI_10_FONT_ID, label);\n    const int textX = rect.x + (rect.width - textWidth) / 2;\n    const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);\n    const int textY =\n        tileY + (BaseMetrics::values.menuRowHeight - lineHeight) / 2;  // vertically centered assuming y is top of text\n',
+         '    const int tileY = BaseMetrics::values.verticalSpacing + rect.y +\n                      static_cast<int>(i) * (UITheme::getInstance().getMetrics().menuRowHeight + UITheme::getInstance().getMetrics().menuSpacing);\n\n    const bool selected = selectedIndex == i;\n\n    if (selected) {\n      renderer.fillRect(rect.x + BaseMetrics::values.contentSidePadding, tileY,\n                        rect.width - BaseMetrics::values.contentSidePadding * 2, UITheme::getInstance().getMetrics().menuRowHeight);\n    } else {\n      renderer.drawRect(rect.x + BaseMetrics::values.contentSidePadding, tileY,\n                        rect.width - BaseMetrics::values.contentSidePadding * 2, UITheme::getInstance().getMetrics().menuRowHeight);\n    }\n\n    std::string labelStr = buttonLabel(i);\n    const char* label = labelStr.c_str();\n    const int textWidth = renderer.getTextWidth(UI_10_FONT_ID, label);\n    const int textX = rect.x + (rect.width - textWidth) / 2;\n    const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);\n    const int textY =\n        tileY + (UITheme::getInstance().getMetrics().menuRowHeight - lineHeight) / 2;  // vertically centered assuming y is top of text\n'),
+        # Header buttons (Back, Search, Rebuild): tap areas at least 9 mm
+        # (src/KindleTouch.cpp); the drawn boxes keep their size.
+        ('  props.leadingSize = headerButtonSize;\n',
+         '  props.leadingSize = headerButtonSize;\n  props.minTouchSize = std::max<int16_t>(props.minTouchSize, kindleMinTouchSize());  // Kindle: 9 mm\n'),
+        ('void BaseTheme::applyHeaderStatus(',
+         'int16_t kindleMinTouchSize();  // Kindle: src/KindleTouch.cpp (9 mm)\n\nvoid BaseTheme::applyHeaderStatus('),
     ],
     # Customise status bar gains "Chapter edge mark" (plan step 10), off by
     # default, kept in the port's own file (src/KindleReaderExtras.cpp), not in
@@ -1612,6 +1653,81 @@ SOURCE_PATCHES = {
          "    rows[i].label = I18N.get(home_button::GESTURE_LABELS[i + 1]);  // Kindle: Double tap only\n"),
         ("    const uint8_t value = SETTINGS.*home_button::FIELDS[i];\n",
          "    const uint8_t value = SETTINGS.*home_button::FIELDS[i + 1];\n"),
+    ],
+    "freeink-sdk/libs/ui/FreeInkUI/include/FreeInkUIGfxRenderer.h": [
+        # Every hit area at least 9 mm (src/KindleTouch.h): components expand
+        # their tap rect to the device context's minTouchSize.
+        ('    device.hasTouch = hasTouch_;\n',
+         '    device.hasTouch = hasTouch_;\n    if (hasTouch_) device.minTouchSize = kindleMinTouchSize();  // Kindle\n'),
+        ('#include <FreeInkUI.h>\n',
+         '#include <FreeInkUI.h>\n\nint16_t kindleMinTouchSize();  // Kindle: src/KindleTouch.cpp (9 mm)\n'),
+    ],
+    "freeink-sdk/libs/ui/FreeInkUI/include/components/overlays/option-dialog.h": [
+        # Kindle: the gap between two choices is split between them, so a tap there
+        # is a choice, not the popup's chrome guard (docs/dyadell-touch-audit.md).
+        ('    bp.enabled = option.enabled;\n    button(frame, optionRect, bp);\n',
+         '    bp.enabled = option.enabled;\n    {  // Kindle: split the gap between neighbours\n      const int16_t before = static_cast<int16_t>(i > first ? props.gap / 2 : 0);\n      const int16_t after = static_cast<int16_t>(i + 1 < first + shown ? props.gap - props.gap / 2 : 0);\n      bp.hitPadding = props.verticalOptions ? Insets{before, 0, after, 0} : Insets{0, after, 0, before};\n    }\n    button(frame, optionRect, bp);\n'),
+    ],
+    "src/components/UiSliderDialog.h": [
+        # The slider, -/+ and Confirm at least 9 mm (src/KindleTouch.cpp).
+        ('  const int16_t bandHeight = touch ? 56 : 24;\n',
+         '  const int16_t bandHeight = touch ? std::max<int16_t>(56, kindleMinTouchSize()) : 24;  // Kindle\n'),
+        ('  props.buttonHeight =\n      fui::clampI16(screen.target().lineHeight(theme.bodyText.font) + metrics.optionPopupSelectionVPadding * 2);\n',
+         '  props.buttonHeight = fui::clampI16(std::max<int>(  // Kindle: at least 9 mm\n      touch ? kindleMinTouchSize() : 0,\n      screen.target().lineHeight(theme.bodyText.font) + metrics.optionPopupSelectionVPadding * 2));\n'),
+        ('#include "fontIds.h"\n',
+         '#include "fontIds.h"\n\nint16_t kindleMinTouchSize();  // Kindle: src/KindleTouch.cpp (9 mm)\n'),
+    ],
+    "src/activities/reader/ReaderToolbarUi.cpp": [
+        # The reader toolbar: chapter buttons and tool row at least 9 mm, a knob
+        # you can see (3 mm, was 16 px = 1.7 mm on the PW3) (src/KindleTouch.h).
+        ('constexpr int16_t kScrubButton = 36;  // chapter step buttons (square)\nconstexpr int16_t kScrubKnob = 16;    // round knob on the 2px progress track\n',
+         'constexpr kindle_touch::Px kScrubButton{36};  // chapter step buttons (square); Kindle: 9 mm\nconstexpr kindle_touch::Mm kScrubKnob{3.0f};  // round knob on the 2px progress track; Kindle: 3 mm\n'),
+        ('constexpr int16_t kToolRowH = 80;\n',
+         'constexpr kindle_touch::Px kToolRowH{80};  // Kindle: at least 9 mm\n'),
+        ('#include "CrossPointSettings.h"\n',
+         '#include "CrossPointSettings.h"\n#include "KindleTouch.h"  // Kindle\n'),
+    ],
+    "src/activities/util/FrontlightPanelActivity.cpp": [
+        # The light panel's sliders, -/+, switch and quick tiles at least 9 mm
+        # (src/KindleTouch.h).
+        ('constexpr int16_t kSliderRowHeight = 56;  // the pill itself (finger-sized)\nconstexpr int16_t kQuickControlSize = kSliderRowHeight;\n',
+         'constexpr kindle_touch::Px kSliderRowHeight{56};  // the pill itself (finger-sized); Kindle: 9 mm\nconstexpr kindle_touch::Px kQuickControlSize = kSliderRowHeight;\n'),
+        ('#include "CrossPointSettings.h"\n',
+         '#include "CrossPointSettings.h"\n#include "KindleTouch.h"  // Kindle\n'),
+    ],
+    "src/activities/reader/EpubReaderUtils.h": [
+        # Links: 2 mm of finger slop and a 6 mm floor on the width, from the panel
+        # (was 6 px and 28 px, 0.6 and 3 mm on the PW3) (src/KindleTouch.cpp).
+        ('  constexpr int TOUCH_SLOP = 6;\n  constexpr int MIN_TOUCH_WIDTH = 28;\n',
+         '  const int TOUCH_SLOP = std::max(6, kindleMmToLogical(2.0f));        // Kindle: 2 mm\n  const int MIN_TOUCH_WIDTH = std::max(28, kindleMmToLogical(6.0f));  // Kindle: 6 mm\n'),
+        ('#include <optional>\n',
+         '#include <algorithm>\n#include <optional>\n\nint kindleMmToLogical(float mm);  // Kindle: src/KindleTouch.cpp\n'),
+    ],
+    "src/components/themes/roundedraff/RoundedRaffTheme.cpp": [
+        # Home rows at least 9 mm (src/KindleTouch.cpp); drawn and touched at this height.
+        ('int RoundedRaffTheme::getMenuRowHeight(const GfxRenderer& renderer) const {\n'
+         '  return renderer.getLineHeight(kTitleFontId) + 20;  // 10px top + 10px bottom\n',
+         'int16_t kindleMinTouchSize();  // Kindle: src/KindleTouch.cpp\n\n'
+         'int RoundedRaffTheme::getMenuRowHeight(const GfxRenderer& renderer) const {\n'
+         '  return std::max<int>(kindleMinTouchSize(),  // Kindle: at least 9 mm\n'
+         '                       renderer.getLineHeight(kTitleFontId) + 20);  // 10px top + 10px bottom\n'),
+    ],
+    "src/activities/settings/SettingsListActivity.cpp": [
+        # Settings rows (sections and settings) at least 9 mm (src/KindleTouch.cpp).
+        ('  props.rowHeight = static_cast<int16_t>(std::max<int16_t>(textHeight, ICON_SIZE) + 2 * paddingY);\n',
+         '  props.rowHeight = static_cast<int16_t>(std::max<int>(  // Kindle: at least 9 mm\n      mappedInput.hasTouch() ? kindleMinTouchSize() : 0, std::max<int16_t>(textHeight, ICON_SIZE) + 2 * paddingY));\n'),
+        ('#include "components/UiAppHelpers.h"\n',
+         '#include "components/UiAppHelpers.h"\n\nint16_t kindleMinTouchSize();  // Kindle: src/KindleTouch.cpp (9 mm)\n'),
+    ],
+    "freeink-sdk/libs/ui/FreeInkUI/include/components/controls/header.h": [
+        # Two trailing buttons (Library's Rebuild and Search): with taps of at least
+        # 9 mm the centred expansions overlap and the later one took part of the
+        # other's icon. Each widens away from its neighbour instead, so they meet
+        # in the middle of the 4 px gap between them.
+        ('    action.minTouchSize = props.minTouchSize;\n    button(frame, Rect{static_cast<int16_t>(trailingAnchor - btnW), trailingY, btnW, btnH}, action);\n    const bool hasAdjacentTrailing = props.trailingAdjacentIcon && props.trailingAdjacentAction != NO_ACTION;\n',
+         '    action.minTouchSize = props.minTouchSize;\n    const bool hasAdjacentTrailing = props.trailingAdjacentIcon && props.trailingAdjacentAction != NO_ACTION;\n    if (hasAdjacentTrailing && props.minTouchSize > btnW + 2)  // Kindle\n      action.hitPadding = Insets{0, static_cast<int16_t>(props.minTouchSize - btnW - 2), 0, 2};\n    button(frame, Rect{static_cast<int16_t>(trailingAnchor - btnW), trailingY, btnW, btnH}, action);\n'),
+        ('      adjacent.minTouchSize = props.minTouchSize;\n',
+         '      adjacent.minTouchSize = props.minTouchSize;\n      if (props.minTouchSize > btnH + 2)  // Kindle: see above\n        adjacent.hitPadding = Insets{0, 2, 0, static_cast<int16_t>(props.minTouchSize - btnH - 2)};\n'),
     ],
 }
 

@@ -15,6 +15,7 @@
 #include "CrossPointSettings.h"
 #include "KindleDyadellFonts.h"
 #include "KindleGeometry.h"
+#include "KindleTouch.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
 #include "dyadink/Breadcrumbs.h"
@@ -72,9 +73,15 @@ const ThemeMetrics& KindleDyadellTheme::metrics() {
 }
 
 void kindleThemeTokens(freeink::ui::ThemeTokens& tokens) {
+  // Every theme: touch targets and list rows at least 9 mm (KindleTouch.h;
+  // the device context's minTouchSize is raised in FreeInkUIGfxRenderer.h).
+  tokens.minTouchSize = kindle_touch::atLeastTarget(tokens.minTouchSize);
+  tokens.rowHeight = kindle_touch::atLeastTarget(tokens.rowHeight);
+  tokens.listMinRowHeight = kindle_touch::atLeastTarget(tokens.listMinRowHeight);
+  tokens.listTouchMinRowHeight = kindle_touch::atLeastTarget(tokens.listTouchMinRowHeight);
+  // A tap in a gap between targets (6-8 px) goes to the nearest one (SDK patch).
+  freeink::ui::touchGapSlop = static_cast<int16_t>(mmToLogical(1.5f));
   if (!dyadellActive()) return;
-  const auto rowMin = static_cast<int16_t>(mmToLogical(7.0f));
-  if (tokens.listMinRowHeight < rowMin) tokens.listMinRowHeight = rowMin;
   tokens.listHeaderCaps = true;  // group labels in tracked capitals (SDK patch)
 }
 
@@ -219,16 +226,19 @@ void KindleDyadellTheme::drawButtonMenu(GfxRenderer& renderer, const Rect rect, 
   // LyraTheme::drawButtonMenu's geometry (LyraTheme.cpp: label 16 px into
   // the tile, after a 32 px icon and 10 px).
   const auto& lyra = LyraMetrics::values;
+  // Row height and spacing as LyraTheme draws them: the adjusted metrics
+  // (at least 9 mm, KindleTouch.cpp; build.py patches LyraTheme.cpp too).
+  const auto& rows = UITheme::getInstance().getMetrics();
   const int tileX = rect.x + lyra.contentSidePadding;
-  const int tileY = rect.y + selectedIndex * (lyra.menuRowHeight + lyra.menuSpacing);
+  const int tileY = rect.y + selectedIndex * (rows.menuRowHeight + rows.menuSpacing);
   const int tileW = rect.width - lyra.contentSidePadding * 2;
   const int textX = tileX + 16 + (rowIcon ? 32 + 10 : 0);
   const int lineH = renderer.getLineHeight(UI_12_FONT_ID);
-  const int textY = tileY + (lyra.menuRowHeight - lineH) / 2;
+  const int textY = tileY + (rows.menuRowHeight - lineH) / 2;
   const int bar = crispPx(4);
-  const int barH = std::max(lineH, lyra.menuRowHeight - 8);
-  renderer.fillRect(tileX, tileY + (lyra.menuRowHeight - barH) / 2, bar, barH, true);
-  renderer.fillRect(textX, tileY, tileX + tileW - textX, lyra.menuRowHeight, false);
+  const int barH = std::max(lineH, rows.menuRowHeight - 8);
+  renderer.fillRect(tileX, tileY + (rows.menuRowHeight - barH) / 2, bar, barH, true);
+  renderer.fillRect(textX, tileY, tileX + tileW - textX, rows.menuRowHeight, false);
   renderer.drawText(UI_12_FONT_ID, textX, textY, buttonLabel(selectedIndex).c_str(), true, EpdFontFamily::BOLD);
 }
 

@@ -72,3 +72,42 @@ few constants in screens (tabs 50, toolbar 36, pagination 48).
 4. **Absorb dead gaps:** a tap in a gap goes to the nearest target within
    the gap (SDK `findTouch`), so no tap between rows is lost.
 5. **Links:** a larger slop (about 2 mm) around links.
+
+## Done
+
+Built with all five options, the target raised to 9 mm and applied to every
+theme on touch Kindles (`src/KindleTouch.h/.cpp`; 85 px on the PW3, 73 on
+the Oasis 3, 53 on the Scribe, never under the SDK's 44, and no larger
+pixel size is lowered):
+
+- Tokens (`kindleThemeTokens`, now for every theme): `minTouchSize`,
+  `rowHeight`, `listMinRowHeight`, `listTouchMinRowHeight`; the device
+  context's `minTouchSize` (`FreeInkUIGfxRenderer.h`).
+- Metrics (`kindleTouchMetrics`, from `UITheme::getMetrics`):
+  `menuRowHeight`, `tabBarHeight`, `keyboardKeyHeight`, `listRowHeight`,
+  `listWithSubtitleRowHeight`. Base, Lyra and Dyadell draw Home rows from
+  the adjusted metrics, as HomeActivity's touch rows use them; RoundedRaff's
+  own row height has the same floor.
+- Constants: tabs, Settings rows, option popup and slider dialog buttons,
+  the slider pill, the reader toolbar's chapter buttons and tool row (knob
+  drawn 3 mm), the light panel's controls and tiles, the footnote buttons.
+  Header buttons keep their drawn size; their taps are 9 mm, and two side by
+  side (Library's Rebuild and Search) meet in the middle of the gap.
+- Back strip: off on the light panel, the footnote popup and the dictionary
+  screens; on catalogue pages it stops 12 mm above the bottom (pagination).
+- Gaps: `findTouch` takes the nearest target within 1.5 mm when no target
+  holds the tap; popup choices split the gap between them (the popup's
+  chrome guard would take it otherwise); Home rows own the gap below them.
+- Links: 2 mm slop (was 6 px) and a 6 mm width floor (was 28 px). The slop
+  is also vertical, so a tap up to 2 mm above or below a link's line opens
+  it rather than turning the page.
+
+Checked in qemu (PW3 size unless noted): Home rows 9 mm in Dyadell, Lyra,
+Classic and RoundedRaff, each drawn row opens its screen; a tap on the
+boundary between two Home rows opens one of them; Settings and Contents rows
+85 + 6 px; a tap in the gap between two popup choices picks one (was the
+chrome guard); the light panel's "−" at x 40 lowers the light (was Back);
+Library tabs 85 px; Rebuild and Search split at the midpoint; keyboard keys
+85 px and a tap in the gap between "q" and "w" types one; Oasis 3 and Scribe
+Home layouts. Not reached in qemu: the footnote popup, catalogue pagination,
+the dictionary and book links (the test storage has none).

@@ -312,7 +312,7 @@ Hold the Kindle upright (portrait). Strips are 1/12 of the screen height.
 | --- | --- | --- |
 | Top strip | Centre third: **light**. Corners: like the page below | Left: header **←** back. Centre third: **light** |
 | Bottom strip | Centre third: **reader menu**. Corners: like the page above | — |
-| Left side | Left third: **previous page** | Left 10%: **Back** (not on Home; also in the reader menu and the screens it opens) |
+| Left side | Left third: **previous page** | Left 10%: **Back** (not on Home, the light panel, a footnote or the dictionary, which have controls there; above the page buttons of a catalogue; also in the reader menu and the screens it opens) |
 | Everything else | **Next page** | Tap a row |
 
 | Gesture | |
@@ -406,6 +406,11 @@ marked by a bar; text is in Archivo, with row labels heavier than the help
 line under them. On the PW3 (or any zoom under 138%) the text is one size
 larger, so it prints at least as large as on the Xteink X4 that dyad.ink
 was drawn for (`docs/dyadell-type-audit.md`).
+In every theme, whatever you tap is at least 9 mm tall: rows, tabs, keys,
+popup choices, the reader toolbar and the light panel. A tap that lands
+in the small gap between two rows or keys counts for the nearer one, and
+links in a book take taps up to 2 mm around them
+(`docs/dyadell-touch-audit.md`).
 **Display → Sleep screen** has three more choices: **Book info** (the open
 book's title, author, chapter and how far you are), **Highlight** (one of
 the book's saved highlights; Book info when it has none) and **Rotate**

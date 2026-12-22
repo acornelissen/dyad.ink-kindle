@@ -73,6 +73,8 @@ void scheduleSimulatorScreenshot(const std::string &path);
 void kindleTouchUp(float nx, float ny);  // below; shared by real and scripted taps
 static bool readerActive = false;    // see kindleSetActivity()
 static bool homeActive = false;      // see kindleSetActivity()
+static bool backStripOff = false;    // see kindleSetActivity()
+static bool backStripClearBottom = false;  // see kindleSetActivity()
 static bool keyboardActive = false;
 
 // Desktop simulator keyboard mapping (kept from the simulator; the Kindle
@@ -748,6 +750,13 @@ void kindleSetActivity(const char *name, bool reader) {
   // resumes the book), so the left strip stays a plain tap.
   homeActive = name && std::strcmp(name, "Home") == 0;
   keyboardActive = name && std::strstr(name, "Keyboard") != nullptr;
+  // The left Back strip would take controls these screens draw at the left
+  // edge (docs/dyadell-touch-audit.md): the light panel's "-", the footnote
+  // popup's "Go to note", the dictionary's previous-page zone. Each has its
+  // own way back. OPDS pages keep the strip above the pagination bar.
+  backStripOff = name && (std::strcmp(name, "FrontlightPanel") == 0 || std::strcmp(name, "KindleNote") == 0 ||
+                          std::strncmp(name, "Dictionary", 10) == 0);
+  backStripClearBottom = name && std::strcmp(name, "OpdsBookBrowser") == 0;
   // CPK_DEBUG_TOUCH logs where each finger lands: on a keyboard that spells
   // out what is typed (a Wi-Fi or OPDS password), so it stays quiet there.
   kindle_input::setQuiet(keyboardActive);
@@ -773,8 +782,19 @@ static void pollKindleScreensaver();
 static unsigned long backPressedFrame = 0;
 static bool backPending = false;
 
+// The bottom band left clear on OPDS pages: their pagination bar (a tab bar,
+// at least 9 mm, KindleTouch.cpp) plus margin, as a fraction of the shorter
+// logical side, so it is never smaller in landscape.
+static float backStripBottomFrac() {
+  const auto& g = kindle_geometry::get();
+  const int shorter = std::max(1, static_cast<int>(std::min(g.width, g.height)));
+  return 1.0f - static_cast<float>(kindle_geometry::mmToLogical(12.0f)) / static_cast<float>(shorter);
+}
+
 static bool isBackStripTap(float logicalNx, float logicalNy) {
-  return !readerActive && !keyboardActive && !homeActive && logicalNx < kBackStripFrac &&
+  if (backStripClearBottom && logicalNy >= backStripBottomFrac())
+    return false;
+  return !readerActive && !keyboardActive && !homeActive && !backStripOff && logicalNx < kBackStripFrac &&
          logicalNy >= kTopStripFrac && !touchState.movedBeyondTapSlop &&
          !touchState.suppressed;
 }

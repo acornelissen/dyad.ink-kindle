@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "KindleNoteActivity.h"
+#include "KindleTouch.h"
 #include "MappedInputManager.h"
 #include "activities/reader/EpubReaderActivity.h"
 #include "dyadink/NoteText.h"
@@ -115,7 +116,7 @@ void KindleNoteActivity::render(RenderLock&&) {
   const int border = 3;
   const int lineH = renderer.getLineHeight(UI_10_FONT_ID);
   const int headH = renderer.getLineHeight(UI_12_FONT_ID);
-  const int buttonH = lineH * 2;
+  const int buttonH = std::max<int>(lineH * 2, kindle_touch::minTouchSize());  // at least 9 mm
   const int innerW = screenW - 2 * margin - 2 * pad;
 
   // Up to 55% of the screen for the text; each paragraph wrapped on its own.

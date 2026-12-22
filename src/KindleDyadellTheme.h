@@ -44,7 +44,7 @@ class KindleDyadellTheme : public LyraTheme {
   static int margin();
 };
 
-// UIThemeTokens.h patch: Dyadell's list tokens on top of the theme metrics
-// (rows at least 7 mm on touch, the focus bar on whole panel pixels). Does
-// nothing under any other theme.
+// UIThemeTokens.h patch: touch targets and rows at least 9 mm in every
+// theme (KindleTouch.h), then Dyadell's list tokens (group labels in
+// capitals), which other themes do not get.
 void kindleThemeTokens(freeink::ui::ThemeTokens& tokens);
