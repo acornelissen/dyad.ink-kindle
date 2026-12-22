@@ -54,7 +54,9 @@ EXT="$STAGE/extensions/crosspoint"
 cp "$BIN" "$EXT/bin/crosspoint"
 chmod +x "$EXT/bin/"*
 cp "$REPO/README.md" "$REPO/CHANGELOG.md" "$REPO/VERSION" "$EXT/"
-mkdir -p "$EXT/docs" && cp "$REPO/docs/"*.svg "$EXT/docs/"  # images the README shows
+mkdir -p "$EXT/docs/images"  # the guides, the touch map and the README's pictures
+cp "$REPO/docs/install.md" "$REPO/docs/manual.md" "$REPO/docs/development.md" "$REPO/docs/"*.svg "$EXT/docs/"
+cp "$REPO/docs/images/"*.png "$EXT/docs/images/"
 
 # Reading fonts (tools/setup.sh pins them), copied to the drive's fonts/
 # folder, where CrossPoint finds them: "Folder name" <- google/fonts ofl/<dir>.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New guides: an install guide (`docs/install.md`), a user manual
+  (`docs/manual.md`) and a development guide (`docs/development.md`). The
+  README is now a short overview with screenshots; the zip carries the
+  install guide and the manual in `extensions/crosspoint/docs`.
 - Swiping a list in the reader menu (Contents, Text, More) and similar
   menus pages it again instead of activating the top-left control (the
   menu closed or an item opened). A swipe's release has no position, and

@@ -1508,7 +1508,7 @@ SOURCE_PATCHES = {
     # so it would have none. src/KindleUsbIcon.h holds the 32x32 Lucide "usb"
     # glyph in the Home icon format. Lyra3Covers inherits this drawButtonMenu;
     # Classic and RoundedRaff draw no row icons; the Cover Grid tab bar has a
-    # fixed list of five tabs (no Exit / USB transfer tab), see README.
+    # fixed list of five tabs (no Exit / USB transfer tab), see docs/manual.md.
     "src/components/themes/lyra/LyraTheme.cpp": [
         ('#include "components/icons/wifi.h"\n',
          '#include "components/icons/wifi.h"\n#include "KindleUsbIcon.h"\n#include "KindlePowerIcon.h"\n'),

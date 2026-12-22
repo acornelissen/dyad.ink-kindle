@@ -9,7 +9,7 @@
 #   crosspoint-reader/  the firmware at the tested revision, unless already present
 #
 # Every dependency is pinned to the revision this port was built and tested
-# with, so a release can be rebuilt exactly (see "Building" in README.md).
+# with, so a release can be rebuilt exactly (see "Building" in docs/development.md).
 #
 # Needs: python3 + pip, git, make, perl. Linux or macOS.
 # Then build with:  tools/build.py --firmware ../crosspoint-reader --deps ../deps \

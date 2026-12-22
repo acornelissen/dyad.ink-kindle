@@ -1,15 +1,16 @@
 # CLAUDE.md
 
 Guidance for AI coding agents (Claude Code and others; `AGENTS.md` links
-here) working in this repository. Read `README.md` first: it covers usage,
-the touch layout, settings and the build.
+here) working in this repository. Read `README.md` first, then `docs/install.md` (install),
+`docs/manual.md` (usage, touch layout, settings) and `docs/development.md`
+(how it works, bare system, build, tests, releases).
 
 ## What this repo is
 
 A port of CrossPoint Reader (ESP32 e-reader firmware) to jailbroken Kindles:
 first the Paperwhite 3 (7th gen, i.MX6SL, 1072x1448 portrait, 300 ppi, touch
 only), now also the Scribe (1st gen) and, untested, the Paperwhite 2; one
-binary for all (README "Supported models", `docs/models.md`). It is a fork of `crosspoint-simulator` at `84c3421` (the first
+binary for all (README "Test status", `docs/models.md`). It is a fork of `crosspoint-simulator` at `84c3421` (the first
 commit): the simulator's host HAL compiles the firmware as a Linux program;
 this fork replaces SDL with the Kindle framebuffer (FBInk), evdev input and
 sysfs, and cross-compiles one static ARM binary. Changes in the simulator's
@@ -287,7 +288,7 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   (USB drive `extensions/`) and `build/pkg/documents/*.sh` to
   `/mnt/us/documents/`. The zip's only top-level folders are `documents/`,
   `extensions/` and `fonts/`, so users merge them onto the drive as-is
-  (README "Install"; needs the jailbreak plus the Universal Hotfix for
+  (`docs/install.md`; needs the jailbreak plus the Universal Hotfix for
   scriptlets; KUAL is optional). The probe scriptlet is in
   `extensions/crosspoint/extras/`, copied to `documents/` only for a device
   report. These scriptlets (`scriptlets/`) find the app in `extensions/crosspoint` or a
@@ -360,7 +361,7 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
 
 ## Input
 
-- Touch layout is in the README table. `HalGPIO::wasSwipe` passes swipes in
+- Touch layout is in `docs/manual.md` ("Getting around"). `HalGPIO::wasSwipe` passes swipes in
   every direction. Menus' left 10% = Back (synthesized in `kindleTouchUp`,
   not on Home, the reading page itself or keyboards; screens stacked over a
   book, such as the reader menu, chapter list and Search, have it:
@@ -780,7 +781,7 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   a whole. Its source offer is this repo at the tag plus the pinned upstream
   revisions in `THIRD_PARTY_NOTICES.md`; keep that table in step with
   `tools/setup.sh`. `tools/package.sh` puts all license texts in the zip.
-- Release steps are in the README ("Making a release"); version in `VERSION`,
+- Release steps are in `docs/development.md` ("Releases"); version in `VERSION`,
   history in `CHANGELOG.md`. Device reports come through
   `.github/ISSUE_TEMPLATE/device-report.yml` (probe.txt + crosspoint.log).
   After each report or on-device test, update the README "Test status" table
