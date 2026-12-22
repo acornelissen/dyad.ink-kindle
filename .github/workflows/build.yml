@@ -60,6 +60,7 @@ jobs:
           g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp src/KindleServe.cpp src/KindleLink.cpp -o knt && ./knt
           g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o kst && ./kst
           g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o klt && ./klt
+          g++ -std=c++17 -Isrc tests/kindle_power_log_test.cpp -o kpl && ./kpl
           g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o kcg && ./kcg
           g++ -std=c++17 -Isrc tests/kindle_flip_test.cpp -o kfl && ./kfl
           g++ -std=c++17 -Isrc tests/kindle_maint_test.cpp -o kma && ./kma

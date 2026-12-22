@@ -17,6 +17,7 @@
 #include <string>
 
 #include "KindleNet.h"
+#include "KindleSystem.h"
 
 namespace {
 
@@ -61,7 +62,7 @@ bool readInt(const std::string& path, long& out) {
 }
 
 struct Paths {
-  std::string capacity, voltage, current, light;
+  std::string capacity, voltage, current;
 };
 
 const Paths& paths() {
@@ -95,7 +96,6 @@ const Paths& paths() {
     } else {
       std::fprintf(stderr, "[power] no battery driver found\n");
     }
-    r.light = firstGlob("/sys/class/backlight/*/brightness");
     return r;
   }();
   return p;
@@ -194,13 +194,15 @@ void kindlePowerLogTick() {
   const long long sysSpan = s.sysTotal - last.sysTotal;
   const double sysPct = sysSpan > 0 ? 100.0 * (s.sysBusy - last.sysBusy) / sysSpan : -1;
   const double loopsPerSec = (s.loops - last.loops) / secs;
-  long light = -1;
-  readInt(paths().light, light);
+  const bool bare = kindle_system::bare();
+  const bool wlan = access("/sys/class/net/wlan0", F_OK) == 0;
   std::fprintf(stderr,
                "[power] up %lld min | battery %s | CrossPoint CPU %.1f%% | system busy %.1f%% | "
-               "loop %.0f/s | light %ld | wifi %s\n",
+               "loop %.0f/s | light %s | wifi %s\n",
                (now - startMs) / 60000, batteryText().c_str(), procPct, sysPct, loopsPerSec,
-               light, kindle_net::radioOn() ? (kindle_net::ipv4() ? "on" : "on, no address") : "off");
+               kindle_power_log::lightText("/sys/class/backlight/").c_str(),
+               kindle_power_log::wifiText(bare, kindle_net::radioOn(), wlan,
+                                          (bare ? wlan : kindle_net::radioOn()) && kindle_net::ipv4() != 0));
   last = s;
 }
 

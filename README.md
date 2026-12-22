@@ -579,6 +579,7 @@ To release by hand instead: build, run `tools/package.sh`, and attach
 
   ```sh
   g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o /tmp/klt && /tmp/klt
+  g++ -std=c++17 -Isrc tests/kindle_power_log_test.cpp -o /tmp/kpl && /tmp/kpl
   ```
 
 - **Cover GPIO unit test** (Oasis 3: `CPK_COVER_GPIO` parsing, the value
