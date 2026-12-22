@@ -34,8 +34,8 @@ tools/build.py --firmware ../crosspoint-reader --deps ../deps \
 tools/package.sh # build/crosspoint-kindle-v<VERSION>.zip (+ fonts/ from ../fonts-src)
 g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o /tmp/kit && /tmp/kit
 g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o /tmp/kpt && /tmp/kpt
-g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o /tmp/kmt && /tmp/kmt
-g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o /tmp/knt && /tmp/knt
+g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp src/KindleServe.cpp src/KindleLink.cpp -o /tmp/kmt && /tmp/kmt
+g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp src/KindleServe.cpp src/KindleLink.cpp -o /tmp/knt && /tmp/knt
 g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o /tmp/kst && /tmp/kst
 g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o /tmp/klt && /tmp/klt
 g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o /tmp/kcg && /tmp/kcg
@@ -44,6 +44,9 @@ g++ -std=c++17 -Isrc tests/kindle_maint_test.cpp -o /tmp/kma && /tmp/kma
 g++ -std=c++17 -Isrc tests/kindle_battery_test.cpp -o /tmp/kba && /tmp/kba
 g++ -std=c++17 -Isrc tests/kindle_wifi_test.cpp -o /tmp/kwt && /tmp/kwt
 g++ -std=c++17 -Isrc tests/kindle_link_test.cpp -o /tmp/klk && /tmp/klk
+g++ -std=c++17 -Isrc tests/kindle_serve_test.cpp -o /tmp/kse && /tmp/kse
+g++ -std=c++17 -Isrc tests/kindle_serve_rules_test.cpp -o /tmp/ksr && /tmp/ksr
+g++ -std=c++17 -pthread -Itests/serve_stub -Isrc tests/kindle_serve_server_test.cpp src/WebServer.cpp src/WebSocketsServer.cpp src/NetworkClient.cpp -o /tmp/kss && /tmp/kss
 g++ -std=c++17 -Isrc tests/kindle_kosync_test.cpp -o /tmp/kko && /tmp/kko
 python3 tests/i18n_overrides_test.py
 g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o /tmp/kop && /tmp/kop
@@ -431,8 +434,10 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   `serversAllowed()` gates `softAP`, `WebServer`/`WebSocketsServer::begin`
   and mDNS. Framework: both follow `CPK_NETWORK` (default on), as before.
   Bare: outgoing = `CPK_NETWORK` if set (0 = all off), else on exactly when
-  `CPK_WIFI_CMD` is trusted; servers never (no File transfer row on Home;
-  Calibre is reached only through it). The firmware update rows are hidden on
+  `CPK_WIFI_CMD` is trusted; servers only with outgoing on AND a trusted
+  helper (`CPK_NETWORK=1` alone: no File transfer row on Home; Calibre is
+  reached only through it), and then only while File transfer or Calibre
+  is open (below). The firmware update rows are hidden on
   every Kindle (`kindle_rows`). Rules: `outgoingRule`/`serversRule`,
   `tests/kindle_net_test.cpp`. Fetches are hardened in both modes
   (`SimHttpFetch.h hardened()`): curl `-q`, `--proto =http,https` (also
@@ -532,10 +537,34 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   Basic has a backlight sysfs entry but no light).
 - Web server (`src/WebServer.cpp`, from the simulator): multipart text
   fields are arguments on every route; the web page sends rename, mkdir and
-  move as FormData.
+  move as FormData. Multipart parts are offsets into the body (no copy).
+- File transfer on a bare system (`src/KindleServe.h/.cpp`, rules in
+  `src/KindleServeRules.h`): open only while File transfer or Calibre is
+  on screen. Order: link up (the screen's Wi-Fi step), servers bind to the
+  wlan0 address (not 0.0.0.0), then `$CPK_WIFI_CMD serve on [mdns]`
+  (spawned, argv only; last line `ok`, else `error <reason>` shown on the
+  screen, never logged), then Open. Close: `serve off` before any server
+  stops, then the link is released; on leaving the screen
+  (`kindleActivityExiting`), sleep, exit/restart/USB/boot stock
+  (`simulator_main`), empty-battery power-off, link lost, Wi-Fi address
+  changed, and 10 min with no request (`CPK_TEST_SERVE_IDLE_MS`, env only,
+  1000..600000). `serve off` also runs once at start (a crashed run). Bare
+  hardening, framework unchanged: route allowlist (file manager and fonts;
+  everything else 404/405, no WebDAV, no OPTIONS 204, no ACAO), one path
+  rule for every path argument and every name built from one (no dot
+  segments, "..", FAT short aliases, trailing dot/space, `*.sh`, device
+  files and Kindle folders at the top), Host = Wi-Fi address or
+  `crosspoint.local` (421), non-GET with a foreign Origin or
+  `Sec-Fetch-Site: cross-site` 403 (no Origin allowed), WebSocket the same,
+  upload 100 MB / font 32 MB / other 1 MB by Content-Length before any body
+  byte (413), no chunked (411), queue 4 and 100 MB buffered in total (503),
+  WebSocket frame 1 MB, 10 s header deadline (408). softAP is refused and
+  "Create hotspot" hidden on bare. Tests: `kindle_serve_test`,
+  `kindle_serve_rules_test`, `kindle_serve_server_test` (loopback).
 - mDNS: `KindleMdns.cpp` (behind `src/ESPmDNS.h`) answers A queries for
   `crosspoint.local` on UDP 5353 while the firmware has MDNS begun (file
-  transfer, Calibre); the launcher opens 5353 in the firewall. It logs the
+  transfer, Calibre); the framework launcher opens 5353 in the firewall,
+  on bare `serve on mdns` does. It logs the
   name only, never the address.
 - Power log: `KindlePowerLog.cpp`; stock-reader baseline:
   `kual/crosspoint/bin/powerlog.sh`.

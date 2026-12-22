@@ -27,9 +27,11 @@ namespace kindle_net {
 // Kindle framework (Amazon's wifid owns the link): both follow CPK_NETWORK,
 // default on; CPK_NETWORK=0 turns them off. Unchanged.
 //
-// Bare system: servers are always off (the device's only firewall is
-// Amazon's, and there is no screen yet that limits a server to while it
-// shows). Outgoing follows CPK_NETWORK in the environment when it is set
+// Bare system: servers (file transfer, Calibre, mDNS) are allowed when
+// outgoing is on and CPK_WIFI_CMD names a trusted helper: they listen only
+// while the File transfer or Calibre screen is open, and the helper opens
+// the firewall for them (`serve on|off`, KindleServe.h); softAP never.
+// Outgoing follows CPK_NETWORK in the environment when it is set
 // (0 = off whatever else; 1 = on, the link then managed outside CrossPoint
 // unless a helper exists), and otherwise is on exactly when CPK_WIFI_CMD
 // names a trusted helper (KindleMaint.h rule): the reader brings the link
@@ -43,7 +45,9 @@ namespace kindle_net {
 inline bool outgoingRule(bool bare, const char* cpkNetwork, bool wifiHelperTrusted) {
   return kindle_system::switchOn(cpkNetwork, bare ? wifiHelperTrusted : true);
 }
-inline bool serversRule(bool bare, bool outgoing) { return !bare && outgoing; }
+inline bool serversRule(bool bare, bool outgoing, bool wifiHelperTrusted) {
+  return bare ? outgoing && wifiHelperTrusted : outgoing;
+}
 
 // CPK_WIFI_CMD names a helper that passes the trust rule (bare only).
 inline bool wifiHelperTrusted() {
@@ -63,16 +67,25 @@ inline bool networkAllowed() {
       std::fprintf(stderr, "[kindle] network: off (%s)\n",
                    setting && *setting ? "CPK_NETWORK" : "no trusted CPK_WIFI_CMD");
     } else {
-      std::fprintf(stderr, "[kindle] network: outgoing on (%s), servers off (bare system)\n",
-                   setting && *setting ? "CPK_NETWORK" : "Wi-Fi helper");
+      std::fprintf(stderr, "[kindle] network: outgoing on (%s), servers %s\n",
+                   setting && *setting ? "CPK_NETWORK" : "Wi-Fi helper",
+                   wifiHelperTrusted() ? "while their screen is open" : "off (no trusted CPK_WIFI_CMD)");
     }
     return on;
   }();
   return allowed;
 }
 
-// File transfer server, WebSocket server, softAP, mDNS responder.
-inline bool serversAllowed() { return serversRule(kindle_system::bare(), networkAllowed()); }
+// File transfer server, WebSocket server, softAP (never when bare), mDNS
+// responder. Decided once per process, like networkAllowed().
+inline bool serversAllowed() {
+  static const bool allowed = [] {
+    const bool bare = kindle_system::bare();
+    const bool outgoing = networkAllowed();
+    return serversRule(bare, outgoing, bare && outgoing && wifiHelperTrusted());
+  }();
+  return allowed;
+}
 
 // IPv4 address of wlan0 (or, failing that, any other non-loopback interface
 // that is up, e.g. usb0 with USBNetwork). Returns 0 when there is none.

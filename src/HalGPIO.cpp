@@ -31,6 +31,7 @@
 #include "KindleFlip.h"
 #include "KindleInput.h"
 #include "KindleLink.h"
+#include "KindleServe.h"
 #include "KindleMaintAccess.h"
 #include "KindleNet.h"
 #include "KindlePowerLog.h"
@@ -818,6 +819,9 @@ void kindleRequestExit() {
 // Bare system (no Amazon framework): Home > Power offers Restart CrossPoint,
 // Restart Kindle (CPK_KINDLE_RESTART=1) and Exit to Kindle (Boot stock Kindle).
 bool kindleBare() { return kindle_system::bare(); }
+// Bare system with the servers off (no trusted Wi-Fi helper): no File
+// transfer row on Home, and File transfer goes Home (tools/build.py).
+bool kindleNoFileTransfer() { return kindle_system::bare() && !kindle_net::serversAllowed(); }
 
 // Home > Power > Restart CrossPoint (bare): leave the frame loop like an exit, then the process
 // re-executes itself as a fresh start (simulator_main.cpp).
@@ -1233,12 +1237,17 @@ void kindleIdleWait() {
 // The firmware's ESP.restart() (after network screens; a no-op here).
 void kindleRadioOffForRestart() {
   kindle_net::setRadio(false);
-  // Bare: the restart stands for "done with the network": release the link.
-  if (kindle_system::bare()) kindle_link::release("restart");
+  // Bare: the restart stands for "done with the network": the file transfer
+  // firewall closes, then the link is released.
+  if (kindle_system::bare()) {
+    kindle_serve::closeBeforeLeaving("restart");
+    kindle_link::release("restart");
+  }
 }
 
 void HalGPIO::begin() {
   kindle_net::setRadio(false);  // no-op unless the launcher turned Wi-Fi off
+  kindle_serve::closeAtStart();  // bare: no firewall opening left by a crashed run
 #if defined(SIMULATOR_DEVICE_PICCO)
   _deviceType = DeviceType::X4;
   BoardConfig::selectDevice(BoardConfig::Board::Picco);
@@ -1384,6 +1393,7 @@ void HalGPIO::update() {
   pollKindleScreensaver();
   kindle_maint::poll();  // bare: Maintenance access helper
   kindle_link::poll();   // bare: the reader's Wi-Fi link (KindleLink.h)
+  kindle_serve::poll();  // bare: file transfer idle and link checks (KindleServe.h)
   // Charger plugged or unplugged: latched for the whole frame, like the
   // button edges (the firmware redraws the battery icon on it).
   static int lastUsb = -1;
@@ -2206,6 +2216,7 @@ void HalGPIO::startDeepSleep() {
   // Bare: Wi-Fi and SSH never stay up across a sleep (nor after the wake
   // restart, which starts with access off).
   kindle_wifi::stopHelper("sleep");  // normally already stopped by leaving the screen
+  kindle_serve::closeBeforeLeaving("sleep");  // file transfer: firewall, then servers
   kindle_link::downBeforeLeaving("sleep");  // the reader's own link, if up
   kindle_maint::offBeforeLeaving("sleep");
   if (std::getenv("CPK_FAKE_FB") && !std::getenv("CPK_TEST_SLEEP")) {

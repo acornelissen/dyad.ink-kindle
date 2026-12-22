@@ -231,8 +231,24 @@ struct Child {
 // closes stdinFd. outFd = the read end of its stdout, non-blocking. -1 if it
 // could not be started. Check the path's trust first. Also used by the Wi-Fi
 // networks helper (KindleWifi.h).
+// spawnArgs: the same with up to kMaxSpawnArgs arguments after argv[0]
+// (`args` ends with nullptr), e.g. the Wi-Fi helper's `serve on mdns`.
+constexpr int kMaxSpawnArgs = 4;
+inline pid_t spawnArgs(const char* path, const char* const* args, int stdinFd, int& outFd);
 inline pid_t spawn(const char* path, const char* arg, int stdinFd, int& outFd) {
+  const char* const args[] = {arg, nullptr};
+  return spawnArgs(path, args, stdinFd, outFd);
+}
+inline pid_t spawnArgs(const char* path, const char* const* args, int stdinFd, int& outFd) {
   outFd = -1;
+  // argv is built before fork: the child may only make async-signal-safe calls.
+  char* argv[kMaxSpawnArgs + 2] = {const_cast<char*>(path)};
+  int argc = 1;
+  for (; args && args[argc - 1]; ++argc) {
+    if (argc > kMaxSpawnArgs) return -1;
+    argv[argc] = const_cast<char*>(args[argc - 1]);
+  }
+  argv[argc] = nullptr;
   int fds[2];
   if (pipe(fds) != 0) return -1;
   const pid_t pid = fork();
@@ -252,7 +268,6 @@ inline pid_t spawn(const char* path, const char* arg, int stdinFd, int& outFd) {
     // network names, which must not reach crosspoint.log.
     const long maxFd = sysconf(_SC_OPEN_MAX);
     for (int f = STDERR_FILENO + 1; f < (maxFd > 0 && maxFd < 65536 ? maxFd : 1024); ++f) close(f);
-    char* const argv[] = {const_cast<char*>(path), const_cast<char*>(arg), nullptr};
     char* const envp[] = {const_cast<char*>("PATH=/usr/sbin:/usr/bin:/sbin:/bin"), nullptr};
     execve(path, argv, envp);
     _exit(127);

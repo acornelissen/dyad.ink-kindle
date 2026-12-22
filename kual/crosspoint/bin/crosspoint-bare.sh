@@ -34,8 +34,10 @@
 #                      Wi-Fi link up for them and down after. 0 = all off
 #                      whatever else. 1 = outgoing on even without a helper
 #                      (Wi-Fi then managed outside CrossPoint). Servers (file
-#                      transfer, Calibre, mDNS) are always off on a bare
-#                      system; Home has no File transfer row.
+#                      transfer, Calibre, mDNS) need the trusted helper and
+#                      listen only while their screen is open; the helper's
+#                      `serve on` opens the firewall for them, `serve off`
+#                      and `down` close it.
 #   CPK_PAGE_KEYS_SWAP 1 = the page-turn buttons the other way round
 #   CPK_SUSPEND_CMD    absolute path of a root-owned program that takes Wi-Fi
 #                      down, suspends (echo mem > /sys/power/state), brings

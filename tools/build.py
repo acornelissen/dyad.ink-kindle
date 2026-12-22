@@ -77,18 +77,22 @@ SOURCE_PATCHES = {
     # "USB transfer" (icon UIIcon::Usb, see LyraTheme.cpp below): after a
     # confirmation and a last frame (KindleUsbTransfer.cpp) the process exits
     # with status 12, kindle_system::kUsbTransferExitStatus; the system that
-    # started it offers the storage over USB.
+    # started it offers the storage over USB. File transfer (and Calibre
+    # behind it) shows on a bare system only with the servers allowed
+    # (kindleNoFileTransfer: no trusted CPK_WIFI_CMD hides it; KindleNet.h).
     "src/activities/home/HomeActivity.cpp": [
         ('#include "fontIds.h"\n',
          '#include "fontIds.h"\n#include "activities/util/ConfirmationActivity.h"\n'
          '#include "KindlePowerActivity.h"\n'
          '\nbool kindleBare();            // Kindle HAL: no Amazon framework\n'
+         'bool kindleNoFileTransfer();  // Kindle HAL: bare with the servers off\n'
          'bool kindleUsbTransfer();     // Kindle HAL: bare and CPK_USB_TRANSFER=1\n'
          'void kindleShowUsbTransferAndExit(GfxRenderer&);  // src/KindleUsbTransfer.cpp\n'),
         ("  int count = 4;  // File Browser, Library, File transfer, Settings\n",
-         "  // File Browser, Library, File transfer (not when bare), Settings, USB\n"
-         "  // transfer (bare with CPK_USB_TRANSFER=1), then Power (Kindle, always last).\n"
-         "  int count = kindleBare() ? (kindleUsbTransfer() ? 5 : 4) : 5;\n"),
+         "  // File Browser, Library, File transfer (not when bare with the servers\n"
+         "  // off), Settings, USB transfer (bare with CPK_USB_TRANSFER=1), then Power\n"
+         "  // (Kindle, always last).\n"
+         "  int count = 4 - (kindleNoFileTransfer() ? 1 : 0) + (kindleUsbTransfer() ? 1 : 0) + 1;\n"),
         ("    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n",
          "    if (static_cast<int>(selectorIndex) == getMenuItemCount() - 1) {\n"
          "      // Kindle: Power (Sleep, restarts, Exit to Kindle), the last row.\n"
@@ -113,7 +117,7 @@ SOURCE_PATCHES = {
          "    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());\n"),
         ("  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};\n",
          "  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};\n"
-         "  if (kindleBare()) {  // no File transfer row (servers are off when bare)\n"
+         "  if (kindleNoFileTransfer()) {  // no File transfer row (bare, servers off)\n"
          "    menuItems.erase(menuItems.begin() + 2);\n"
          "    menuIcons.erase(menuIcons.begin() + 2);\n"
          "  }\n"
@@ -124,30 +128,30 @@ SOURCE_PATCHES = {
          '  menuItems.push_back("Power");  // Kindle: KindlePowerActivity\n'
          "  menuIcons.push_back(Power);\n"),
     ],
-    # Bare system: no File transfer row on Home (its server stays off there,
-    # KindleNet.h), so the row index <-> item mapping skips it. The Cover
+    # Bare system with the servers off: no File transfer row on Home
+    # (KindleNet.h), so the row index <-> item mapping skips it. The Cover
     # Grid theme's tab bar leaves out its File transfer tab the same way.
     "src/activities/home/HomeActivity.h": [
         ("#pragma once\n",
-         "#pragma once\n\nbool kindleBare();  // Kindle HAL: no Amazon framework (tools/build.py)\n"),
+         "#pragma once\n\nbool kindleNoFileTransfer();  // Kindle HAL: bare with the servers off (tools/build.py)\n"),
         ("    if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;\n    ++i;\n",
-         "    if (item == HomeMenuItem::FILE_TRANSFER && kindleBare()) return 0;  // Kindle: no such row\n"
+         "    if (item == HomeMenuItem::FILE_TRANSFER && kindleNoFileTransfer()) return 0;  // Kindle: no such row\n"
          "    if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;\n"
-         "    if (!kindleBare()) ++i;  // Kindle\n"),
+         "    if (!kindleNoFileTransfer()) ++i;  // Kindle\n"),
         ("    if (idx == i++) return HomeMenuItem::FILE_TRANSFER;\n",
-         "    if (!kindleBare() && idx == i++) return HomeMenuItem::FILE_TRANSFER;  // Kindle: none when bare\n"),
+         "    if (!kindleNoFileTransfer() && idx == i++) return HomeMenuItem::FILE_TRANSFER;  // Kindle: none when off\n"),
     ],
     "src/components/CoverGridHomeUi.cpp": [
         ('#include "CoverGridHomeUi.h"\n',
-         '#include "CoverGridHomeUi.h"\n\nbool kindleBare();  // Kindle HAL: no Amazon framework (tools/build.py)\n'),
+         '#include "CoverGridHomeUi.h"\n\nbool kindleNoFileTransfer();  // Kindle HAL: bare with the servers off (tools/build.py)\n'),
         ("    if (i == 2 && slotTab == SlotTab::NONE) continue;\n",
-         "    if ((i == 2 && slotTab == SlotTab::NONE) || (i == 3 && kindleBare())) continue;  // Kindle\n"),
+         "    if ((i == 2 && slotTab == SlotTab::NONE) || (i == 3 && kindleNoFileTransfer())) continue;  // Kindle\n"),
         ("    const int icon = self.slotTab == SlotTab::NONE && index >= 2 ? index + 1 : index;\n",
-         "    // Kindle: the icon of the index-th tab shown (the slot and, bare, File\n"
-         "    // transfer may be left out).\n"
+         "    // Kindle: the icon of the index-th tab shown (the slot and, bare with the\n"
+         "    // servers off, File transfer may be left out).\n"
          "    int icon = 0;\n"
          "    for (int i = 0, shown = 0; i < 5; ++i) {\n"
-         "      if ((i == 2 && self.slotTab == SlotTab::NONE) || (i == 3 && kindleBare())) continue;\n"
+         "      if ((i == 2 && self.slotTab == SlotTab::NONE) || (i == 3 && kindleNoFileTransfer())) continue;\n"
          "      if (shown++ == index) {\n"
          "        icon = i;\n"
          "        break;\n"
@@ -260,6 +264,12 @@ SOURCE_PATCHES = {
          "  if (kindleBare()) {  // Kindle\n"
          "    switch (kindle_connect::loop(mappedInput)) {\n"
          "      case kindle_connect::Step::Connected:\n"
+         "        // Station mode and the address, as the firmware's own join leaves\n"
+         "        // them: Calibre's server checks the mode, the screens show the\n"
+         "        // address (KindleServe.h).\n"
+         "        WiFi.mode(WIFI_STA);\n"
+         "        connectedIP = WiFi.localIP().toString().c_str();\n"
+         "        selectedSSID = WiFi.SSID().c_str();\n"
          "        onComplete(true);\n"
          "        return;\n"
          "      case kindle_connect::Step::Cancelled:\n"
@@ -588,14 +598,16 @@ SOURCE_PATCHES = {
     # Bare system: every push and every screen that closes is reported
     # (src/KindleLink.cpp): the screen a "Connecting to Wi-Fi…" step was
     # pushed over owns the reader's Wi-Fi link, which goes down when that
-    # screen closes, whether or not the feature disconnected. File transfer
-    # (its server is off when bare) goes Home instead.
+    # screen closes, whether or not the feature disconnected; File transfer
+    # and Calibre close their firewall and servers first (KindleServe.h).
+    # File transfer goes Home on a bare system with the servers off.
     "src/activities/ActivityManager.cpp": [
         ('#include "ActivityManager.h"\n',
          '#include "ActivityManager.h"\n\nvoid kindleSetActivity(const char* name, bool reader);  // Kindle HAL\n'
          'void kindleActivityPushedOver(const void* parent);  // Kindle (KindleLink.cpp)\n'
          'void kindleActivityExiting(const void* activity);   // Kindle (KindleLink.cpp)\n'
-         'bool kindleBare();                                  // Kindle HAL\n'),
+         'bool kindleBare();                                  // Kindle HAL\n'
+         'bool kindleNoFileTransfer();                        // Kindle HAL: bare, servers off\n'),
         ("          stackActivities.back()->onExit();\n",
          "          kindleActivityExiting(stackActivities.back().get());  // Kindle\n"
          "          stackActivities.back()->onExit();\n"),
@@ -607,13 +619,13 @@ SOURCE_PATCHES = {
          "    currentActivity->onExit();\n    currentActivity.reset();\n"),
         ("void ActivityManager::goToFileTransfer() {\n",
          "void ActivityManager::goToFileTransfer() {\n"
-         "  if (kindleBare()) {  // Kindle: no file transfer server on a bare system\n"
+         "  if (kindleNoFileTransfer()) {  // Kindle: bare with the servers off\n"
          "    goHome();\n"
          "    return;\n"
          "  }\n"),
         ("void ActivityManager::goToJoinNetwork() {\n",
          "void ActivityManager::goToJoinNetwork() {\n"
-         "  if (kindleBare()) {  // Kindle: as goToFileTransfer\n"
+         "  if (kindleNoFileTransfer()) {  // Kindle: as goToFileTransfer\n"
          "    goHome();\n"
          "    return;\n"
          "  }\n"),
@@ -821,6 +833,147 @@ SOURCE_PATCHES = {
     # Lucide "power" glyph (src/KindlePowerIcon.h, LyraTheme.cpp above).
     "src/components/themes/BaseTheme.h": [
         ("  Usb,\n  Blocks\n};\n", "  Usb,\n  Blocks,\n  Power  // Kindle: Home > Power\n};\n"),
+    ],
+    # File transfer and Calibre wireless on a bare system (KindleServe.h,
+    # KindleServeRules.h): no "Create hotspot" row (an open network anyone
+    # nearby could join; softAP is refused there too, WiFi.h). The servers
+    # listen only while the screen is open, behind the Wi-Fi helper's
+    # firewall: the screen says so and when it closes by itself; a refusal
+    # (e.g. an open network) or a lost link shows its reason instead of the
+    # address; the idle timer closes the screen. Framework mode: unchanged.
+    "src/activities/network/NetworkModeSelectionActivity.cpp": [
+        ('#include "components/UiAppHelpers.h"\n',
+         '#include "components/UiAppHelpers.h"\n\nbool kindleBare();  // Kindle HAL: no Amazon framework (tools/build.py)\n'),
+        ("    if (row.mode == NetworkMode::OPDS_BROWSER && opdsOnHome) continue;\n",
+         "    if (row.mode == NetworkMode::OPDS_BROWSER && opdsOnHome) continue;\n"
+         "    if (row.mode == NetworkMode::CREATE_HOTSPOT && kindleBare()) continue;  // Kindle: no hotspot\n"),
+    ],
+    "src/activities/network/CrossPointWebServerActivity.h": [
+        ("  // Set when Back or Home is seen while an upload holds handleClient().\n",
+         "  // Kindle, bare: why the servers are not open (shown instead of the address).\n"
+         "  std::string kindleServeError;\n"
+         "  bool kindleServeWasOpen = false;\n"
+         "  bool kindleCheckServe();\n"
+         "  void kindleRenderServeError() const;\n\n"
+         "  // Set when Back or Home is seen while an upload holds handleClient().\n"),
+    ],
+    "src/activities/network/CrossPointWebServerActivity.cpp": [
+        ('#include "util/TaskWatchdog.h"\n',
+         '#include "util/TaskWatchdog.h"\n\n'
+         "// Kindle (tools/build.py, src/KindleServe.cpp): bare system only.\n"
+         "bool kindleBare();\n"
+         "int kindleServeStatus();  // 1 open, 2 closed by the idle timer, 3 failed\n"
+         "std::string kindleServeReason(bool* wasOpen);\n"
+         "std::string kindleServeIdleText();\n"),
+        ("  webServer->begin(renderer);\n\n  if (webServer->isRunning()) {\n",
+         "  webServer->begin(renderer);\n\n"
+         "  // Kindle, bare: the helper refused to open the firewall, or no server\n"
+         "  // could listen: say why instead of showing an address.\n"
+         "  if (kindleBare() && webServer->isRunning() && !kindleCheckServe()) return;\n\n"
+         "  if (webServer->isRunning()) {\n"),
+        ("void CrossPointWebServerActivity::loop() {\n  // Handle different states\n  if (state == WebServerActivityState::SERVER_RUNNING) {\n",
+         "// Kindle, bare: true while the servers are open. Closed by the idle timer:\n"
+         "// the screen goes Home. Failed (refused, link lost): the reason is shown.\n"
+         "bool CrossPointWebServerActivity::kindleCheckServe() {\n"
+         "  const int status = kindleServeStatus();\n"
+         "  if (status == 1) return true;\n"
+         "  if (status == 2) {\n"
+         "    onGoHome();\n"
+         "    return false;\n"
+         "  }\n"
+         "  kindleServeError = status == 3 ? kindleServeReason(&kindleServeWasOpen) : \"could not start\";\n"
+         "  webServer.reset();\n"
+         "  state = WebServerActivityState::SERVER_RUNNING;\n"
+         "  requestUpdate();\n"
+         "  return false;\n"
+         "}\n\n"
+         "void CrossPointWebServerActivity::kindleRenderServeError() const {\n"
+         "  const auto& metrics = UITheme::getInstance().getMetrics();\n"
+         "  const int height10 = renderer.getLineHeight(UI_10_FONT_ID);\n"
+         "  int y = (renderer.getScreenHeight() - height10 * 3) / 2;\n"
+         "  renderer.drawCenteredText(UI_10_FONT_ID, y,\n"
+         "                            kindleServeWasOpen ? \"File transfer closed\" : \"Could not open file transfer\", true,\n"
+         "                            EpdFontFamily::BOLD);\n"
+         "  y += height10 + metrics.verticalSpacing;\n"
+         "  renderer.drawCenteredText(UI_10_FONT_ID, y, kindleServeError.c_str(), true);\n"
+         "  const auto labels = mappedInput.mapLabels(tr(STR_EXIT), \"\", \"\", \"\");\n"
+         "  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);\n"
+         "}\n\n"
+         "void CrossPointWebServerActivity::loop() {\n"
+         "  // Kindle, bare: idle timer, lost link (src/KindleServe.cpp).\n"
+         "  if (kindleBare() && state == WebServerActivityState::SERVER_RUNNING && webServer && !kindleCheckServe()) return;\n"
+         "  // Handle different states\n  if (state == WebServerActivityState::SERVER_RUNNING) {\n"),
+        ("    if (state == WebServerActivityState::SERVER_RUNNING) {\n"
+         "      GUI.drawSubHeader(renderer, Rect{0, metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},\n"
+         "                        connectedSSID.c_str());\n",
+         "    if (state == WebServerActivityState::SERVER_RUNNING && kindleBare() && !kindleServeError.empty()) {\n"
+         "      kindleRenderServeError();  // Kindle\n"
+         "    } else if (state == WebServerActivityState::SERVER_RUNNING) {\n"
+         "      GUI.drawSubHeader(renderer, Rect{0, metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},\n"
+         "                        connectedSSID.c_str());\n"),
+        ("    renderer.drawCenteredText(SMALL_FONT_ID, startY, hostnameUrl.c_str(), true);\n",
+         "    renderer.drawCenteredText(SMALL_FONT_ID, startY, hostnameUrl.c_str(), true);\n"
+         "    if (kindleBare()) {  // Kindle: who can reach it, and for how long\n"
+         "      startY += height10 + metrics.verticalSpacing * 2;\n"
+         "      renderer.drawCenteredText(UI_10_FONT_ID, startY, \"Open to devices on this network\", true,\n"
+         "                                EpdFontFamily::BOLD);\n"
+         "      startY += height10;\n"
+         "      renderer.drawCenteredText(SMALL_FONT_ID, startY, kindleServeIdleText().c_str(), true);\n"
+         "    }\n"),
+    ],
+    "src/activities/network/CalibreConnectActivity.h": [
+        ("  bool exitRequested = false;\n",
+         "  bool exitRequested = false;\n"
+         "  std::string kindleServeError;  // Kindle, bare: why the servers are not open\n"
+         "  bool kindleCheckServe();\n"),
+    ],
+    "src/activities/network/CalibreConnectActivity.cpp": [
+        ('#include "util/TaskWatchdog.h"\n',
+         '#include "util/TaskWatchdog.h"\n\n'
+         "// Kindle (tools/build.py, src/KindleServe.cpp): bare system only.\n"
+         "bool kindleBare();\n"
+         "int kindleServeStatus();  // 1 open, 2 closed by the idle timer, 3 failed\n"
+         "std::string kindleServeReason(bool* wasOpen);\n"
+         "std::string kindleServeIdleText();\n"),
+        ("  webServer->begin(renderer);\n\n  if (webServer->isRunning()) {\n",
+         "  webServer->begin(renderer);\n\n"
+         "  if (kindleBare() && webServer->isRunning() && !kindleCheckServe()) return;  // Kindle\n\n"
+         "  if (webServer->isRunning()) {\n"),
+        ("void CalibreConnectActivity::loop() {\n",
+         "// Kindle, bare: true while the servers are open. Closed by the idle timer:\n"
+         "// the screen closes. Failed (refused, link lost): the reason is shown.\n"
+         "bool CalibreConnectActivity::kindleCheckServe() {\n"
+         "  const int status = kindleServeStatus();\n"
+         "  if (status == 1) return true;\n"
+         "  if (status == 2) {\n"
+         "    exitRequested = true;\n"
+         "    return false;\n"
+         "  }\n"
+         "  kindleServeError = status == 3 ? kindleServeReason(nullptr) : \"could not start\";\n"
+         "  webServer.reset();\n"
+         "  state = CalibreConnectState::ERROR;\n"
+         "  requestUpdate();\n"
+         "  return false;\n"
+         "}\n\n"
+         "void CalibreConnectActivity::loop() {\n"
+         "  if (kindleBare() && state == CalibreConnectState::SERVER_RUNNING && webServer) kindleCheckServe();  // Kindle\n"),
+        ("    renderer.drawCenteredText(UI_12_FONT_ID, top, tr(STR_CONNECTION_FAILED), true, EpdFontFamily::BOLD);\n",
+         "    renderer.drawCenteredText(UI_12_FONT_ID, top, tr(STR_CONNECTION_FAILED), true, EpdFontFamily::BOLD);\n"
+         "    if (kindleBare() && !kindleServeError.empty()) {  // Kindle: the reason\n"
+         "      renderer.drawCenteredText(UI_10_FONT_ID, top + renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing,\n"
+         "                                kindleServeError.c_str(), true);\n"
+         "    }\n"),
+        ("    const auto labels = mappedInput.mapLabels(tr(STR_EXIT), \"\", \"\", \"\");\n"
+         "    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);\n  }\n  renderer.displayBuffer();\n",
+         "    if (kindleBare()) {  // Kindle: who can reach it, and for how long\n"
+         "      int ky = pageHeight - metrics.buttonHintsHeight - height * 2 - metrics.verticalSpacing * 2;\n"
+         "      renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, ky, \"Open to devices on this network\", true,\n"
+         "                        EpdFontFamily::BOLD);\n"
+         "      ky += height;\n"
+         "      renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, ky, kindleServeIdleText().c_str());\n"
+         "    }\n"
+         "    const auto labels = mappedInput.mapLabels(tr(STR_EXIT), \"\", \"\", \"\");\n"
+         "    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);\n  }\n  renderer.displayBuffer();\n"),
     ],
     "src/MappedInputManager.cpp": [
         ("                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonTapAction),\n",

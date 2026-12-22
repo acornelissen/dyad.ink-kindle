@@ -3,6 +3,8 @@
 
 #include "ESPmDNS.h"
 #include "KindleNet.h"
+#include "KindleServe.h"
+#include "KindleSystem.h"
 
 #include <arpa/inet.h>
 #include <ifaddrs.h>
@@ -164,16 +166,21 @@ bool MDNSClass::begin(const char *hostname) {
   stop_ = false;
   thread_ = std::thread(&MDNSClass::run, this);
   std::fprintf(stderr, "[kindle] mDNS: answering %s\n", name_.c_str());
+  // Bare system: the firewall opens 5353 with the servers, and closing them
+  // ends the responder too (KindleServe.h).
+  if (kindle_system::bare()) kindle_serve::mdnsChanged(true, [this] { end(); });
   return true;
 }
 
 void MDNSClass::end() {
+  const bool wasRunning = fd_ >= 0;
   stop_ = true;
   if (thread_.joinable()) thread_.join();
   if (fd_ >= 0) {
     close(fd_);
     fd_ = -1;
   }
+  if (wasRunning && kindle_system::bare()) kindle_serve::mdnsChanged(false, nullptr);
 }
 
 void MDNSClass::run() {

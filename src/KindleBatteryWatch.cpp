@@ -29,6 +29,7 @@
 #include "KindleFlip.h"  // readSmallFile
 #include "KindleInput.h"
 #include "KindleLink.h"
+#include "KindleServe.h"
 #include "KindleMaintAccess.h"
 #include "KindleScreen.h"
 #include "KindleSystem.h"
@@ -186,6 +187,7 @@ void writeSysrq(char c) {
 [[noreturn]] void powerOff(const Reading& r) {
   std::fprintf(stderr, "[kindle] battery empty (%s): powering off\n", describe(r).c_str());
   drawEmptyFrame();
+  kindle_serve::closeBeforeLeaving("power off");
   kindle_link::downBeforeLeaving("power off");
   kindle_maint::offBeforeLeaving("power off");
   kindle_input::end();

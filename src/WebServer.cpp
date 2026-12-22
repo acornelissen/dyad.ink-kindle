@@ -1,11 +1,15 @@
 #include "WebServer.h"
 
 #include "KindleNet.h"
+#include "KindleServe.h"
+#include "KindleServeRules.h"
+#include "KindleSystem.h"
 #include "SimulatorNetworkPorts.h"
 #include <Logging.h>
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -87,22 +91,30 @@ const char *reasonForStatus(int status) {
     return "Bad Request";
   case 403:
     return "Forbidden";
+  case 408:
+    return "Request Timeout";
   case 404:
     return "Not Found";
   case 405:
     return "Method Not Allowed";
   case 409:
     return "Conflict";
+  case 411:
+    return "Length Required";
   case 412:
     return "Precondition Failed";
   case 413:
     return "Payload Too Large";
   case 415:
     return "Unsupported Media Type";
+  case 421:
+    return "Misdirected Request";
   case 500:
     return "Internal Server Error";
   case 501:
     return "Not Implemented";
+  case 503:
+    return "Service Unavailable";
   default:
     return "OK";
   }
@@ -199,10 +211,13 @@ void setSocketTimeouts(int client) {
 #endif
 }
 
+// A part of a multipart body: its data stays in the body (offset, length),
+// so a large upload is held in memory once.
 struct MultipartPart {
   std::string name;
   std::string filename;
-  std::string data;
+  size_t offset = 0;
+  size_t length = 0;
 };
 
 std::string headerParam(const std::string &header, const char *key) {
@@ -260,7 +275,8 @@ std::vector<MultipartPart> parseMultipart(const std::string &contentType,
     MultipartPart part;
     part.name = headerParam(headers, "name");
     part.filename = headerParam(headers, "filename");
-    part.data = body.substr(dataStart, dataEnd - dataStart);
+    part.offset = dataStart;
+    part.length = dataEnd - dataStart;
     if (!part.name.empty())
       parts.push_back(std::move(part));
     partStart = next;
@@ -278,6 +294,7 @@ struct PendingRequest {
   size_t contentLength = 0;
   bool tooLarge = false;
   bool incomplete = false;
+  size_t budget = 0;  // Kindle, bare: body bytes counted against the server's budget
 };
 
 // Reads the request line, headers and whole body. Returns false when no
@@ -339,6 +356,105 @@ bool readRequest(int client, PendingRequest &request) {
   request.incomplete = request.body.size() < request.contentLength;
   return true;
 }
+
+// Kindle, bare system (KindleServeRules.h): the request line and headers
+// within one deadline and size cap, the rules applied before any body byte
+// is read, then exactly Content-Length body bytes in one reserved buffer
+// (counted against `buffered`, the bytes all waiting requests hold).
+// Returns false when nothing is to be queued: the client was answered
+// (refused) or gave up.
+constexpr size_t kBareBodyBudget = kindle_serve_rules::kMaxUploadBytes +
+                                   kindle_serve_rules::kMultipartSlack +
+                                   kindle_serve_rules::kMaxOtherBytes;
+
+bool readRequestBare(int client, PendingRequest &request, uint32_t addr,
+                     int port, size_t queued, std::atomic<size_t> &buffered) {
+  namespace rules = kindle_serve_rules;
+  std::string raw;
+  char buffer[8192];
+  const long deadline = kindle_maint::nowMs() + rules::kHeaderDeadlineMs;
+  while (raw.find("\r\n\r\n") == std::string::npos) {
+    const long left = deadline - kindle_maint::nowMs();
+    if (left <= 0) {
+      sendSimpleResponse(client, 408, "Request Timeout");
+      return false;
+    }
+    pollfd p{client, POLLIN, 0};
+    const int ready = ::poll(&p, 1, static_cast<int>(left));
+    if (ready < 0 && errno != EINTR)
+      return false;
+    if (ready <= 0)
+      continue;
+    const ssize_t got = ::recv(client, buffer, sizeof(buffer), 0);
+    if (got <= 0)
+      return false;
+    raw.append(buffer, static_cast<size_t>(got));
+    if (raw.size() > rules::kMaxHeaderBytes &&
+        raw.find("\r\n\r\n") == std::string::npos) {
+      sendSimpleResponse(client, 400, "Headers too large");
+      return false;
+    }
+  }
+  const size_t headerEnd = raw.find("\r\n\r\n");
+  std::istringstream headerStream(raw.substr(0, headerEnd));
+  std::string requestLine;
+  std::getline(headerStream, requestLine);
+  if (!requestLine.empty() && requestLine.back() == '\r')
+    requestLine.pop_back();
+  std::istringstream requestLineStream(requestLine);
+  requestLineStream >> request.method >> request.target;
+
+  rules::Head head;
+  std::string line;
+  while (std::getline(headerStream, line)) {
+    if (!line.empty() && line.back() == '\r')
+      line.pop_back();
+    const size_t colon = line.find(':');
+    if (colon == std::string::npos)
+      continue;
+    const std::string name = lower(line.substr(0, colon));
+    const std::string value = trim(line.substr(colon + 1));
+    request.headers[name] = value;
+    head.headers.emplace_back(name, value);
+  }
+  head.method = request.method;
+  head.path = urlDecodeStd(request.target.substr(0, request.target.find('?')));
+  head.addr = addr;
+  head.port = port;
+  head.pagePort = crosspoint_simulator::mapFirmwarePort(80);
+  head.queued = queued;
+  rules::Route route = rules::Route::None;
+  size_t length = 0;
+  const rules::Verdict verdict = rules::checkHead(head, route, length);
+  if (!verdict.ok()) {
+    LOG_ERR("WEB", "[kindle] request refused (%d %s)", verdict.status,
+            verdict.reason.c_str());
+    sendSimpleResponse(client, verdict.status, verdict.reason.c_str());
+    return false;
+  }
+  if (buffered.load() + length > kBareBodyBudget) {
+    LOG_ERR("WEB", "[kindle] request refused (503: another upload is held)");
+    sendSimpleResponse(client, 503, "Busy");
+    return false;
+  }
+  kindle_serve::noteRequest();  // an accepted request keeps the screen open
+  buffered += length;
+  request.budget = length;
+  request.contentLength = length;
+  request.body.reserve(length);
+  request.body.append(raw, headerEnd + 4,
+                      std::min(length, raw.size() - (headerEnd + 4)));
+  while (request.body.size() < length) {
+    const ssize_t got = ::recv(client, buffer,
+                               std::min(sizeof(buffer), length - request.body.size()), 0);
+    if (got <= 0)
+      break;
+    request.body.append(buffer, static_cast<size_t>(got));
+    kindle_serve::noteRequest();
+  }
+  request.incomplete = request.body.size() < length;
+  return true;
+}
 } // namespace
 
 struct WebServer::Impl {
@@ -356,6 +472,12 @@ struct WebServer::Impl {
   int fd = -1;
   std::atomic<bool> active{false};
   std::thread worker;
+  // Kindle, bare system: the Wi-Fi address the socket is bound to (the
+  // request rules check Host and Origin against it) and the body bytes the
+  // waiting requests hold.
+  bool bare = false;
+  uint32_t bareAddr = 0;
+  std::atomic<size_t> bareBuffered{0};
   std::mutex queueMutex;
   std::deque<PendingRequest> queue;
   std::vector<Route> routes;
@@ -485,8 +607,10 @@ struct WebServer::Impl {
       out << "Connection: close\r\n";
     }
     out << "Content-Type: " << (contentType ? contentType : "text/plain")
-        << "\r\n"
-        << "Access-Control-Allow-Origin: *\r\n";
+        << "\r\n";
+    // Kindle, bare system: no cross-origin reads (KindleServeRules.h).
+    if (!bare)
+      out << "Access-Control-Allow-Origin: *\r\n";
     for (const auto &header : pendingHeaders) {
       out << header.first.c_str() << ": " << header.second.c_str() << "\r\n";
     }
@@ -542,6 +666,15 @@ void WebServer::begin() {
     return;
   }
 
+  // Kindle, bare system: bound to the Wi-Fi address only, and reachable once
+  // the helper opens the firewall (KindleServe.h).
+  impl_->bare = kindle_system::bare();
+  impl_->bareAddr = impl_->bare ? kindle_serve::bindAddress() : 0;
+  if (impl_->bare && !impl_->bareAddr) {
+    LOG_ERR("WEB", "WebServer not started: no Wi-Fi address");
+    return;
+  }
+
   impl_->fd = ::socket(AF_INET, SOCK_STREAM, 0);
   if (impl_->fd < 0) {
     LOG_ERR("WEB", "[SIM] WebServer socket failed: %s", strerror(errno));
@@ -553,7 +686,8 @@ void WebServer::begin() {
 
   sockaddr_in addr{};
   addr.sin_family = AF_INET;
-  addr.sin_addr.s_addr = htonl(INADDR_ANY);  // Kindle: reachable over Wi-Fi
+  // Kindle: reachable over Wi-Fi (bare: on the Wi-Fi address only)
+  addr.sin_addr.s_addr = htonl(impl_->bare ? impl_->bareAddr : INADDR_ANY);
   addr.sin_port = htons(impl_->port);
   if (::bind(impl_->fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) !=
       0) {
@@ -583,7 +717,18 @@ void WebServer::begin() {
 
       PendingRequest request;
       request.client = client;
-      if (!readRequest(client, request)) {
+      if (impl_->bare) {
+        size_t queued = 0;
+        {
+          std::lock_guard<std::mutex> lock(impl_->queueMutex);
+          queued = impl_->queue.size();
+        }
+        if (!readRequestBare(client, request, impl_->bareAddr, impl_->port,
+                             queued, impl_->bareBuffered)) {
+          ::close(client);
+          continue;
+        }
+      } else if (!readRequest(client, request)) {
         ::close(client);
         continue;
       }
@@ -591,6 +736,12 @@ void WebServer::begin() {
       impl_->queue.push_back(std::move(request));
     }
   });
+  if (impl_->bare &&
+      !kindle_serve::listenerUp(kindle_serve::Listener::Http,
+                                [this] { stopListening(); })) {
+    LOG_ERR("WEB", "WebServer stopped: file transfer could not open");
+    return;
+  }
   LOG_DBG("WEB", "[SIM] WebServer running at http://127.0.0.1:%d/",
           impl_->port);
 }
@@ -607,6 +758,15 @@ void WebServer::handleClient() {
     request = std::move(impl_->queue.front());
     impl_->queue.pop_front();
   }
+
+  // Kindle, bare: the body's bytes leave the budget when this request ends.
+  struct BudgetRelease {
+    std::atomic<size_t> &buffered;
+    size_t bytes;
+    ~BudgetRelease() { buffered -= bytes; }
+  } budgetRelease{impl_->bareBuffered, request.budget};
+  if (impl_->bare)
+    kindle_serve::noteRequest();
 
   const int client = request.client;
   const size_t bodyLength = request.contentLength;
@@ -631,7 +791,9 @@ void WebServer::handleClient() {
   auto contentTypeIt = request.headers.find("content-type");
   const std::string contentType =
       contentTypeIt == request.headers.end() ? "" : contentTypeIt->second;
-  const auto rawHandlers = impl_->rawHandlers(*this);
+  // Kindle, bare: no raw body handlers (WebDAV is off there).
+  const auto rawHandlers =
+      impl_->bare ? std::vector<RequestHandler *>{} : impl_->rawHandlers(*this);
   const bool hasRawHandlers = !rawHandlers.empty();
   if (request.tooLarge) {
     LOG_ERR("WEB", "[SIM] Request body too large: %zu bytes", bodyLength);
@@ -684,7 +846,8 @@ void WebServer::handleClient() {
     multipartParts = parseMultipart(contentType, body);
     for (const auto &part : multipartParts) {
       if (part.filename.empty())
-        impl_->currentArgs.emplace_back(String(part.name), String(part.data));
+        impl_->currentArgs.emplace_back(
+            String(part.name), String(body.substr(part.offset, part.length)));
     }
   } else if (!body.empty()) {
     impl_->currentArgs.emplace_back(String("plain"), String(body));
@@ -692,6 +855,32 @@ void WebServer::handleClient() {
 
   LOG_DBG("WEB", "[SIM] %s %s", request.method.c_str(),
           request.target.c_str());
+
+  // Kindle, bare system: every path the request names (KindleServeRules.h).
+  if (impl_->bare) {
+    namespace rules = kindle_serve_rules;
+    rules::Verdict verdict;
+    const rules::Route route = rules::route(request.method, path, verdict);
+    std::vector<std::pair<std::string, std::string>> args;
+    for (const auto &arg : impl_->currentArgs)
+      args.emplace_back(arg.first.c_str(), arg.second.c_str());
+    std::vector<std::string> uploadNames;
+    for (const auto &part : multipartParts) {
+      if (!part.filename.empty())
+        uploadNames.push_back(part.filename);
+    }
+    if (verdict.ok())
+      verdict = rules::checkArgs(route, args, uploadNames);
+    if (!verdict.ok()) {
+      LOG_ERR("WEB", "[kindle] request refused (%d %s)", verdict.status,
+              verdict.reason.c_str());
+      sendSimpleResponse(client, verdict.status, verdict.reason.c_str());
+      _currentClient.stop();
+      ::close(client);
+      impl_->resetRequest();
+      return;
+    }
+  }
 
   // As on the device, middlewares wrap route dispatch; one that does not call
   // next() has answered the request itself.
@@ -703,18 +892,18 @@ void WebServer::handleClient() {
         continue;
       impl_->currentUpload.name = part.name.c_str();
       impl_->currentUpload.filename = part.filename.c_str();
-      impl_->currentUpload.totalSize = part.data.size();
+      impl_->currentUpload.totalSize = part.length;
       impl_->currentUpload.status = UPLOAD_FILE_START;
       impl_->currentUpload.currentSize = 0;
       impl_->currentUpload.buf = nullptr;
       callback();
-      for (size_t offset = 0; offset < part.data.size();
+      for (size_t offset = 0; offset < part.length;
            offset += UPLOAD_CHUNK_SIZE) {
         impl_->currentUpload.status = UPLOAD_FILE_WRITE;
         impl_->currentUpload.currentSize =
-            std::min(UPLOAD_CHUNK_SIZE, part.data.size() - offset);
+            std::min(UPLOAD_CHUNK_SIZE, part.length - offset);
         impl_->currentUpload.buf = reinterpret_cast<uint8_t *>(
-            const_cast<char *>(part.data.data() + offset));
+            const_cast<char *>(body.data() + part.offset + offset));
         callback();
       }
       impl_->currentUpload.status = UPLOAD_FILE_END;
@@ -796,6 +985,13 @@ void WebServer::collectHeaders(const char **headers, size_t count) {
 }
 
 void WebServer::stop() {
+  // Kindle, bare: the firewall closes before the socket (KindleServe.h).
+  if (impl_->bare && impl_->fd >= 0)
+    kindle_serve::listenerStopping(kindle_serve::Listener::Http);
+  stopListening();
+}
+
+void WebServer::stopListening() {
   impl_->active = false;
   if (impl_->fd >= 0) {
     ::shutdown(impl_->fd, SHUT_RDWR);
@@ -805,8 +1001,10 @@ void WebServer::stop() {
   if (impl_->worker.joinable())
     impl_->worker.join();
   std::lock_guard<std::mutex> lock(impl_->queueMutex);
-  for (const auto &request : impl_->queue)
+  for (const auto &request : impl_->queue) {
     ::close(request.client);
+    impl_->bareBuffered -= request.budget;
+  }
   impl_->queue.clear();
 }
 

@@ -294,5 +294,7 @@ void ownerGone(const void* activity);
 void downBeforeLeaving(const char* why);
 // Any thread: a copy of the current state.
 View view();
+// Main loop: the screen that holds the link (null: none).
+const void* owner();
 
 }  // namespace kindle_link

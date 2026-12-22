@@ -155,6 +155,7 @@ protected:
   int _postArgsLen = 0;
 
 private:
+  void stopListening();  // Kindle: stop() without telling KindleServe
   void clearArguments();
   void publishArguments();
   struct Impl;

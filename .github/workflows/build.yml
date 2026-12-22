@@ -56,8 +56,8 @@ jobs:
         run: |
           g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o kit && ./kit
           g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o kpt && ./kpt
-          g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp -o kmt && ./kmt
-          g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o knt && ./knt
+          g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp src/KindleServe.cpp src/KindleLink.cpp -o kmt && ./kmt
+          g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp src/KindleServe.cpp src/KindleLink.cpp -o knt && ./knt
           g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o kst && ./kst
           g++ -std=c++17 -Isrc tests/kindle_light_test.cpp -o klt && ./klt
           g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o kcg && ./kcg
@@ -66,6 +66,9 @@ jobs:
           g++ -std=c++17 -Isrc tests/kindle_battery_test.cpp -o kba && ./kba
           g++ -std=c++17 -Isrc tests/kindle_wifi_test.cpp -o kwt && ./kwt
           g++ -std=c++17 -Isrc tests/kindle_link_test.cpp -o klk && ./klk
+          g++ -std=c++17 -Isrc tests/kindle_serve_test.cpp -o kse && ./kse
+          g++ -std=c++17 -Isrc tests/kindle_serve_rules_test.cpp -o ksr && ./ksr
+          g++ -std=c++17 -pthread -Itests/serve_stub -Isrc tests/kindle_serve_server_test.cpp src/WebServer.cpp src/WebSocketsServer.cpp src/NetworkClient.cpp -o kss && ./kss
           g++ -std=c++17 -Isrc tests/kindle_kosync_test.cpp -o kko && ./kko
           python3 tests/i18n_overrides_test.py
           g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o kop && ./kop

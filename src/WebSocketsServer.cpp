@@ -1,10 +1,14 @@
 #include "WebSocketsServer.h"
 
 #include "KindleNet.h"
+#include "KindleServe.h"
+#include "KindleServeRules.h"
+#include "KindleSystem.h"
 #include "SimulatorNetworkPorts.h"
 #include <Logging.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -220,7 +224,7 @@ struct WsFrame {
   std::vector<uint8_t> payload;
 };
 
-bool readWsFrame(int fd, WsFrame &frame) {
+bool readWsFrame(int fd, WsFrame &frame, size_t maxPayload = MAX_WS_PAYLOAD) {
   uint8_t header[2] = {};
   if (!recvAll(fd, header, sizeof(header)))
     return false;
@@ -240,7 +244,7 @@ bool readWsFrame(int fd, WsFrame &frame) {
     for (uint8_t b : ext)
       len = (len << 8) | b;
   }
-  if (len > MAX_WS_PAYLOAD)
+  if (len > maxPayload)
     return false;
 
   uint8_t mask[4] = {};
@@ -267,10 +271,17 @@ struct WebSocketsServer::Impl {
     WStype_t type = WStype_ERROR;
     std::vector<uint8_t> payload;
     size_t length = 0;
+    std::string refusal;  // Kindle, bare: answer "ERROR:<refusal>" instead
   };
 
   int port;
   int fd = -1;
+  // Kindle, bare system: bound to the Wi-Fi address; the bytes of frames
+  // waiting for loop() (a reader waits while they pass kMaxPendingBytes).
+  bool bare = false;
+  uint32_t bareAddr = 0;
+  std::atomic<size_t> pendingBytes{0};
+  static constexpr size_t kMaxPendingBytes = 4UL * 1024UL * 1024UL;
   std::atomic<bool> active{false};
   std::thread acceptThread;
   std::mutex clientsMutex;
@@ -312,6 +323,7 @@ struct WebSocketsServer::Impl {
 
   void pushEvent(Event event) {
     std::lock_guard<std::mutex> lock(eventsMutex);
+    pendingBytes += event.payload.size();
     pendingEvents.push_back(std::move(event));
   }
 
@@ -319,6 +331,7 @@ struct WebSocketsServer::Impl {
     std::lock_guard<std::mutex> lock(eventsMutex);
     std::vector<Event> out;
     out.swap(pendingEvents);
+    pendingBytes = 0;
     return out;
   }
 };
@@ -336,6 +349,14 @@ void WebSocketsServer::begin() {
     return;
   }
 
+  // Kindle, bare system: bound to the Wi-Fi address only (KindleServe.h).
+  impl_->bare = kindle_system::bare();
+  impl_->bareAddr = impl_->bare ? kindle_serve::bindAddress() : 0;
+  if (impl_->bare && !impl_->bareAddr) {
+    LOG_ERR("WS", "WebSocket server not started: no Wi-Fi address");
+    return;
+  }
+
   impl_->fd = ::socket(AF_INET, SOCK_STREAM, 0);
   if (impl_->fd < 0) {
     LOG_ERR("WS", "[SIM] WebSocket socket failed: %s", strerror(errno));
@@ -347,7 +368,8 @@ void WebSocketsServer::begin() {
 
   sockaddr_in addr{};
   addr.sin_family = AF_INET;
-  addr.sin_addr.s_addr = htonl(INADDR_ANY);  // Kindle: reachable over Wi-Fi
+  // Kindle: reachable over Wi-Fi (bare: on the Wi-Fi address only)
+  addr.sin_addr.s_addr = htonl(impl_->bare ? impl_->bareAddr : INADDR_ANY);
   addr.sin_port = htons(impl_->port);
   if (::bind(impl_->fd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) !=
       0) {
@@ -379,7 +401,18 @@ void WebSocketsServer::begin() {
       impl_->clientThreads.emplace_back([this, client] {
         std::string raw;
         char buffer[2048];
+        // Kindle, bare: the whole handshake within one deadline.
+        const long deadline =
+            kindle_maint::nowMs() + kindle_serve_rules::kHeaderDeadlineMs;
         while (raw.find("\r\n\r\n") == std::string::npos) {
+          if (impl_->bare) {
+            const long left = deadline - kindle_maint::nowMs();
+            pollfd p{client, POLLIN, 0};
+            if (left <= 0 || ::poll(&p, 1, static_cast<int>(left)) <= 0) {
+              ::close(client);
+              return;
+            }
+          }
           const ssize_t got = ::recv(client, buffer, sizeof(buffer), 0);
           if (got <= 0) {
             ::close(client);
@@ -398,6 +431,7 @@ void WebSocketsServer::begin() {
         std::getline(headerStream, line);
 
         std::map<std::string, std::string> headers;
+        kindle_serve_rules::Head head;
         while (std::getline(headerStream, line)) {
           if (!line.empty() && line.back() == '\r')
             line.pop_back();
@@ -405,6 +439,29 @@ void WebSocketsServer::begin() {
           if (colon == std::string::npos)
             continue;
           headers[lower(line.substr(0, colon))] = trim(line.substr(colon + 1));
+          head.headers.emplace_back(lower(line.substr(0, colon)),
+                                    trim(line.substr(colon + 1)));
+        }
+
+        // Kindle, bare system: Host and Origin (KindleServeRules.h).
+        if (impl_->bare) {
+          head.addr = impl_->bareAddr;
+          head.port = impl_->port;
+          head.pagePort = crosspoint_simulator::mapFirmwarePort(80);
+          const kindle_serve_rules::Verdict verdict =
+              kindle_serve_rules::checkWsHandshake(head);
+          if (!verdict.ok()) {
+            LOG_ERR("WS", "[kindle] connection refused (%d %s)", verdict.status,
+                    verdict.reason.c_str());
+            std::ostringstream refused;
+            refused << "HTTP/1.1 " << verdict.status << " "
+                    << (verdict.status == 421 ? "Misdirected Request" : "Forbidden")
+                    << "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            sendAll(client, refused.str().data(), refused.str().size());
+            ::close(client);
+            return;
+          }
+          kindle_serve::noteRequest();
         }
 
         const auto keyIt = headers.find("sec-websocket-key");
@@ -433,9 +490,33 @@ void WebSocketsServer::begin() {
         impl_->pushEvent({num, WStype_CONNECTED, {}, 0});
 
         WsFrame frame;
-        while (impl_->active && readWsFrame(client, frame)) {
+        const size_t maxPayload = impl_->bare
+                                      ? kindle_serve_rules::kMaxWsFrameBytes
+                                      : MAX_WS_PAYLOAD;
+        while (impl_->active && readWsFrame(client, frame, maxPayload)) {
+          if (impl_->bare) {
+            kindle_serve::noteRequest();
+            // A fast sender waits here (TCP slows it) until loop() catches up.
+            while (impl_->active &&
+                   impl_->pendingBytes.load() > Impl::kMaxPendingBytes)
+              usleep(10 * 1000);
+          }
           if (frame.opcode == 0x1) {
             const size_t length = frame.payload.size();
+            if (impl_->bare) {
+              const kindle_serve_rules::Verdict verdict = kindle_serve_rules::checkWsText(
+                  std::string(frame.payload.begin(), frame.payload.end()));
+              if (!verdict.ok()) {
+                LOG_ERR("WS", "[kindle] upload refused (%d %s)", verdict.status,
+                        verdict.reason.c_str());
+                Impl::Event refusal;
+                refusal.num = num;
+                refusal.type = WStype_TEXT;
+                refusal.refusal = verdict.reason;
+                impl_->pushEvent(std::move(refusal));
+                continue;
+              }
+            }
             frame.payload.push_back(0);
             impl_->pushEvent(
                 {num, WStype_TEXT, std::move(frame.payload), length});
@@ -457,6 +538,12 @@ void WebSocketsServer::begin() {
     }
   });
 
+  if (impl_->bare &&
+      !kindle_serve::listenerUp(kindle_serve::Listener::WebSocket,
+                                [this] { stopListening(); })) {
+    LOG_ERR("WS", "WebSocket server stopped: file transfer could not open");
+    return;
+  }
   LOG_DBG("WS", "[SIM] WebSocket server running at ws://127.0.0.1:%d/",
           impl_->port);
 }
@@ -466,6 +553,10 @@ void WebSocketsServer::loop() {
     return;
   auto events = impl_->drainEvents();
   for (auto &event : events) {
+    if (!event.refusal.empty()) {  // Kindle, bare: refused by the rules
+      sendTXT(event.num, ("ERROR:" + event.refusal).c_str());
+      continue;
+    }
     uint8_t *payload = event.payload.empty() ? nullptr : event.payload.data();
     callback_(event.num, event.type, payload, event.length);
   }
@@ -503,6 +594,13 @@ void WebSocketsServer::disconnect(uint8_t num) {
 }
 
 void WebSocketsServer::close() {
+  // Kindle, bare: the firewall closes before the socket (KindleServe.h).
+  if (impl_->bare && impl_->fd >= 0)
+    kindle_serve::listenerStopping(kindle_serve::Listener::WebSocket);
+  stopListening();
+}
+
+void WebSocketsServer::stopListening() {
   impl_->active = false;
   if (impl_->fd >= 0) {
     ::shutdown(impl_->fd, SHUT_RDWR);

@@ -11,7 +11,7 @@
 // (its ssid and password arguments are ignored: never stored or logged; the
 // helper joins one of its saved networks), status() = WL_CONNECTED only
 // while the link is up, disconnect() and mode(WIFI_OFF) = done with it.
-// softAP is refused (servers are off when bare, KindleNet.h).
+// softAP is refused (never a hotspot on a bare system, KindleNet.h).
 #include "KindleLink.h"
 #include "KindleNet.h"
 #include "NetworkClient.h"
@@ -290,7 +290,9 @@ public:
     (void)max_connection;
     currentMode = WIFI_AP;
     currentSsid = ssid ? ssid : "CrossPoint-Simulator";
-    if (!kindle_net::serversAllowed()) {  // Kindle: servers off (KindleNet.h)
+    // Kindle: servers off (KindleNet.h); never a hotspot on a bare system
+    // (an open network anyone nearby could join).
+    if (!kindle_net::serversAllowed() || kindle_system::bare()) {
       currentStatus = WL_CONNECT_FAILED;
       return false;
     }
@@ -370,7 +372,9 @@ public:
     return currentBssid.data();
   }
   int32_t channel() { return currentStatus == WL_CONNECTED ? 1 : 0; }
-  String getHostname() { return String("crosspoint-simulator"); }
+  // Kindle: a lasting pointer, as on ESP32 (the Calibre discovery reply
+  // keeps it; a temporary String sent freed memory to the network).
+  const char *getHostname() { return "crosspoint-simulator"; }
   int softAPgetStationNum() { return 0; }
 };
 extern WiFiClass WiFi;

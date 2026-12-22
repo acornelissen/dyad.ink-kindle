@@ -214,9 +214,16 @@ A summary of everything changed on top of CrossPoint and its simulator.
   network: "No saved Wi-Fi network. Add one in Settings > Connectivity > Wi-Fi."
   Wi-Fi goes down again when that screen closes, before every sleep and
   when CrossPoint ends (the launcher also takes it down after a crash).
-- Only outgoing connections: File Transfer, Calibre wireless and
-  `crosspoint.local` are not offered (Home has no File Transfer row), and
-  the firmware update rows are not in Settings → System (on any Kindle:
+- File Transfer and Calibre wireless work only while their screen is
+  open, and only on a network with a password. The screen shows "Open to
+  devices on this network", the address and `crosspoint.local`, and closes
+  itself after 10 minutes with no request. Anyone on the same network can
+  reach it while it is open (no login, as on the X4). Leaving the screen,
+  sleep and exit close it. Hidden files and folders (names starting with
+  "."), Kindle system folders and `.sh` files cannot be read or written from
+  the browser; WebDAV and the hotspot are off. Uploads up to 100 MB. If the
+  network has no password, the screen says so instead of opening.
+- The firmware update rows are not in Settings → System (on any Kindle:
   they update an ESP32). `CPK_NETWORK=0` in the environment turns every network feature
   off; `CPK_NETWORK=1` allows fetching without a helper (Wi-Fi managed
   elsewhere).
@@ -440,7 +447,7 @@ Remove the `#` to turn one on.
 | `src/KindleInput.*` | Reads the touchscreen (evdev multitouch A/B or single-touch) and power key. Two-finger tap = Home. |
 | `src/HalGPIO.cpp` | Input HAL: touch → firmware coordinates, Back strip, power button and cover → sleep, kernel suspend and wake, the idle wait. |
 | `src/WiFi.h`, `src/KindleNet.h` | Wi-Fi API backed by the Kindle's own connection; radio on/off. |
-| `src/WebServer.cpp`, `src/WebSocketsServer.cpp`, `src/SimulatorNetworkPorts.h` | File transfer on all interfaces, ports 80/81. |
+| `src/WebServer.cpp`, `src/WebSocketsServer.cpp`, `src/SimulatorNetworkPorts.h` | File transfer, ports 80/81: all interfaces on the framework; on a bare system bound to the Wi-Fi address while the screen is open, with the request rules of `src/KindleServeRules.h`. |
 | `src/HalPowerManager.cpp`, `src/HalFrontlight.cpp` | Battery level from sysfs; front light through `lipc-set-prop com.lab126.powerd flIntensity`. |
 | `src/KindlePowerLog.*` | The once-a-minute power log. |
 | `src/KindleSettings.cpp` | One-time steps at first start: tap page-turn defaults, Library re-index. |
@@ -566,10 +573,19 @@ To release by hand instead: build, run `tools/package.sh`, and attach
   ```
 
 - **Network switch unit test** (`CPK_NETWORK`, the bare-system rule:
-  outgoing only with a trusted Wi-Fi helper, servers never):
+  outgoing and servers only with a trusted Wi-Fi helper):
 
   ```sh
-  g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp -o /tmp/knt && /tmp/knt
+  g++ -std=c++17 -pthread -Isrc tests/kindle_net_test.cpp src/KindleMdns.cpp src/KindleServe.cpp src/KindleLink.cpp -o /tmp/knt && /tmp/knt
+  ```
+
+- **File transfer unit tests** (bare system: the `serve` window, the
+  request rules, the servers over loopback):
+
+  ```sh
+  g++ -std=c++17 -Isrc tests/kindle_serve_test.cpp -o /tmp/kse && /tmp/kse
+  g++ -std=c++17 -Isrc tests/kindle_serve_rules_test.cpp -o /tmp/ksr && /tmp/ksr
+  g++ -std=c++17 -pthread -Itests/serve_stub -Isrc tests/kindle_serve_server_test.cpp src/WebServer.cpp src/WebSocketsServer.cpp src/NetworkClient.cpp -o /tmp/kss && /tmp/kss
   ```
 
 - **Wi-Fi link unit test** (bare system: the helper's `up`, `down` and

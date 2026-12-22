@@ -40,6 +40,7 @@ public:
   void close();
 
 private:
+  void stopListening();  // Kindle: close() without telling KindleServe
   using EventCallback =
       std::function<void(uint8_t, WStype_t, uint8_t *, size_t)>;
 

@@ -17,6 +17,7 @@
 #include "KindleBatteryWatch.h"
 #include "KindleInput.h"
 #include "KindleLink.h"
+#include "KindleServe.h"
 #include "KindleMaintAccess.h"
 #include "KindleScreen.h"
 #include "KindleSystem.h"
@@ -99,6 +100,8 @@ int main(int argc, char **argv) {
                                : kindleUsbTransferRequested.load()    ? "usb transfer"
                                : kindleKindleRestartRequested.load() ? "kindle restart"
                                                                       : "exit";
+  // Bare: File transfer's firewall closes and its servers stop first.
+  kindle_serve::closeBeforeLeaving(leavingBecause);
   kindle_link::downBeforeLeaving(leavingBecause);
   kindle_maint::offBeforeLeaving(leavingBecause);
   kindle_input::end();

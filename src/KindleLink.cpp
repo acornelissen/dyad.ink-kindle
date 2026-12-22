@@ -18,6 +18,7 @@
 #include <mutex>
 
 #include "KindleMaint.h"
+#include "KindleServe.h"
 #include "KindleSystem.h"
 
 namespace kindle_link {
@@ -104,6 +105,11 @@ View view() {
   return shown;
 }
 
+const void* owner() {
+  std::lock_guard<std::mutex> lock(opsMutex);
+  return machine ? machine->owner() : nullptr;
+}
+
 }  // namespace kindle_link
 
 // --- hooks the patched ActivityManager calls (tools/build.py), main loop ------
@@ -118,6 +124,9 @@ void kindleActivityPushedOver(const void* parent) { lastPushedOver = parent; }
 // `activity` is about to close (onExit, then destroyed).
 void kindleActivityExiting(const void* activity) {
   if (activity == lastPushedOver) lastPushedOver = nullptr;
+  // File transfer or Calibre: the firewall closes and the servers stop
+  // before the link goes (KindleServe.h).
+  kindle_serve::ownerGone(activity);
   kindle_link::ownerGone(activity);
 }
 
