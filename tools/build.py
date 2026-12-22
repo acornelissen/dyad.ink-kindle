@@ -37,6 +37,10 @@ DEFINES = [
     # so stems of the TTF/OTF book fonts survive its 50% ink threshold, and
     # without the module it logs "Auto hinting unavailable" and draws unhinted.
     "FREEINK_FONT_ENABLE_AUTOHINT=1",
+    # CFF outlines (PostScript-flavoured .otf, as most fonts embedded in EPUBs
+    # are), also as the device build: links FreeType's cff, psaux, pshinter
+    # and psnames modules, which are otherwise compiled empty.
+    "FREEINK_FONT_ENABLE_CFF=1",
     "CROSSPOINT_SIMULATOR_PROJECT_WEBSERVER",
     "ENABLE_SERIAL_LOG",
     "LOG_LEVEL=2",

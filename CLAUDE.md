@@ -71,8 +71,9 @@ the firmware's view; CI runs each harness 30 s. A finding becomes a unit
 test in `kindle_serve_rules_test`/`kindle_serve_server_test` before the fix.
 
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
-flags, plus `FREEINK_FONT_ENABLE_AUTOHINT=1` from the device build (FreeType's
-auto-hinter, which `TtfEpdFont` asks for with TTF/OTF book fonts). It compiles from `build/fw`, a hard-link mirror of the firmware in
+flags, plus `FREEINK_FONT_ENABLE_AUTOHINT=1` and `FREEINK_FONT_ENABLE_CFF=1`
+from the device build (FreeType's auto-hinter, which `TtfEpdFont` asks for
+with TTF/OTF book fonts, and CFF-outline .otf fonts). It compiles from `build/fw`, a hard-link mirror of the firmware in
 which only `SOURCE_PATCHES` files are edited copies (headers included); the
 firmware checkout is never modified. English text: `i18n/english-overrides.yaml`
 (sentence case, Kindle wording) is applied to a copy of the translations
