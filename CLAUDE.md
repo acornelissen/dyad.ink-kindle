@@ -235,7 +235,9 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
 
 - Touch layout is in the README table. `HalGPIO::wasSwipe` passes swipes in
   every direction. Menus' left 10% = Back (synthesized in `kindleTouchUp`,
-  not on Home, in the reader or keyboards). Two-finger tap = Home
+  not on Home, the reading page itself or keyboards; screens stacked over a
+  book, such as the reader menu, chapter list and Search, have it:
+  `kindleSetActivity` gets `isForegroundReader()`). Two-finger tap = Home
   (`KindleInput.cpp`), always: its tap action is not a setting
   (`MappedInputManager.cpp` patch; Home Button Gestures lists only Double
   tap); longer two-finger holds do nothing. Leaving is Home > "Power"

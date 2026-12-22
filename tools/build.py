@@ -668,7 +668,10 @@ SOURCE_PATCHES = {
          "    return;\n"
          "  }\n"),
         ("  if (currentActivity && pendingAction == PendingAction::None) {\n    if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {",
-         "  if (currentActivity && pendingAction == PendingAction::None) {\n    kindleSetActivity(currentActivity->name.c_str(), isReaderActivity());\n"
+         "  if (currentActivity && pendingAction == PendingAction::None) {\n"
+         "    // Kindle: the reading page itself, not screens stacked over a book\n"
+         "    // (they get the left Back strip like any menu).\n"
+         "    kindleSetActivity(currentActivity->name.c_str(), isForegroundReader());\n"
          "    if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {"),
         ("    if (mappedInput.hasTouch() && (currentActivity->name == \"Home\" || currentActivity->name == \"FileBrowser\" ||\n"
          "                                   currentActivity->name == \"Settings\" || currentActivity->name == \"SettingsList\" ||\n"
