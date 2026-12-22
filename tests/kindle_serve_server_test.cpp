@@ -265,6 +265,18 @@ int main() {
     server.on(p, HTTP_GET, [path] { saw("forbidden " + path); });
     server.on(p, HTTP_POST, [path] { saw("forbidden " + path); });
   }
+  // The firmware registers its routes as one RequestHandler (exact path and
+  // method), before WebDAV: /api/status stands for them.
+  struct FirmwareRoutes : RequestHandler {
+    bool canHandle(WebServer&, HTTPMethod m, const String& uri) override { return m == HTTP_GET && uri == "/api/status"; }
+    bool handle(WebServer& w, HTTPMethod m, const String& uri) override {
+      if (!canHandle(w, m, uri)) return false;
+      saw("status");
+      w.send(200, "application/json", "{}");
+      return true;
+    }
+  };
+  server.addHandler(new FirmwareRoutes());
   server.addHandler(new CatchAll());
   server.onNotFound([s] {
     if (s->method() == HTTP_OPTIONS) {
@@ -317,6 +329,13 @@ int main() {
   forget();
   expect(statusOf(get("/download?path=%252e%252e")) == 200 && reached("download %2e%2e"),
          "double-encoded dots are decoded once: a literal name, not ..");
+
+  forget();
+  {
+    const std::string r = request("HEAD /api/status HTTP/1.1\r\nHost: " + hostHeader() + "\r\n\r\n");
+    expect(statusOf(r) == 200 && reached("status") && !reached("catch-all") && r.find("{}") == std::string::npos,
+           "HEAD reaches the firmware's GET route, not WebDAV, and sends no body (fuzz finding)");
+  }
 
   // --- routes that must not exist -----------------------------------------------------------
   forget();
@@ -383,6 +402,15 @@ int main() {
     expect(statusOf(post("/upload", multipart("file", "x.epub", "d", type, "path", "/.crosspoint"), "", type)) == 403,
            "upload with the folder as a form field: 403");
     expect(!reached("upload"), "the upload handler never started for them");
+    // An empty file part with no CRLF before the closing boundary: no part
+    // length below zero, so no read past the body (fuzz finding).
+    forget();
+    uploaded = "unset";
+    const std::string bare = "--XyZboundary42\r\nContent-Disposition: form-data; name=\"file\"; filename=\"y.epub\"\r\n\r\n"
+                             "--XyZboundary42--\r\n";
+    expect(statusOf(post("/upload?path=%2FBooks", bare, "", type)) == 200 && reached("upload /Books|y.epub") &&
+               uploaded.empty(),
+           "empty file part right before the boundary: 0 bytes");
   }
   {
     forget();
@@ -410,6 +438,14 @@ int main() {
          "delete list with a dot folder: 403");
   expect(statusOf(post("/delete", "paths=%5B%22%2FBooks%2Fa.epub%22%5D")) == 200 && reached("delete [\"/Books/a.epub\"]"),
          "delete list of books: 200");
+  // The rules check the whole argument, not the part before a NUL, so they
+  // see what the handler gets (fuzz finding).
+  forget();
+  expect(statusOf(post("/delete", "paths=%5B%22%2FBooks%2Fa.epub%22%5D%00x")) == 400 && !reached("delete"),
+         "delete list with a NUL after it: 400");
+  forget();
+  expect(statusOf(get("/download?path=%2FBooks%2Fx.epub%00%2F..%2F..%2F.crosspoint")) == 403 && !reached("download"),
+         "path with a NUL: 403");
 
   // --- WebSocket -------------------------------------------------------------------------------------------
   const int wsPort = httpPort + 1;

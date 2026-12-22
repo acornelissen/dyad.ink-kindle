@@ -1,0 +1,3 @@
+GET /download
+host:crosspoint.local.:80
+sec-fetch-site:same-origin

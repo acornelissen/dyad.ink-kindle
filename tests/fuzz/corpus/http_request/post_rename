@@ -1,0 +1,6 @@
+POST /rename HTTP/1.1
+Host: 127.0.0.1
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 34
+
+path=%2FBooks%2Fx.epub&name=y.epub

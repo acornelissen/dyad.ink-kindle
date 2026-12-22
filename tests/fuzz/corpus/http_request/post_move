@@ -1,0 +1,6 @@
+POST /move HTTP/1.1
+Host: 127.0.0.1
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 36
+
+path=%2FBooks%2Fx.epub&dest=%2FOther

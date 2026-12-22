@@ -56,6 +56,13 @@ sh tests/dyadink/run.sh ../crosspoint-reader
 dash tests/launcher_conf_test.sh
 ```
 
+Fuzzing (Linux clang, e.g. Docker `silkeh/clang:19`; `tests/fuzz/README.md`):
+`tests/fuzz/build.sh ../crosspoint-reader ../deps/ArduinoJson /tmp/fz && tests/fuzz/run.sh /tmp/fz /tmp/fuzz-work 1200 3`
+drives `WebServer.cpp`, `WebSocketsServer.cpp` and `KindleServeRules.h` with
+network input and checks that every path the bare rules allow is safe in
+the firmware's view; CI runs each harness 30 s. A finding becomes a unit
+test in `kindle_serve_rules_test`/`kindle_serve_server_test` before the fix.
+
 No PlatformIO: `tools/build.py` reproduces the simulator's source set and
 flags. It compiles from `build/fw`, a hard-link mirror of the firmware in
 which only `SOURCE_PATCHES` files are edited copies (headers included); the
@@ -135,7 +142,7 @@ path, so the auto flip applies, e.g. `8000:0.7:0.637`),
 power-off writes `poweroff` there and exits 0 instead).
 
 CI: `.github/workflows/build.yml` runs the steps above on every push (setup,
-build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package); a `v*` tag matching
+build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package); a `v*` tag matching
 `VERSION` publishes the release with its CHANGELOG section.
 
 ## On-device testing
@@ -550,7 +557,7 @@ build, unit test, 20 s qemu start-up runs at PW3, PW2 and Scribe sizes, package)
   changed, and 10 min with no request (`CPK_TEST_SERVE_IDLE_MS`, env only,
   1000..600000). `serve off` also runs once at start (a crashed run). Bare
   hardening, framework unchanged: route allowlist (file manager and fonts;
-  everything else 404/405, no WebDAV, no OPTIONS 204, no ACAO), one path
+  everything else 404/405, no WebDAV: HEAD goes to the GET route, no OPTIONS 204, no ACAO), one path
   rule for every path argument and every name built from one (no dot
   segments, "..", FAT short aliases, trailing dot/space, `*.sh`, device
   files and Kindle folders at the top), Host = Wi-Fi address or

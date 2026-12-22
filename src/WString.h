@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <cctype>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -71,7 +72,9 @@ public:
   char charAt(size_t index) const {
     return index < s.length() ? s[index] : '\0';
   }
-  long toInt() const { return std::stoi(s); }
+  // Kindle: as Arduino's (atol): no exception on a bad or huge number (the
+  // firmware reads a WebSocket upload's size with it).
+  long toInt() const { return std::strtol(s.c_str(), nullptr, 10); }
   int read() const {
     if (readPos < s.length())
       return s[readPos++];

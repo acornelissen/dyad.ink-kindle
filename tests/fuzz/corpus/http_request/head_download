@@ -1,0 +1,3 @@
+HEAD /download?path=/Books/x.epub HTTP/1.1
+Host: 127.0.0.1
+

@@ -1,0 +1,15 @@
+POST /mkdir HTTP/1.1
+Host: 127.0.0.1
+Content-Type: multipart/form-data; boundary=XyZboundary42
+Content-Length: 191
+
+--XyZboundary42
+Content-Disposition: form-data; name="path"
+
+/
+--XyZboundary42
+Content-Disposition: form-data; name="dir"
+Content-Type: application/octet-stream
+
+
+--XyZboundary42--

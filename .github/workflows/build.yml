@@ -76,6 +76,16 @@ jobs:
           g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o krm && ./krm
           sh tests/dyadink/run.sh "$WORK/crosspoint-reader"
 
+      # libFuzzer harnesses for the servers and rules that read network
+      # input (tests/fuzz/README.md), 30 s each; long runs stay manual.
+      # clang 19 image pinned by digest.
+      - name: Fuzz smoke (HTTP, multipart, WebSocket, file transfer rules)
+        run: >
+          docker run --rm -v "$PWD:/src:ro" -v "$WORK/crosspoint-reader:/fw:ro"
+          -v "$WORK/deps/ArduinoJson:/aj:ro" -w /src
+          silkeh/clang:19@sha256:f5ce959d91f059acf5a4b3f1c19f46713c4b2881c7d7cd1d5143ca1d1412277f
+          sh -c 'tests/fuzz/build.sh /fw /aj /tmp/fz && tests/fuzz/run.sh /tmp/fz /tmp/fuzz-work 30'
+
       - name: Start-up tests under qemu (PW3, PW2, Scribe and Oasis 3 screens)
         # Start the app with a fake screen and storage for each supported
         # panel size. It must still be running after 20 s (startup failures

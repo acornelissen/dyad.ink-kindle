@@ -269,7 +269,10 @@ std::vector<MultipartPart> parseMultipart(const std::string &contentType,
     if (next == std::string::npos)
       break;
     size_t dataEnd = next;
-    if (dataEnd >= 2 && body.compare(dataEnd - 2, 2, "\r\n") == 0)
+    // Kindle: the CRLF before the boundary is the boundary's only if it is
+    // past the part's headers; an empty part may have none (else the length
+    // wraps below zero and the upload reads past the body).
+    if (dataEnd >= dataStart + 2 && body.compare(dataEnd - 2, 2, "\r\n") == 0)
       dataEnd -= 2;
 
     MultipartPart part;
@@ -714,26 +717,7 @@ void WebServer::begin() {
         continue;
       }
       setSocketTimeouts(client);
-
-      PendingRequest request;
-      request.client = client;
-      if (impl_->bare) {
-        size_t queued = 0;
-        {
-          std::lock_guard<std::mutex> lock(impl_->queueMutex);
-          queued = impl_->queue.size();
-        }
-        if (!readRequestBare(client, request, impl_->bareAddr, impl_->port,
-                             queued, impl_->bareBuffered)) {
-          ::close(client);
-          continue;
-        }
-      } else if (!readRequest(client, request)) {
-        ::close(client);
-        continue;
-      }
-      std::lock_guard<std::mutex> lock(impl_->queueMutex);
-      impl_->queue.push_back(std::move(request));
+      readClient(client);
     }
   });
   if (impl_->bare &&
@@ -744,6 +728,31 @@ void WebServer::begin() {
   }
   LOG_DBG("WEB", "[SIM] WebServer running at http://127.0.0.1:%d/",
           impl_->port);
+}
+
+// Reads one accepted connection's request and queues it for handleClient(),
+// or answers (refused) and closes it. Called by the accept thread; the fuzz
+// harness (tests/fuzz/) calls it on a socketpair.
+void WebServer::readClient(int client) {
+  PendingRequest request;
+  request.client = client;
+  if (impl_->bare) {
+    size_t queued = 0;
+    {
+      std::lock_guard<std::mutex> lock(impl_->queueMutex);
+      queued = impl_->queue.size();
+    }
+    if (!readRequestBare(client, request, impl_->bareAddr, impl_->port,
+                         queued, impl_->bareBuffered)) {
+      ::close(client);
+      return;
+    }
+  } else if (!readRequest(client, request)) {
+    ::close(client);
+    return;
+  }
+  std::lock_guard<std::mutex> lock(impl_->queueMutex);
+  impl_->queue.push_back(std::move(request));
 }
 
 // Handlers run here, on the caller's thread, as on the device. The worker
@@ -862,8 +871,9 @@ void WebServer::handleClient() {
     rules::Verdict verdict;
     const rules::Route route = rules::route(request.method, path, verdict);
     std::vector<std::pair<std::string, std::string>> args;
+    // The whole value, NULs included: the rules see what the handler gets.
     for (const auto &arg : impl_->currentArgs)
-      args.emplace_back(arg.first.c_str(), arg.second.c_str());
+      args.emplace_back(arg.first.s, arg.second.s);
     std::vector<std::string> uploadNames;
     for (const auto &part : multipartParts) {
       if (!part.filename.empty())
@@ -931,14 +941,20 @@ void WebServer::handleClient() {
     }
 
     if (!handled) {
+      // Kindle, bare: HEAD is GET for the handlers too, as for on() routes
+      // above (KindleServeRules.h allows HEAD as GET), so it reaches the
+      // firmware's GET route, never WebDAV; send() drops the body.
+      const HTTPMethod handlerMethod =
+          impl_->bare && impl_->currentMethod == HTTP_HEAD ? HTTP_GET
+                                                           : impl_->currentMethod;
       for (auto &requestHandler : impl_->requestHandlers) {
-        if (!requestHandler->canHandle(*this, impl_->currentMethod, impl_->currentUri))
+        if (!requestHandler->canHandle(*this, handlerMethod, impl_->currentUri))
           continue;
         if (contentType.find("multipart/form-data") != std::string::npos &&
             requestHandler->canUpload(*this, impl_->currentUri)) {
           deliverUpload([&]() { requestHandler->upload(*this, impl_->currentUri, impl_->currentUpload); });
         }
-        if (requestHandler->handle(*this, impl_->currentMethod, impl_->currentUri)) {
+        if (requestHandler->handle(*this, handlerMethod, impl_->currentUri)) {
           handled = true;
           break;
         }

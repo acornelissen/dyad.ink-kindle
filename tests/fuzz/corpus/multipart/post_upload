@@ -1,0 +1,7 @@
+multipart/form-data; boundary=XyZboundary42
+--XyZboundary42
+Content-Disposition: form-data; name="file"; filename="x.epub"
+Content-Type: application/octet-stream
+
+EPUBDATAEPUBDATAEPUBDATAEPUBDATAEPUBDATAEPUBDATAEPUBDATAEPUBDATA
+--XyZboundary42--

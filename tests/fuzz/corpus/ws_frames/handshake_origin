@@ -1,0 +1,9 @@
+GET / HTTP/1.1
+Host: 127.0.0.1:81
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
+Sec-WebSocket-Version: 13
+Origin: http://127.0.0.1
+
+šRVBVU8{*drvf;33>.@lkjq,Wt`

@@ -1,0 +1,12 @@
+POST /upload?path=%2FBooks HTTP/1.1
+Host: 127.0.0.1
+Content-Type: multipart/form-data; boundary=XyZboundary42
+Content-Length: 208
+Origin: http://127.0.0.1
+
+--XyZboundary42
+Content-Disposition: form-data; name="file"; filename="x.epub"
+Content-Type: application/octet-stream
+
+EPUBDATAEPUBDATAEPUBDATAEPUBDATAEPUBDATAEPUBDATAEPUBDATAEPUBDATA
+--XyZboundary42--

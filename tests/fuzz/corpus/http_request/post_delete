@@ -1,0 +1,6 @@
+POST /delete HTTP/1.1
+Host: 127.0.0.1
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 35
+
+paths=%5B%22%2FBooks%2Fa.epub%22%5D

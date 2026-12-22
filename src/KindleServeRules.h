@@ -40,6 +40,7 @@
 
 #include <strings.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -531,10 +532,13 @@ inline Verdict checkWsText(const std::string& msg) {
   const std::string name = msg.substr(6, first - 6);
   std::string size = msg.substr(first + 1, second - first - 1);
   const std::string path = msg.substr(second + 1);
+  // The firmware's size: an optional '+', then digits, any number of them.
   if (!size.empty() && size[0] == '+') size.erase(0, 1);
-  if (size.empty() || size.size() > 12 || size.find_first_not_of("0123456789") != std::string::npos)
+  if (size.empty() || size.find_first_not_of("0123456789") != std::string::npos)
     return Verdict{};  // the firmware refuses it
-  if (std::strtoull(size.c_str(), nullptr, 10) > kMaxUploadBytes) return refuse(413, "File too large");
+  size.erase(0, std::min(size.find_first_not_of('0'), size.size() - 1));  // leading zeros
+  if (size.size() > 12 || std::strtoull(size.c_str(), nullptr, 10) > kMaxUploadBytes)
+    return refuse(413, "File too large");
   if (!segmentAllowed(name) || !pathAllowed(path) || !pathAllowed(join(path, name)))
     return refuse(403, "Path not allowed");
   return Verdict{};

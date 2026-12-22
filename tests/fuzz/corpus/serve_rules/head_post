@@ -1,0 +1,4 @@
+POST /upload
+host:192.168.1.23
+origin:http://192.168.1.23
+content-length:100

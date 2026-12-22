@@ -6,6 +6,7 @@
 // and the WebSocket handshake and upload START.
 //   g++ -std=c++17 -Isrc tests/kindle_serve_rules_test.cpp -o /tmp/ksr && /tmp/ksr
 #include "KindleServeRules.h"
+#include "WString.h"
 
 #include <cstdio>
 #include <string>
@@ -223,6 +224,16 @@ int main() {
   expect(r::checkWsText("START:x.epub:+10:/Books").ok(), "START with a + size");
   expect(r::checkWsText(std::string("START:x.epub:10:/Books\0/../.crosspoint", 37)).status == 400, "START with a NUL: 400");
   expect(r::checkWsText("hello").ok(), "other text passes");
+  // The firmware takes a size of any length (digits, an optional +) and
+  // reads it with String::toInt: a long one is still checked (fuzz finding).
+  expect(r::checkWsText("START:settings.json:0000000000010:/.crosspoint").status == 403,
+         "START with a 13-digit size into a dot folder: 403");
+  expect(r::checkWsText("START:x.sh:+00000000000000000000001:/Books").status == 403, "START, long + size, a script: 403");
+  expect(r::checkWsText("START:x.epub:00000000000000104857601:/Books").status == 413, "START, long size over 100 MB: 413");
+  expect(r::checkWsText("START:x.epub:99999999999999999999999:/Books").status == 413, "START, size past 64 bits: 413");
+  expect(r::checkWsText("START:x.epub:0000000000000000000010:/Books").ok(), "START, leading zeros, to /Books");
+  expect(String("99999999999").toInt() > 0 && String("+10").toInt() == 10 && String("x").toInt() == 0,
+         "String::toInt reads like Arduino's (no exception)");
 
   if (failures) {
     std::printf("FAILED (%d)\n", failures);

@@ -1,0 +1,15 @@
+POST /upload HTTP/1.1
+Host: 127.0.0.1
+Content-Type: multipart/form-data; boundary=XyZboundary42
+Content-Length: 217
+
+--XyZboundary42
+Content-Disposition: form-data; name="path"
+
+/Books
+--XyZboundary42
+Content-Disposition: form-data; name="file"; filename="x.epub"
+Content-Type: application/octet-stream
+
+d
+--XyZboundary42--

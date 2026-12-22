@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Fuzz seeds are raw protocol bytes (CRLF, NUL): never normalised
+tests/fuzz/corpus/** -text

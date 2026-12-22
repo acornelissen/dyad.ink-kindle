@@ -155,7 +155,9 @@ protected:
   int _postArgsLen = 0;
 
 private:
+  friend struct WebServerFuzz;  // tests/fuzz/: readClient() on a socketpair
   void stopListening();  // Kindle: stop() without telling KindleServe
+  void readClient(int client);  // one accepted connection: read, then queue
   void clearArguments();
   void publishArguments();
   struct Impl;

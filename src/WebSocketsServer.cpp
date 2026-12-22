@@ -398,143 +398,7 @@ void WebSocketsServer::begin() {
       setSocketTimeouts(client);
 
       std::lock_guard<std::mutex> lock(impl_->clientThreadsMutex);
-      impl_->clientThreads.emplace_back([this, client] {
-        std::string raw;
-        char buffer[2048];
-        // Kindle, bare: the whole handshake within one deadline.
-        const long deadline =
-            kindle_maint::nowMs() + kindle_serve_rules::kHeaderDeadlineMs;
-        while (raw.find("\r\n\r\n") == std::string::npos) {
-          if (impl_->bare) {
-            const long left = deadline - kindle_maint::nowMs();
-            pollfd p{client, POLLIN, 0};
-            if (left <= 0 || ::poll(&p, 1, static_cast<int>(left)) <= 0) {
-              ::close(client);
-              return;
-            }
-          }
-          const ssize_t got = ::recv(client, buffer, sizeof(buffer), 0);
-          if (got <= 0) {
-            ::close(client);
-            return;
-          }
-          raw.append(buffer, static_cast<size_t>(got));
-          if (raw.size() > 32768) {
-            ::close(client);
-            return;
-          }
-        }
-
-        const size_t headerEnd = raw.find("\r\n\r\n");
-        std::istringstream headerStream(raw.substr(0, headerEnd));
-        std::string line;
-        std::getline(headerStream, line);
-
-        std::map<std::string, std::string> headers;
-        kindle_serve_rules::Head head;
-        while (std::getline(headerStream, line)) {
-          if (!line.empty() && line.back() == '\r')
-            line.pop_back();
-          const size_t colon = line.find(':');
-          if (colon == std::string::npos)
-            continue;
-          headers[lower(line.substr(0, colon))] = trim(line.substr(colon + 1));
-          head.headers.emplace_back(lower(line.substr(0, colon)),
-                                    trim(line.substr(colon + 1)));
-        }
-
-        // Kindle, bare system: Host and Origin (KindleServeRules.h).
-        if (impl_->bare) {
-          head.addr = impl_->bareAddr;
-          head.port = impl_->port;
-          head.pagePort = crosspoint_simulator::mapFirmwarePort(80);
-          const kindle_serve_rules::Verdict verdict =
-              kindle_serve_rules::checkWsHandshake(head);
-          if (!verdict.ok()) {
-            LOG_ERR("WS", "[kindle] connection refused (%d %s)", verdict.status,
-                    verdict.reason.c_str());
-            std::ostringstream refused;
-            refused << "HTTP/1.1 " << verdict.status << " "
-                    << (verdict.status == 421 ? "Misdirected Request" : "Forbidden")
-                    << "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-            sendAll(client, refused.str().data(), refused.str().size());
-            ::close(client);
-            return;
-          }
-          kindle_serve::noteRequest();
-        }
-
-        const auto keyIt = headers.find("sec-websocket-key");
-        if (keyIt == headers.end()) {
-          ::close(client);
-          return;
-        }
-
-        std::ostringstream response;
-        response << "HTTP/1.1 101 Switching Protocols\r\n"
-                 << "Upgrade: websocket\r\n"
-                 << "Connection: Upgrade\r\n"
-                 << "Sec-WebSocket-Accept: "
-                 << websocketAcceptValue(keyIt->second) << "\r\n\r\n";
-        if (!sendAll(client, response.str().data(), response.str().size())) {
-          ::close(client);
-          return;
-        }
-
-        const int slot = impl_->addClient(client);
-        if (slot < 0) {
-          ::close(client);
-          return;
-        }
-        const uint8_t num = static_cast<uint8_t>(slot);
-        impl_->pushEvent({num, WStype_CONNECTED, {}, 0});
-
-        WsFrame frame;
-        const size_t maxPayload = impl_->bare
-                                      ? kindle_serve_rules::kMaxWsFrameBytes
-                                      : MAX_WS_PAYLOAD;
-        while (impl_->active && readWsFrame(client, frame, maxPayload)) {
-          if (impl_->bare) {
-            kindle_serve::noteRequest();
-            // A fast sender waits here (TCP slows it) until loop() catches up.
-            while (impl_->active &&
-                   impl_->pendingBytes.load() > Impl::kMaxPendingBytes)
-              usleep(10 * 1000);
-          }
-          if (frame.opcode == 0x1) {
-            const size_t length = frame.payload.size();
-            if (impl_->bare) {
-              const kindle_serve_rules::Verdict verdict = kindle_serve_rules::checkWsText(
-                  std::string(frame.payload.begin(), frame.payload.end()));
-              if (!verdict.ok()) {
-                LOG_ERR("WS", "[kindle] upload refused (%d %s)", verdict.status,
-                        verdict.reason.c_str());
-                Impl::Event refusal;
-                refusal.num = num;
-                refusal.type = WStype_TEXT;
-                refusal.refusal = verdict.reason;
-                impl_->pushEvent(std::move(refusal));
-                continue;
-              }
-            }
-            frame.payload.push_back(0);
-            impl_->pushEvent(
-                {num, WStype_TEXT, std::move(frame.payload), length});
-          } else if (frame.opcode == 0x2) {
-            const size_t length = frame.payload.size();
-            impl_->pushEvent(
-                {num, WStype_BIN, std::move(frame.payload), length});
-          } else if (frame.opcode == 0x8) {
-            break;
-          } else if (frame.opcode == 0x9) {
-            sendWsPongFrame(client, frame.payload);
-          }
-        }
-
-        impl_->pushEvent({num, WStype_DISCONNECTED, {}, 0});
-        impl_->removeClient(num);
-        ::close(client);
-      });
+      impl_->clientThreads.emplace_back([this, client] { serveClient(client); });
     }
   });
 
@@ -546,6 +410,147 @@ void WebSocketsServer::begin() {
   }
   LOG_DBG("WS", "[SIM] WebSocket server running at ws://127.0.0.1:%d/",
           impl_->port);
+}
+
+// One accepted connection: the handshake, then frames until it closes.
+// Runs on its own thread; the fuzz harness (tests/fuzz/) calls it on a
+// socketpair.
+void WebSocketsServer::serveClient(int client) {
+  std::string raw;
+  char buffer[2048];
+  // Kindle, bare: the whole handshake within one deadline.
+  const long deadline =
+      kindle_maint::nowMs() + kindle_serve_rules::kHeaderDeadlineMs;
+  while (raw.find("\r\n\r\n") == std::string::npos) {
+    if (impl_->bare) {
+      const long left = deadline - kindle_maint::nowMs();
+      pollfd p{client, POLLIN, 0};
+      if (left <= 0 || ::poll(&p, 1, static_cast<int>(left)) <= 0) {
+        ::close(client);
+        return;
+      }
+    }
+    const ssize_t got = ::recv(client, buffer, sizeof(buffer), 0);
+    if (got <= 0) {
+      ::close(client);
+      return;
+    }
+    raw.append(buffer, static_cast<size_t>(got));
+    if (raw.size() > 32768) {
+      ::close(client);
+      return;
+    }
+  }
+
+  const size_t headerEnd = raw.find("\r\n\r\n");
+  std::istringstream headerStream(raw.substr(0, headerEnd));
+  std::string line;
+  std::getline(headerStream, line);
+
+  std::map<std::string, std::string> headers;
+  kindle_serve_rules::Head head;
+  while (std::getline(headerStream, line)) {
+    if (!line.empty() && line.back() == '\r')
+      line.pop_back();
+    const size_t colon = line.find(':');
+    if (colon == std::string::npos)
+      continue;
+    headers[lower(line.substr(0, colon))] = trim(line.substr(colon + 1));
+    head.headers.emplace_back(lower(line.substr(0, colon)),
+                              trim(line.substr(colon + 1)));
+  }
+
+  // Kindle, bare system: Host and Origin (KindleServeRules.h).
+  if (impl_->bare) {
+    head.addr = impl_->bareAddr;
+    head.port = impl_->port;
+    head.pagePort = crosspoint_simulator::mapFirmwarePort(80);
+    const kindle_serve_rules::Verdict verdict =
+        kindle_serve_rules::checkWsHandshake(head);
+    if (!verdict.ok()) {
+      LOG_ERR("WS", "[kindle] connection refused (%d %s)", verdict.status,
+              verdict.reason.c_str());
+      std::ostringstream refused;
+      refused << "HTTP/1.1 " << verdict.status << " "
+              << (verdict.status == 421 ? "Misdirected Request" : "Forbidden")
+              << "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+      sendAll(client, refused.str().data(), refused.str().size());
+      ::close(client);
+      return;
+    }
+    kindle_serve::noteRequest();
+  }
+
+  const auto keyIt = headers.find("sec-websocket-key");
+  if (keyIt == headers.end()) {
+    ::close(client);
+    return;
+  }
+
+  std::ostringstream response;
+  response << "HTTP/1.1 101 Switching Protocols\r\n"
+           << "Upgrade: websocket\r\n"
+           << "Connection: Upgrade\r\n"
+           << "Sec-WebSocket-Accept: "
+           << websocketAcceptValue(keyIt->second) << "\r\n\r\n";
+  if (!sendAll(client, response.str().data(), response.str().size())) {
+    ::close(client);
+    return;
+  }
+
+  const int slot = impl_->addClient(client);
+  if (slot < 0) {
+    ::close(client);
+    return;
+  }
+  const uint8_t num = static_cast<uint8_t>(slot);
+  impl_->pushEvent({num, WStype_CONNECTED, {}, 0});
+
+  WsFrame frame;
+  const size_t maxPayload = impl_->bare
+                                ? kindle_serve_rules::kMaxWsFrameBytes
+                                : MAX_WS_PAYLOAD;
+  while (impl_->active && readWsFrame(client, frame, maxPayload)) {
+    if (impl_->bare) {
+      kindle_serve::noteRequest();
+      // A fast sender waits here (TCP slows it) until loop() catches up.
+      while (impl_->active &&
+             impl_->pendingBytes.load() > Impl::kMaxPendingBytes)
+        usleep(10 * 1000);
+    }
+    if (frame.opcode == 0x1) {
+      const size_t length = frame.payload.size();
+      if (impl_->bare) {
+        const kindle_serve_rules::Verdict verdict = kindle_serve_rules::checkWsText(
+            std::string(frame.payload.begin(), frame.payload.end()));
+        if (!verdict.ok()) {
+          LOG_ERR("WS", "[kindle] upload refused (%d %s)", verdict.status,
+                  verdict.reason.c_str());
+          Impl::Event refusal;
+          refusal.num = num;
+          refusal.type = WStype_TEXT;
+          refusal.refusal = verdict.reason;
+          impl_->pushEvent(std::move(refusal));
+          continue;
+        }
+      }
+      frame.payload.push_back(0);
+      impl_->pushEvent(
+          {num, WStype_TEXT, std::move(frame.payload), length});
+    } else if (frame.opcode == 0x2) {
+      const size_t length = frame.payload.size();
+      impl_->pushEvent(
+          {num, WStype_BIN, std::move(frame.payload), length});
+    } else if (frame.opcode == 0x8) {
+      break;
+    } else if (frame.opcode == 0x9) {
+      sendWsPongFrame(client, frame.payload);
+    }
+  }
+
+  impl_->pushEvent({num, WStype_DISCONNECTED, {}, 0});
+  impl_->removeClient(num);
+  ::close(client);
 }
 
 void WebSocketsServer::loop() {

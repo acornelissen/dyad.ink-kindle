@@ -40,7 +40,9 @@ public:
   void close();
 
 private:
+  friend struct WebSocketsServerFuzz;  // tests/fuzz/: serveClient() on a socketpair
   void stopListening();  // Kindle: close() without telling KindleServe
+  void serveClient(int client);  // one accepted connection, until it closes
   using EventCallback =
       std::function<void(uint8_t, WStype_t, uint8_t *, size_t)>;
 
