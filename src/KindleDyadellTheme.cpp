@@ -179,7 +179,14 @@ void KindleDyadellTheme::drawHeader(const GfxRenderer& renderer, const Rect rect
     std::string date, time;
     kindleDyadellHomeHeaderText(date, time);
     if (!time.empty()) {
-      statusLeft -= mmToLogical(4.0f) + renderer.getTextWidth(kCrumbFont, time.c_str());
+      // A small black dot between the time and the battery, at the
+      // figures' middle, a 2 mm gap each side.
+      const int gap = mmToLogical(2.0f);
+      const int dot = std::max(5, crispPx((crumbAsc + 2) / 5));
+      const int dotX = statusLeft - gap - dot;
+      const int dotY = crumbY + crumbAsc - glyphH / 2 - dot / 2;
+      renderer.fillRect(dotX, dotY, dot, dot, true);
+      statusLeft = dotX - gap - renderer.getTextWidth(kCrumbFont, time.c_str());
       renderer.drawText(kCrumbFont, statusLeft, crumbY, time.c_str());
     }
     renderer.drawText(kTitleFont, left, titleY, renderer.truncatedText(kTitleFont, date.c_str(), right - left).c_str());

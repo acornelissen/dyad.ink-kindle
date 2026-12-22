@@ -205,7 +205,7 @@ tightens gaps, then drops the page line, the foot and the quote on a short
 tile (PW2); the header
 on Home (no title, no Back) shows the date as its title and the time
 beside the battery; the top row (breadcrumb, time, percentage) is in the
-body face (UI_10), the battery a light outline with a bolt beside it while
+body face (UI_10), a dot between the time and the battery, the battery a light outline with a bolt beside it while
 charging. Today's reading
 comes from `PaceFollower::lastReadMs` (`kindleReaderPageShown`), the place
 from the `~EpubReaderActivity` patch (chapter, page, minutes left, the last
