@@ -59,6 +59,7 @@ g++ -std=c++17 -Isrc tests/kindle_reader_extras_test.cpp -o /tmp/kre && /tmp/kre
 g++ -std=c++17 -Isrc tests/kindle_get_books_test.cpp -o /tmp/kgb && /tmp/kgb
 g++ -std=c++17 -Isrc tests/kindle_sleep_screen_test.cpp -o /tmp/ksl && /tmp/ksl
 g++ -std=c++17 -Isrc tests/kindle_dyadell_home_test.cpp src/dyadink/LastLine.cpp -o /tmp/kdh && /tmp/kdh
+g++ -std=c++17 -Ibuild/fw/freeink-sdk/libs/ui/FreeInkUI/include tests/kindle_touch_slop_test.cpp -o /tmp/kts && /tmp/kts  # after build.py
 F=../crosspoint-reader; g++ -std=c++17 -O1 -Idyadink/src -I$F/src -I$F/src/util -I$F/lib/Epub -I$F/lib/Utf8 tests/kindle_note_test.cpp dyadink/src/dyadink/NoteText.cpp $F/src/util/HtmlToPlainText.cpp $F/lib/Epub/Epub/htmlEntities.cpp -o /tmp/kno && /tmp/kno
 g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o /tmp/kst2 && /tmp/kst2
 sh tests/dyadink/run.sh ../crosspoint-reader
@@ -381,7 +382,8 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   not their static `values`, so drawing and touch agree. Firmware constants
   are raised where used (`kindle_touch::Px`, or `kindleMinTouchSize()` in
   patches that only declare it). A tap in no target goes to the nearest one
-  within 1.5 mm (`findTouch` patch, `fui::touchGapSlop`); popup choices
+  within 1.5 mm (`findTouch` patch, `fui::touchGapSlop`; never a release
+  with no position, x or y -1, which is a swipe: `kindle_touch_slop_test`); popup choices
   split their gaps (`option-dialog.h`). Book links: 2 mm slop, 6 mm width
   floor (`EpubReaderUtils.h`). A screen that lays rows out from its own
   height must raise that height, not rely on the list's floor (it applies

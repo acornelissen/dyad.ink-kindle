@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Swiping a list in the reader menu (Contents, Text, More) and similar
+  menus pages it again instead of activating the top-left control (the
+  menu closed or an item opened). A swipe's release has no position, and
+  the nearest-target rule for taps in gaps treated it as a point by the
+  corner.
 - Install is now: extract the zip and merge its three folders (`documents`,
   `extensions`, `fonts`) onto the Kindle drive. The README gives the steps
   for Windows, Linux and Mac (Terminal `ditto`: Finder would replace
