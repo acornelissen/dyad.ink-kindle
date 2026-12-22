@@ -267,10 +267,13 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
 ## On-device testing
 
 - Deploy: copy `build/pkg/extensions/crosspoint` to `/mnt/us/extensions/`
-  (USB drive `extensions/`). Modern jailbreaks (hdnext, 5.16.3+) have no KUAL:
-  also copy `build/pkg/documents/*.sh` to `/mnt/us/documents/` (the probe
-  scriptlet is in `build/pkg/extras/`, copied there only for a device
-  report); these scriptlets (`scriptlets/`) find the app in `extensions/crosspoint` or a
+  (USB drive `extensions/`) and `build/pkg/documents/*.sh` to
+  `/mnt/us/documents/`. The zip's only top-level folders are `documents/`,
+  `extensions/` and `fonts/`, so users merge them onto the drive as-is
+  (README "Install"; needs the jailbreak plus the Universal Hotfix for
+  scriptlets; KUAL is optional). The probe scriptlet is in
+  `extensions/crosspoint/extras/`, copied to `documents/` only for a device
+  report. These scriptlets (`scriptlets/`) find the app in `extensions/crosspoint` or a
   future KPM install (`/mnt/us/kmc/kpm/packages/crosspoint`). Their
   `# Icon: icons/x.png` line is replaced by the PNG as a data: URI when
   packaging (`scriptlets/icons/`, drawn by `tools/make_icons.js`).

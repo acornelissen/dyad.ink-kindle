@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Install is now: extract the zip and merge its three folders (`documents`,
+  `extensions`, `fonts`) onto the Kindle drive. The README gives the steps
+  for Windows, Linux and Mac (Terminal `ditto`: Finder would replace
+  `documents` and delete the books). It needs the jailbreak and the
+  Universal Hotfix; KUAL and KOReader are not needed.
+- The probe scriptlet moved from the zip's `extras/` into
+  `extensions/crosspoint/extras/`, so the zip adds nothing else to the drive.
+
 ## v0.4.0 (2026-12-22)
 
 A new look and a new way round: the Dyadell theme (now the default) with

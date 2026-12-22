@@ -47,7 +47,8 @@ CrossPoint, a checklist of what worked, and these two files from the
    first: open a book, turn a few pages, try the light, sleep and the cover,
    then Home → Power → Exit to Kindle.
 2. **`probe.txt`**: in KUAL, **CrossPoint Reader → Probe this Kindle**.
-   Without KUAL, copy `CrossPoint Probe.sh` from the zip's `extras` folder
+   Without KUAL, copy `CrossPoint Probe.sh` from the zip's
+   `extensions/crosspoint/extras` folder (also on the Kindle once installed)
    into the Kindle's `documents` folder and tap **Device Probe** in the
    Library (delete it again afterwards if you like). It only reads facts
    about the device and changes nothing. It keeps only the model part of the
@@ -273,24 +274,41 @@ A summary of everything changed on top of CrossPoint and its simulator.
 
 ## Install
 
-You need a jailbroken Kindle. CrossPoint starts either from KUAL (older
-jailbreaks, as on the tested Paperwhite 3) or from a scriptlet in the Library
-(modern jailbreaks on firmware 5.16.3 and newer, where KUAL no longer works).
+**Before you start:** the Kindle must be jailbroken, with the Universal
+Hotfix installed. Follow the guide at
+[kindlemodding.org](https://kindlemodding.org/jailbreaking/) for your model
+and firmware (Settings → Device Options → Device Info); the hotfix is one of
+its steps. The hotfix is what makes CrossPoint appear in the Library. You do
+not need KUAL or KOReader.
 
 1. Download `crosspoint-kindle-v<version>.zip` from this repository's
-   Releases page.
-2. Connect the Kindle over USB. Copy the zip's `extensions/crosspoint` folder
-   into the Kindle's `extensions` folder (create `extensions` if it is not
-   there). You should end up with `extensions/crosspoint/bin/crosspoint`.
-3. Without KUAL: also copy `CrossPoint Reader.sh` from the zip's
-   `documents` folder into the Kindle's `documents` folder. It shows up in
-   the Library like a book.
-4. Optional: copy the zip's `fonts` folder to the top of the Kindle drive for
-   six extra reading fonts (see [Fonts](#fonts)).
-5. Copy books anywhere on the Kindle, for example into `Books` or
-   `documents`. EPUB works best; TXT, MD and XTC also open.
-6. Eject. Start CrossPoint: with KUAL, **CrossPoint Reader → Start
-   CrossPoint**; without it, tap **CrossPoint Reader** in the Library.
+   Releases page and extract it. Inside are three folders: `documents`,
+   `extensions` and `fonts`.
+2. Connect the Kindle over USB and copy those three folders onto the
+   Kindle's drive, **merging** them with the folders already there:
+   - **Windows:** select the three folders and drag them onto the Kindle
+     drive. Windows merges folders; if it asks about files with the same
+     name, choose Replace.
+   - **Linux:** drag them onto the drive and choose Merge.
+   - **Mac:** do not drag the folders in Finder: Finder replaces a folder
+     of the same name, which would delete the books in `documents`. Open
+     Terminal and run (with your version and the Kindle's drive name):
+     ```sh
+     ditto --norsrc --noextattr --noacl ~/Downloads/crosspoint-kindle-v0.4.0 /Volumes/Kindle
+     ```
+     `ditto` merges, and the options keep macOS's hidden `._` files off the
+     Kindle.
+3. Copy books anywhere on the Kindle, for example into `documents`. EPUB
+   works best; TXT, MD and XTC also open.
+4. Eject the Kindle and tap **CrossPoint Reader** in the Library.
+
+You should have `documents/CrossPoint Reader.sh`,
+`extensions/crosspoint/bin/crosspoint` and six reading fonts in `fonts/` (see
+[Fonts](#fonts)). If **CrossPoint Reader** does not show in the Library, the
+hotfix is missing: install it from the kindlemodding.org guide.
+
+**KUAL:** if your Kindle has KUAL (older jailbreaks without the hotfix),
+CrossPoint is also in its menu: **CrossPoint Reader → Start CrossPoint**.
 
 On a model not listed as working, it may still run; if it does not, run the
 probe (see [Reporting a test](#reporting-a-test)): it saves a read-only
@@ -298,9 +316,9 @@ report to `crosspoint/probe.txt`. Attach it, with
 `crosspoint/crosspoint.log`, to a
 [device report](../../issues/new?template=device-report.yml).
 
-To update, copy the new `extensions/crosspoint` folder over the old one.
-Your settings, reading positions and Library live elsewhere (in
-`crosspoint/` and `.crosspoint/` on the drive) and are kept.
+To update, copy the new zip's folders onto the Kindle the same way. Your
+settings, reading positions and Library live elsewhere (in `crosspoint/` and
+`.crosspoint/` on the drive) and are kept.
 
 ## Using it
 

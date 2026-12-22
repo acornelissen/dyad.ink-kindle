@@ -1,8 +1,8 @@
 #!/bin/sh
 # Bundle build/crosspoint and the KUAL extension into a release zip whose
-# extensions/, documents/ and fonts/ folders (the app, Library scriptlets for
-# jailbreaks without KUAL, six OFL reading fonts) are copied onto the Kindle's
-# USB drive as-is:
+# only top-level folders are extensions/, documents/ and fonts/ (the app, the
+# Library scriptlet that starts it, six OFL reading fonts), so the zip's
+# contents go onto the Kindle's USB drive as-is and add nothing else there:
 #   build/crosspoint-kindle-v<VERSION>.zip
 #
 # The zip carries the license texts and notices the binary needs (it links
@@ -32,12 +32,13 @@ cp -R "$REPO/kual/crosspoint" "$STAGE/extensions/"
 # Library entries for jailbreaks without KUAL. Their "# Icon: icons/x.png"
 # line becomes the PNG itself (a data: URI), so the icon shows wherever the
 # app is installed. Only the reader goes in documents/; the probe (a
-# diagnostic for device reports) waits in extras/ until someone needs it.
-mkdir -p "$STAGE/extras"
+# diagnostic for device reports) waits inside the app, in
+# extensions/crosspoint/extras/, until someone needs it.
+mkdir -p "$STAGE/extensions/crosspoint/extras"
 for f in "$REPO/scriptlets/"*.sh; do
     case "$(basename "$f")" in
         "CrossPoint Reader.sh") dest="$STAGE/documents" ;;
-        *) dest="$STAGE/extras" ;;
+        *) dest="$STAGE/extensions/crosspoint/extras" ;;
     esac
     python3 - "$f" "$dest/$(basename "$f")" "$REPO/scriptlets" <<'PY'
 import base64, os, re, sys
@@ -86,7 +87,7 @@ rm -f "$OUT"
 (cd "$STAGE" && python3 -c "
 import os, sys, zipfile
 with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as z:
-    for top in ('documents', 'extensions', 'extras', 'fonts'):
+    for top in ('documents', 'extensions', 'fonts'):
         for root, dirs, files in os.walk(top):
             dirs.sort()
             for f in sorted(files):
