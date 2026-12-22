@@ -1,3 +1,8 @@
 [tools]
 python = "3.12"
 zig = "0.17.1"
+uv = "latest"
+
+[tasks.dyadell-faces]
+run = "uv run --no-project --with freetype-py --with fonttools python tools/make_dyadell_faces.py"
+description = "Regenerate Dyadell's Archivo faces in src/fonts/ (needs --firmware and --archivo)"

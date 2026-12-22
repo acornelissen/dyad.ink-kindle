@@ -120,16 +120,32 @@ void KindleDyadellTheme::drawHeader(const GfxRenderer& renderer, const Rect rect
   if (backButton && !parent.empty()) {
     std::string crumb = parent;
     if (crumb.rfind("\xC2\xAB ", 0) == 0) crumb.erase(0, 3);  // a back label's "« "
-    // Tracked capitals as dyad.ink; on touch a "‹" says the crumb is a button.
+    // Tracked capitals as dyad.ink; on touch a chevron says the crumb is a
+    // button. It is drawn, capital-high, with the label's stroke: the font's
+    // "‹" is a 5x7 px speck (docs/dyadell-type-audit.md).
     crumb = dyadellCaps(crumb);
-    if (gpio.hasTouch()) crumb = "\xE2\x80\xB9   " + crumb;  // spaces tripled as dyadellCaps does
-    const std::string fitted = renderer.truncatedText(kCrumbFont, crumb.c_str(), pctX - 16 - left);
-    renderer.drawText(kCrumbFont, left, crumbY, fitted.c_str(), true, EpdFontFamily::REGULAR,
+    int textX = left;
+    if (gpio.hasTouch()) {
+      const int base = crumbY + renderer.getFontAscenderSize(kCrumbFont);
+      const int capH = (renderer.getFontAscenderSize(kCrumbFont) * 3 + 2) / 4;
+      // Two 45-degree arms as one filled shape; the label's stem (2-3 px)
+      // measured across the arm is about 1.4x that horizontally.
+      const int w = capH / 2;
+      const int stroke = std::max(2, (capH + 1) / 4);
+      const int h = (stroke * 141 + 50) / 100;
+      const int mid = base - capH / 2;
+      const int xs[6] = {left, left + w, left + w + h, left + h, left + w + h, left + w};
+      const int ys[6] = {mid, base - capH, base - capH, mid, base, base};
+      renderer.fillPolygon(xs, ys, 6);
+      textX = left + w + h + capH;
+    }
+    const std::string fitted = renderer.truncatedText(kCrumbFont, crumb.c_str(), pctX - 16 - textX);
+    renderer.drawText(kCrumbFont, textX, crumbY, fitted.c_str(), true, EpdFontFamily::REGULAR,
                       BidiUtils::BidiBaseDir::AUTO, DYADELL_LABEL_TRACKING);
     if (gpio.hasTouch()) {
       // Tracking adds DYADELL_LABEL_TRACKING after each byte at most: an
       // over-estimate widens the tap area a little, never narrows it.
-      const int crumbW = renderer.getTextWidth(kCrumbFont, fitted.c_str()) +
+      const int crumbW = (textX - left) + renderer.getTextWidth(kCrumbFont, fitted.c_str()) +
                          DYADELL_LABEL_TRACKING * static_cast<int>(fitted.size());
       const int tapH = std::max(mmToLogical(9.0f), crumbH);
       const int tapY = std::max(0, crumbY + crumbH / 2 - tapH / 2);
