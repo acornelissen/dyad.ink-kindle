@@ -57,4 +57,28 @@ inline const Geometry& get() {
   return g;
 }
 
+// Logical pixels for a length on the panel (300 ppi, scaled by the zoom):
+// sizes in millimetres look the same on every model (Dyadell theme).
+inline int mmToLogical(const float mm) {
+  return static_cast<int>(mm * 30000.0f / (25.4f * static_cast<float>(get().zoomPercent)) + 0.5f);
+}
+
+// The smallest width >= minPx that lands on whole panel pixels at this zoom
+// (a multiple of 4 at 125%), so a rule or bar is not smeared grey by the
+// upscale. Falls back to minPx when that would more than double it.
+inline int crispPx(const int minPx) {
+  const int zoom = get().zoomPercent;
+  for (int n = minPx; n <= minPx * 4; ++n) {
+    if (n * zoom % 100 == 0) return n;
+  }
+  return minPx;
+}
+
+// A logical y or x moved down to where a crispPx(1) step starts on a whole
+// panel pixel, so a rule's edges are not smeared either.
+inline int crispFloor(const int v) {
+  const int unit = crispPx(1);
+  return v - ((v % unit) + unit) % unit;
+}
+
 }  // namespace kindle_geometry

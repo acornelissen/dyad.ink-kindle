@@ -158,6 +158,17 @@ shown with `HalDisplay::kindleShowBwBandFrom` so a gray cover keeps its
 grays; not on Quick Resume), a cover screen with no cover draws a jacket
 (dyad.ink `JacketPattern.h`, `CoverFrame.h`, `Mix.h` unchanged in
 `src/dyadink/`), Rotate's last layout in `/.crosspoint/kindle-sleep.txt`;
+the Dyadell theme (`src/KindleDyadellTheme.*`, plan step 12 part 1; UI_THEME
+value 4, Cover Grid's, as `KINDLE_DYADELL`, the default for new settings
+files; label from `english-additions.yaml`): sizes from
+`kindle_geometry::mmToLogical`, rules and bars on whole panel pixels
+(`crispPx`, `crispFloor`), a breadcrumb header (dyad.ink `Breadcrumbs.h/.cpp`
+unchanged in `src/dyadink/`, fed by three `ActivityManager.cpp` edits; a
+screen pushed over Home or the reader names it "Home" or "Book") whose
+crumb is the header's Back tap target, the SDK's Bar selection style
+(`FreeInkUICore.h`, `FreeInkApp.h`, `list.h` patches, from dyad.ink SDK
+`ba964271`), rows at least 7 mm (`UIThemeTokens.h` calls
+`kindleThemeTokens`), Home rows with the same bar;
 Search in Go to
 (`src/KindleBookSearchActivity.cpp`, adapted from dyad.ink: one list, help in
 each row's second line, a touch stops a scan; the chapter text is untrusted,

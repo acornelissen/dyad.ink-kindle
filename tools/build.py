@@ -136,6 +136,77 @@ SOURCE_PATCHES = {
     "src/components/UITheme.cpp": [
         ("bool UITheme::supportsCoverGrid() { return HalMemory::getPsramHeap().totalBytes > 0; }\n",
          "bool UITheme::supportsCoverGrid() { return false; }  // Kindle: Cover Grid removed (plan step 5)\n"),
+        # Dyadell (plan step 12, src/KindleDyadellTheme.*) takes Cover Grid's
+        # value 4: a saved Cover Grid now opens Dyadell.
+        ('#include "components/themes/lyra/LyraTheme.h"\n',
+         '#include "components/themes/lyra/LyraTheme.h"\n#include "KindleDyadellTheme.h"  // Kindle\n'),
+        ("  if (type == CrossPointSettings::COVER_GRID && !supportsCoverGrid()) type = CrossPointSettings::LYRA;\n",
+         "  // Kindle: value 4 is Dyadell here, not Cover Grid.\n"),
+        ("    case CrossPointSettings::UI_THEME::COVER_GRID:\n    case CrossPointSettings::UI_THEME::LYRA: {",
+         "    case CrossPointSettings::UI_THEME::KINDLE_DYADELL: {  // Kindle\n"
+         "      auto theme = makeUniqueNoThrow<KindleDyadellTheme>();\n"
+         "      if (!theme) {\n"
+         "        LOG_ERR(\"UI\", \"OOM: Dyadell theme\");\n"
+         "        return;\n"
+         "      }\n"
+         "      currentTheme = std::move(theme);\n"
+         "      currentMetrics = &KindleDyadellTheme::metrics();\n"
+         "      LOG_DBG(\"UI\", \"Using Dyadell theme\");\n"
+         "      break;\n"
+         "    }\n"
+         "    case CrossPointSettings::UI_THEME::LYRA: {"),
+    ],
+    # Dyadell's list tokens (src/KindleDyadellTheme.cpp): rows at least 7 mm
+    # on touch. A no-op under other themes.
+    "src/components/UIThemeTokens.h": [
+        ('#include "UITheme.h"\n',
+         '#include "UITheme.h"\n\nvoid kindleThemeTokens(freeink::ui::ThemeTokens& tokens);  // Kindle: KindleDyadellTheme.cpp\n'),
+        ("  tokens.bodyText.bold = metrics.listTitleBold;\n",
+         "  tokens.bodyText.bold = metrics.listTitleBold;\n  kindleThemeTokens(tokens);  // Kindle\n"),
+    ],
+    # Dyadell's focus (plan step 12): a bar beside the focused row and its
+    # label in bold, no fill, from dyad.ink's SDK commit ba964271 (the Bar
+    # selection style only; its capitals and label-font headings are not
+    # taken). The bar is 4 px: whole panel pixels at 125%.
+    "freeink-sdk/libs/ui/FreeInkUI/include/FreeInkUICore.h": [
+        ("  Triangle,   // rows keep their normal style; triangle marker\n",
+         "  Triangle,   // rows keep their normal style; triangle marker\n"
+         "  Bar,        // Kindle: a bar beside the label, label bold (dyad.ink)\n"),
+    ],
+    "freeink-sdk/libs/ui/FreeInkUI/include/FreeInkApp.h": [
+        ("      case SelectionStyle::Underline:\n",
+         "      case SelectionStyle::Bar:  // Kindle (dyad.ink ba964271)\n"
+         "        styles.selected = styles.normal; // the bar and the bold label show it\n"
+         "        styles.active = styles.normal;\n"
+         "        if (themed.selectionMarker == SelectionMarker::None) {\n"
+         "          themed.selectionMarker = SelectionMarker::Bar;\n"
+         "          themed.markerThickness = 4;\n"
+         "          themed.markerInset = static_cast<int16_t>(theme_.listSidePadding > 12 ? theme_.listSidePadding - 12 : 0);\n"
+         "        }\n"
+         "        themed.boldSelected = true;\n"
+         "        break;\n"
+         "      case SelectionStyle::Underline:\n"),
+    ],
+    "freeink-sdk/libs/ui/FreeInkUI/include/components/lists/list.h": [
+        ("  Bitmap, // caller-supplied glyph (markerBitmap/markerAsset) at the left edge\n",
+         "  Bitmap, // caller-supplied glyph (markerBitmap/markerAsset) at the left edge\n"
+         "  Bar,    // Kindle: a markerThickness-wide bar, the row's height less 8px, at markerInset\n"),
+        ("  bool underlineFitsText = false; // label width plus 4px on each side\n",
+         "  bool underlineFitsText = false; // label width plus 4px on each side\n"
+         "  bool boldSelected = false;      // Kindle: the selected row's label in bold\n"),
+        ("    TextStyle labelStyle = props.labelText;\n    labelStyle.bold = labelStyle.bold || item.bold;\n"
+         "    const ListRowLayout layout = measureListRow(",
+         "    TextStyle labelStyle = props.labelText;\n    labelStyle.bold = labelStyle.bold || item.bold ||\n"
+         "                      (props.boldSelected && props.selectedIndex == static_cast<int16_t>(i));  // Kindle\n"
+         "    const ListRowLayout layout = measureListRow("),
+        ("      } else if (props.selectionMarker == SelectionMarker::Bitmap) {\n",
+         "      } else if (props.selectionMarker == SelectionMarker::Bar) {  // Kindle\n"
+         "        const int16_t barH = static_cast<int16_t>(row.height > 12 ? row.height - 8 : row.height);\n"
+         "        frame.target().fill(Rect{static_cast<int16_t>(row.x + props.markerInset),\n"
+         "                                 static_cast<int16_t>(row.y + (row.height - barH) / 2),\n"
+         "                                 props.markerThickness, barH},\n"
+         "                            props.markerPaint);\n"
+         "      } else if (props.selectionMarker == SelectionMarker::Bitmap) {\n"),
     ],
     # Bare system with the servers off: no File transfer row on Home
     # (KindleNet.h), so the row index <-> item mapping skips it. The Cover
@@ -312,6 +383,11 @@ SOURCE_PATCHES = {
          "bool kindleHidesSetting(const char* key);  // Kindle (src/KindleSettingsRows.cpp)\n"
          "inline bool isHiddenOnDevice(const SettingInfo& s) {\n"
          "  if (kindleHidesSetting(s.key)) return true;  // Kindle (tools/build.py)\n"),
+        # The theme list: Dyadell in Cover Grid's place (value 4), always offered.
+        ("                                     StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_THEME_COVER_GRID};\n"
+         "  const size_t count = UITheme::supportsCoverGrid() ? std::size(VALUES) : std::size(VALUES) - 1;\n",
+         "                                     StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_KINDLE_THEME_DYADELL};  // Kindle\n"
+         "  const size_t count = std::size(VALUES);  // Kindle: Dyadell, value 4\n"),
     ],
     # Bare system: the firmware's Wi-Fi picker never shows. Every feature that
     # opens it (OPDS, KOReader sync, fonts, plugins, clock sync, ...) gets
@@ -760,6 +836,23 @@ SOURCE_PATCHES = {
         ("    currentActivity->onExit();\n    currentActivity.reset();\n",
          "    kindleActivityExiting(currentActivity.get());  // Kindle\n"
          "    currentActivity->onExit();\n    currentActivity.reset();\n"),
+        # Dyadell's breadcrumb follows the screen stack (dyad.ink f97663a4).
+        ('#include "ActivityManager.h"\n\n',
+         '#include "ActivityManager.h"\n\n#include "dyadink/Breadcrumbs.h"  // Kindle\n'),
+        ("        stackActivities.pop_back();\n        LOG_DBG(\"ACT\", \"Popped from activity stack",
+         "        stackActivities.pop_back();\n        breadcrumbs::pop();  // Kindle\n"
+         "        LOG_DBG(\"ACT\", \"Popped from activity stack"),
+        ("      } else if (pendingAction == PendingAction::Push) {\n",
+         "        breadcrumbs::reset(pendingActivity->isHomeActivity());  // Kindle\n"
+         "      } else if (pendingAction == PendingAction::Push) {\n"),
+        ("        HeaderBackTapTarget::clear();\n        LOG_DBG(\"ACT\", \"Pushed",
+         "        HeaderBackTapTarget::clear();\n"
+         "        // Kindle: Home and the reading page draw no titled header; name them\n"
+         "        // so the pushed screen's breadcrumb says where Back goes.\n"
+         "        if (stackActivities.back()->isHomeActivity()) breadcrumbs::noteTitle(tr(STR_HOME_SHORTCUT));\n"
+         "        if (stackActivities.back()->isReaderActivity()) breadcrumbs::noteTitle(tr(STR_BOOK));\n"
+         "        breadcrumbs::push();  // Kindle\n"
+         "        LOG_DBG(\"ACT\", \"Pushed"),
         ("void ActivityManager::goToFileTransfer() {\n",
          "void ActivityManager::goToFileTransfer() {\n"
          "  if (kindleNoFileTransfer()) {  // Kindle: bare with the servers off\n"
@@ -879,6 +972,17 @@ SOURCE_PATCHES = {
          "    KINDLE_SLEEP_HIGHLIGHT = 10,  // Kindle\n"
          "    KINDLE_SLEEP_ROTATE = 11,     // Kindle\n"
          "    SLEEP_SCREEN_MODE_COUNT\n"),
+        # Dyadell (plan step 12): Cover Grid's value, the default for new files.
+        ("  enum UI_THEME { CLASSIC = 0, LYRA = 1, LYRA_3_COVERS = 2, ROUNDEDRAFF = 3, COVER_GRID = 4 };\n",
+         "  enum UI_THEME {\n"
+         "    CLASSIC = 0,\n"
+         "    LYRA = 1,\n"
+         "    LYRA_3_COVERS = 2,\n"
+         "    ROUNDEDRAFF = 3,\n"
+         "    COVER_GRID = 4,\n"
+         "    KINDLE_DYADELL = 4,  // Kindle: Dyadell takes Cover Grid's value (src/KindleDyadellTheme.h)\n"
+         "  };\n"),
+        ("  uint8_t uiTheme = LYRA;\n", "  uint8_t uiTheme = KINDLE_DYADELL;  // Kindle: LYRA upstream\n"),
     ],
     # Sleep screen layouts: the labels of the port's three values
     # (i18n/english-additions.yaml).

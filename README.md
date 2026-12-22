@@ -396,6 +396,10 @@ Clock and About; Display is grouped under Light, Sleep, Pages and
 Appearance; Library also has Show hidden files, Show file extensions and
 Clear reading cache; Controls shows Page buttons only on a Kindle with
 page-turn keys. Rows that open another screen end in "›".
+The look is **Dyadell** (Display → UI theme; the default for a new
+settings file, Lyra and the others are still there): each screen's header
+names the screen Back returns to ("‹ Settings"), and tapping that name goes
+back; the focused row is marked by a bar and a bold label.
 **Display → Sleep screen** has three more choices: **Book info** (the open
 book's title, author, chapter and how far you are), **Highlight** (one of
 the book's saved highlights; Book info when it has none) and **Rotate**

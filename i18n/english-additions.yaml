@@ -7,3 +7,6 @@
 STR_KINDLE_SLEEP_BOOK_INFO: "Book info"
 STR_KINDLE_SLEEP_HIGHLIGHT: "Highlight"
 STR_KINDLE_SLEEP_ROTATE: "Rotate"
+
+# Display > UI theme: Dyadell in Cover Grid's place (src/KindleDyadellTheme.h)
+STR_KINDLE_THEME_DYADELL: "Dyadell"

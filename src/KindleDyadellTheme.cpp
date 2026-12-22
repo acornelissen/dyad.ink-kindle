@@ -1,0 +1,186 @@
+// Kindle: Dyadell for the Kindle panel (see KindleDyadellTheme.h). Drawing
+// adapted from dyad.ink's DyadellTheme.cpp (04994b31): its two-panel margins
+// (48/28 px), hint tab and Archivo faces are replaced by one symmetric
+// margin in millimetres and the built-in fonts.
+
+#include "KindleDyadellTheme.h"
+
+#include <GfxRenderer.h>
+#include <HalGPIO.h>
+#include <HalPowerManager.h>
+
+#include <algorithm>
+#include <string>
+
+#include "CrossPointSettings.h"
+#include "KindleGeometry.h"
+#include "components/HeaderBackTapTarget.h"
+#include "components/UITheme.h"
+#include "dyadink/Breadcrumbs.h"
+#include "fontIds.h"
+
+namespace {
+
+using kindle_geometry::crispPx;
+using kindle_geometry::mmToLogical;
+
+constexpr int kSidePadding = 20;  // text inside a row; the margin minus this is the row inset
+constexpr int kCrumbFont = SMALL_FONT_ID;
+constexpr int kTitleFont = NOTOSANS_18_FONT_ID;
+
+bool dyadellActive() { return SETTINGS.uiTheme == CrossPointSettings::KINDLE_DYADELL; }
+
+}  // namespace
+
+int KindleDyadellTheme::margin() { return std::max(kSidePadding, mmToLogical(4.5f)); }
+
+const ThemeMetrics& KindleDyadellTheme::metrics() {
+  static const ThemeMetrics values = [] {
+    ThemeMetrics v = LyraMetrics::values;
+    // Breadcrumb line, title line and rule; at least the fonts' height on the
+    // Scribe, where 11 mm is fewer logical pixels.
+    v.headerHeight = std::max(mmToLogical(13.0f), 88);
+    v.listTitleBold = false;  // rows regular; the focused one bold (Bar)
+    v.headerSidePadding = margin();
+    v.listRowRadius = 0;
+    v.listInset = std::max(0, margin() - kSidePadding);
+    v.listSidePadding = kSidePadding;
+    v.listSelectionStyle = static_cast<int>(freeink::ui::SelectionStyle::Bar);
+    v.popupCornerRadius = 0;
+    v.popupTextInverted = true;  // a square popup is white inside: black text
+    v.popupFrameThickness = crispPx(2);
+    v.controlRadius = 0;
+    v.sheetRadius = 0;
+    v.capsuleRadius = 0;
+    return v;
+  }();
+  return values;
+}
+
+void kindleThemeTokens(freeink::ui::ThemeTokens& tokens) {
+  if (!dyadellActive()) return;
+  const auto rowMin = static_cast<int16_t>(mmToLogical(7.0f));
+  if (tokens.listMinRowHeight < rowMin) tokens.listMinRowHeight = rowMin;
+}
+
+void KindleDyadellTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const char* title,
+                                    const char* subtitle, const bool backButton) const {
+  HeaderBackTapTarget::clear();
+  if (title) breadcrumbs::noteTitle(title);  // Home draws an untitled band
+
+  const int left = margin();
+  const int right = renderer.getScreenWidth() - margin();
+  const int crumbH = renderer.getLineHeight(kCrumbFont);
+  const int titleH = renderer.getLineHeight(kTitleFont);
+  const int rule = crispPx(1);
+  // The two lines sit low in the band, just above the rule; the space over
+  // them keeps the breadcrumb off the panel's edge.
+  const int ruleY = kindle_geometry::crispFloor(rect.y + rect.height - rule);
+  const int content = crumbH + crumbH / 3 + titleH;
+  const int crumbY = std::max(rect.y, ruleY - content - crumbH / 2);
+  const int titleY = crumbY + crumbH + crumbH / 3;
+
+  // Battery at the breadcrumb line's right: percentage, then the glyph.
+  const auto& m = metrics();
+  const uint16_t pct = std::min<uint16_t>(powerManager.getBatteryPercentage(), 100);
+  const std::string pctText = std::to_string(pct) + "%";
+  const int glyphX = right - m.batteryWidth;
+  const int glyphY = crumbY + (crumbH - m.batteryHeight) / 2;
+  drawBatteryOutline(renderer, glyphX, glyphY, m.batteryWidth, m.batteryHeight);
+  fillBatteryIcon(renderer, Rect{glyphX, glyphY, m.batteryWidth, m.batteryHeight}, pct);
+  const int pctX = glyphX - 6 - renderer.getTextWidth(kCrumbFont, pctText.c_str());
+  renderer.drawText(kCrumbFont, pctX, crumbY, pctText.c_str());
+
+  if (!title) return;  // Home: the battery alone
+
+  // The screen Back returns to, as "‹ Settings". On touch it is the Back
+  // button: the tap area reaches the screen's edge and is at least 9 mm tall.
+  const std::string& parent = breadcrumbs::parent();
+  if (backButton && !parent.empty()) {
+    std::string crumb = parent;
+    if (crumb.rfind("\xC2\xAB ", 0) == 0) crumb.erase(0, 3);  // a back label's "« "
+    crumb = "\xE2\x80\xB9 " + crumb;                            // ‹
+    const std::string fitted = renderer.truncatedText(kCrumbFont, crumb.c_str(), pctX - 16 - left);
+    renderer.drawText(kCrumbFont, left, crumbY, fitted.c_str(), true, EpdFontFamily::BOLD);
+    if (gpio.hasTouch()) {
+      const int crumbW = renderer.getTextWidth(kCrumbFont, fitted.c_str(), EpdFontFamily::BOLD);
+      const int tapH = std::max(mmToLogical(9.0f), crumbH);
+      const int tapY = std::max(0, crumbY + crumbH / 2 - tapH / 2);
+      HeaderBackTapTarget::set(0, tapY, left + crumbW + mmToLogical(4.0f), tapH);
+    }
+  }
+
+  int titleRight = right;
+  if (subtitle && subtitle[0]) {
+    const int subW = renderer.getTextWidth(kCrumbFont, subtitle);
+    renderer.drawText(kCrumbFont, right - subW, titleY + titleH - crumbH, subtitle);
+    titleRight = right - subW - 16;
+  }
+  renderer.drawText(kTitleFont, left, titleY,
+                    renderer.truncatedText(kTitleFont, title, titleRight - left).c_str());
+
+  // The rule closes the header at its band's bottom edge.
+  renderer.fillRect(left, ruleY, right - left, rule, true);
+}
+
+void KindleDyadellTheme::drawSubHeader(const GfxRenderer& renderer, const Rect rect, const char* label,
+                                       const char* rightLabel) const {
+  const int left = margin();
+  const int right = renderer.getScreenWidth() - margin();
+  const int textY = rect.y + (rect.height - renderer.getLineHeight(UI_10_FONT_ID)) / 2;
+  int labelRight = right;
+  if (rightLabel && rightLabel[0]) {
+    const std::string text = renderer.truncatedText(UI_10_FONT_ID, rightLabel, (right - left) / 2);
+    const int width = renderer.getTextWidth(UI_10_FONT_ID, text.c_str());
+    renderer.drawText(UI_10_FONT_ID, right - width, textY, text.c_str());
+    labelRight = right - width - 16;
+  }
+  if (label && labelRight > left) {
+    renderer.drawText(UI_10_FONT_ID, left, textY,
+                      renderer.truncatedText(UI_10_FONT_ID, label, labelRight - left).c_str());
+  }
+}
+
+Rect KindleDyadellTheme::drawPopup(const GfxRenderer& renderer, const char* message) const {
+  // Square, a black border and a hard black shadow down and to the right:
+  // solid ink scales cleanly, where a dithered grey shadow would blur.
+  const int border = crispPx(2);
+  const int shadow = crispPx(4);
+  const auto& m = metrics();
+  const auto style = m.popupTextBold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+  const int textWidth = renderer.getTextWidth(UI_12_FONT_ID, message, style);
+  const int w = textWidth + m.popupMarginX * 2;
+  const int h = renderer.getLineHeight(UI_12_FONT_ID) + m.popupMarginY * 2;
+  const int x = (renderer.getScreenWidth() - w) / 2;
+  const int y = static_cast<int>(renderer.getScreenHeight() * m.popupTopOffsetRatio);
+
+  renderer.fillRect(x - border + shadow, y - border + shadow, w + border * 2, h + border * 2, true);
+  renderer.fillRect(x - border, y - border, w + border * 2, h + border * 2, true);
+  renderer.fillRect(x, y, w, h, false);
+  renderer.drawText(UI_12_FONT_ID, x + (w - textWidth) / 2, y + m.popupMarginY + m.popupTextBaselineOffsetY, message,
+                    true, style);
+  renderer.displayBuffer();
+  return Rect{x, y, w, h};
+}
+
+void KindleDyadellTheme::drawButtonMenu(GfxRenderer& renderer, const Rect rect, const int buttonCount,
+                                        const int selectedIndex,
+                                        const std::function<std::string(int index)>& buttonLabel,
+                                        const std::function<UIIcon(int index)>& rowIcon) const {
+  LyraTheme::drawButtonMenu(renderer, rect, buttonCount, -1, buttonLabel, rowIcon);
+  if (selectedIndex < 0 || selectedIndex >= buttonCount) return;
+  // LyraTheme::drawButtonMenu's geometry (LyraTheme.cpp: label 16 px into
+  // the tile, after a 32 px icon and 10 px).
+  const auto& lyra = LyraMetrics::values;
+  const int tileX = rect.x + lyra.contentSidePadding;
+  const int tileY = rect.y + selectedIndex * (lyra.menuRowHeight + lyra.menuSpacing);
+  const int tileW = rect.width - lyra.contentSidePadding * 2;
+  const int textX = tileX + 16 + (rowIcon ? 32 + 10 : 0);
+  const int lineH = renderer.getLineHeight(UI_12_FONT_ID);
+  const int textY = tileY + (lyra.menuRowHeight - lineH) / 2;
+  const int bar = crispPx(4);
+  const int barH = std::max(lineH, lyra.menuRowHeight - 8);
+  renderer.fillRect(tileX, tileY + (lyra.menuRowHeight - barH) / 2, bar, barH, true);
+  renderer.fillRect(textX, tileY, tileX + tileW - textX, lyra.menuRowHeight, false);
+  renderer.drawText(UI_12_FONT_ID, textX, textY, buttonLabel(selectedIndex).c_str(), true, EpdFontFamily::BOLD);
+}
