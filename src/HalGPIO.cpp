@@ -42,6 +42,7 @@
 #include "KindleWifi.h"
 
 #include <algorithm>
+#include <sched.h>
 #include <atomic>
 #include <cctype>
 #include <cmath>
@@ -1232,6 +1233,23 @@ void kindleIdleWait() {
     return;
   }
   kindle_input::waitForInput(waitMs);
+}
+
+// Kindle: the main loop's wait when a screen asks for a fast loop
+// (Activity::skipLoopDelay: File transfer, Calibre, Clear cache, Clock sync,
+// font download, the reader's background build). The firmware only yields,
+// which on Linux returns at once: the loop spun at about 1 kHz on a waiting
+// screen. Now up to kBusyWaitMs in poll() on the input devices (a touch or
+// key ends it at once); the reader's build keeps the plain yield so it is
+// not slowed. Servers run on their own threads and queue requests.
+void kindleBusyWait(bool readerBuilding) {
+  constexpr int kBusyWaitMs = 5;
+  if (readerBuilding || gpio.rawInputActive() || powerReleasePending ||
+      coverPressPending || backPending || pageKeyReleasesPending()) {
+    sched_yield();
+    return;
+  }
+  kindle_input::waitForInput(kBusyWaitMs);
 }
 
 // The firmware's ESP.restart() (after network screens; a no-op here).

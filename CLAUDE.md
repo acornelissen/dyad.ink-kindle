@@ -247,7 +247,11 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   the firmware sees a 0 ms hold and ignores it.
 - Idle: the patched main loop calls `kindleIdleWait()`, which blocks in
   `poll()` on the touch and power-key fds (500 ms cap) unless input is in
-  flight.
+  flight. Fast-loop screens (`skipLoopDelay`: File transfer, Calibre,
+  Clear cache, Clock sync, font download) call `kindleBusyWait()`
+  instead of the firmware's `yield()`, which returned at once (a 1 kHz
+  spin): up to 5 ms in the same `poll()`; the reader's background build
+  keeps a plain yield.
 
 ## Bare system (Oasis 3)
 

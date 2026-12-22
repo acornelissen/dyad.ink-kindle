@@ -226,7 +226,7 @@ Tracked as a separate spike; Dyadell does not depend on it.
 | Overall fetch time limit | `src/SimHttpFetch.h` | Done: `--max-time` 900 s on every fetch (64 MB at about 75 KB/s), the Sync-on-sleep deadline (20 s) shortens it; exit 28 mapped for the log and the catalogue's error screen |
 | Waiting screens hold the device awake | `main.cpp` idle check, File transfer, Calibre | Done: `src/KindleAwakeHold.h` (tested); a hold (also Wi-Fi selection and the keyboard) counts only while a touch, key or server request came within 10 min, then the auto-sleep timer runs; each upload chunk and WebSocket frame is a request |
 | Torn saves | `src/HalStorage.cpp` | Done: `writeFile` temp, checked write, fsync, checked close, rename, folder fsync; `HalFile::write` loops, `close()` returns the real result; `ProgressFile.h` patch drops the remove before the rename. `tests/kindle_storage_test.cpp` |
-| Busy loop on waiting screens | `main.cpp`, `src/HalGPIO.cpp` | A short `poll()` wait in the `skipLoopDelay` branch; the reader's background build stays fast |
+| Busy loop on waiting screens | `main.cpp`, `src/HalGPIO.cpp` | Done: `kindleBusyWait()` waits up to 5 ms in `poll()` on the input devices; the reader keeps `yield()`. qemu, Clear cache screen: 334 loops/s before, 111 after |
 | Chapter-edge page turns | `EpubReaderActivity.cpp` | Two small patches: empty chapter clamp, partial cache forward turn. Report upstream |
 
 ## At the next upstream release

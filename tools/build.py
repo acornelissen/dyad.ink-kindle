@@ -508,6 +508,10 @@ SOURCE_PATCHES = {
          "  if (!Storage.rename(tmpPath.c_str(), finalPath.c_str())) {"),
     ],
     "src/main.cpp": [
+        # A fast-loop screen waits up to 5 ms for input instead of spinning
+        # (kindleBusyWait, src/HalGPIO.cpp); the reader's build still yields.
+        ("    yield();                             // Give FreeRTOS a chance to run tasks, but return immediately\n",
+         "    kindleBusyWait(activityManager.isReaderActivity());  // Kindle: not a 1 kHz spin\n"),
         # Keep-awake holds (File transfer, Calibre, Wi-Fi selection, the
         # keyboard) count only while a touch or a server request came
         # recently (src/KindleAwakeHold.h); left open they held the Kindle
@@ -553,6 +557,7 @@ SOURCE_PATCHES = {
          "\nvoid kindleApplySettingsDefaultsOnce();  // Kindle HAL (KindleSettings.cpp)\n"
          "bool kindleTakeSleepRequest();  // Kindle HAL: Home > Power > Sleep\n"
          "bool kindleHoldAwake(bool userInput, bool hold);  // Kindle (KindleAwakeHold.cpp)\n"
+         "void kindleBusyWait(bool readerBuilding);  // Kindle HAL (HalGPIO.cpp)\n"
          "void kindleIdleWait();  // Kindle HAL (HalGPIO.cpp)\n"
          "void enterDeepSleep(bool fromTimeout = false) {"),
         # Idle (3 s without input): instead of waking every 10 ms to look for
