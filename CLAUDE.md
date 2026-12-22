@@ -81,7 +81,13 @@ cover: board tag; Home's last row "Power" in both modes (`HomeActivity.cpp`, ope
 rows by device (`src/KindleSettingsRows.h`, `kindle_rows::shown`, tested):
 `SettingsActivity.cpp`'s `addAction` drops action rows this Kindle cannot use
 (firmware Wi-Fi networks on bare or offline; Sync, OPDS servers and Manage
-fonts offline; the firmware update rows always) and adds Connectivity >
+fonts offline; the firmware update rows always; Controls > Page buttons,
+the firmware's Side buttons, without page keys: `kindle_input::hasPageKeys()`);
+Library gains Show hidden files and Show file extensions (`sectionFor`) and
+Clear reading cache; Display rows are sorted under headings Light, Sleep,
+Pages, Appearance (`kindle_rows::displayGroup`, tested; unknown rows last);
+action rows that open a screen show "›" as their value; Clock has no Sync
+clock now (`ClockSettingsActivity.h/.cpp`) and adds Connectivity >
 "Wi-Fi" first and "Maintenance access" last (bare, trusted helpers);
 `SettingsList.h isHiddenOnDevice()` hides the power button's settings where
 powerd owns sleep; one-time

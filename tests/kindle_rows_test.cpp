@@ -2,6 +2,7 @@
 // g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o /tmp/krw && /tmp/krw
 
 #include <cstdio>
+#include <cstring>
 
 #include "KindleSettingsRows.h"
 
@@ -60,6 +61,31 @@ int main() {
   check(kindle_rows::rowForKey("pwrBtnFootnoteBack") == Row::PowerButton, "pwrBtnFootnoteBack");
   check(kindle_rows::rowForKey("shortPwrBtnX") == Row::Other, "exact key match only");
   check(kindle_rows::rowForKey(nullptr) == Row::Other, "no key");
+
+  // Controls > Page buttons only where page-turn keys exist.
+  Device keys = framework;
+  check(!shown(Row::PageButtons, framework), "no page keys: no Page buttons row");
+  keys.pageKeys = true;
+  check(shown(Row::PageButtons, keys), "page keys: Page buttons row");
+
+  // Display rows under headings: Light, Sleep, Pages, Appearance.
+  using kindle_rows::DisplayGroup;
+  using kindle_rows::displayGroup;
+  check(displayGroup("frontlightRestoreOnWake", false) == DisplayGroup::Light, "light: restore on wake");
+  for (const char* k : {"sleepScreen", "sleepScreenCoverMode", "sleepScreenCoverFilter", "quickResumeSleepScreen",
+                        "sleepTimeoutMinutes"})
+    check(displayGroup(k, false) == DisplayGroup::Sleep, k);
+  check(displayGroup("refreshFrequency", false) == DisplayGroup::Pages, "pages: refresh frequency");
+  for (const char* k : {"uiTheme", "hideBatteryPercentage", "screenInverted"})
+    check(displayGroup(k, false) == DisplayGroup::Appearance, k);
+  check(displayGroup(nullptr, true) == DisplayGroup::Appearance, "UI font (an action) with appearance");
+  check(displayGroup("somethingNew", false) == DisplayGroup::Other, "unknown upstream row: last group");
+  check(displayGroup(nullptr, false) == DisplayGroup::Other, "other action: last group");
+  check(DisplayGroup::Light < DisplayGroup::Sleep && DisplayGroup::Sleep < DisplayGroup::Pages &&
+            DisplayGroup::Pages < DisplayGroup::Appearance && DisplayGroup::Appearance < DisplayGroup::Other,
+        "group order");
+  check(std::strcmp(kindle_rows::displayHeading(DisplayGroup::Sleep), "Sleep") == 0, "Sleep heading");
+  check(kindle_rows::displayHeading(DisplayGroup::Other) == nullptr, "no heading for others");
 
   if (failures) return 1;
   std::printf("kindle_rows: all passed\n");

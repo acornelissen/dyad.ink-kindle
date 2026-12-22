@@ -377,7 +377,12 @@ also work. See CrossPoint's
 
 CrossPoint's own settings are in its Settings screen, as on any CrossPoint
 device. On this port **Settings → Reader → Screen Margin** goes up to 250
-(40 on stock CrossPoint), for shorter lines on large screens. For bigger
+(40 on stock CrossPoint), for shorter lines on large screens. The
+sections are sorted for a Kindle: System holds Language, Keyboard layouts,
+Clock and About; Display is grouped under Light, Sleep, Pages and
+Appearance; Library also has Show hidden files, Show file extensions and
+Clear reading cache; Controls shows Page buttons only on a Kindle with
+page-turn keys. Rows that open another screen end in "›". For bigger
 text and menus overall, use `CPK_ZOOM` below. Settings for the Kindle side are in
 `extensions/crosspoint/crosspoint.conf`. Each one is explained in the file.
 Remove the `#` to turn one on.

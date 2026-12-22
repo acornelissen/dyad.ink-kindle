@@ -43,6 +43,9 @@ bool waitForPowerPress(int timeoutMs);
 // False on Kindles whose power button is not an input device (Kindle 8th
 // gen: powerd reads it from the PMIC). Valid after begin().
 bool hasPowerKey();
+// True when a page-turn key device (KEY_PAGEUP/KEY_PAGEDOWN) was found.
+// Valid after begin().
+bool hasPageKeys();
 // Blocks until the touchscreen, a key device or the cover switch has an event to read, or
 // timeoutMs pass (a signal also ends the wait). Events are left queued.
 void waitForInput(int timeoutMs);

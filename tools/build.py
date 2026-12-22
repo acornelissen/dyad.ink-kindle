@@ -189,11 +189,50 @@ SOURCE_PATCHES = {
          '    case SettingAction::CheckForUpdates:\n'
          '    case SettingAction::SdFirmwareUpdate: row = Row::Updates; break;\n'
          '    case SettingAction::KindleMaintenance: row = Row::Maintenance; break;\n'
+         '    case SettingAction::ControlsSide: row = Row::PageButtons; break;  // only with page keys\n'
          '    default: return true;\n'
          '  }\n'
          '  return kindle_rows::shown(row, kindle_rows::current());\n'
          '}\n'
+         '// Kindle: Display rows under headings (src/KindleSettingsRows.h).\n'
+         'kindle_rows::DisplayGroup kindleDisplayGroup(const SettingInfo& s) {\n'
+         '  return kindle_rows::displayGroup(s.key, s.type == SettingType::ACTION && s.action == SettingAction::UiFont);\n'
+         '}\n'
          '}  // namespace\n'),
+        # Library gains Show hidden files and Show file extensions (from
+        # System) and Clear reading cache (from Reader).
+        ("      setting.valuePtr == &CrossPointSettings::moveFinishedToReadFolder) {\n",
+         "      setting.valuePtr == &CrossPointSettings::moveFinishedToReadFolder ||\n"
+         "      setting.valuePtr == &CrossPointSettings::showHiddenFiles ||  // Kindle\n"
+         "      setting.valuePtr == &CrossPointSettings::showFileExtensions) {\n"),
+        ("  addAction(SettingsSection::Reader, StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache);\n\n"
+         "  addAction(SettingsSection::Library, StrId::STR_LIBRARY_REBUILD, SettingAction::RefreshLibrary);\n",
+         "\n  addAction(SettingsSection::Library, StrId::STR_LIBRARY_REBUILD, SettingAction::RefreshLibrary);\n"
+         "  addAction(SettingsSection::Library, StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache);  // Kindle\n"),
+        # Display: grouped (Light, Sleep, Pages, Appearance), each group under
+        # a heading; an unknown upstream row goes last.
+        ("  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n  rebuildRowItems();\n",
+         "  addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);\n"
+         "  if (section == SettingsSection::Display) {  // Kindle\n"
+         "    std::stable_sort(settings.begin(), settings.end(), [](const SettingInfo& a, const SettingInfo& b) {\n"
+         "      return kindleDisplayGroup(a) < kindleDisplayGroup(b);\n"
+         "    });\n"
+         "  }\n"
+         "  rebuildRowItems();\n"),
+        ("    item.actionValue = static_cast<int16_t>(i);\n    rowItems_.push_back(item);\n",
+         "    item.actionValue = static_cast<int16_t>(i);\n"
+         "    if (section == SettingsSection::Display &&  // Kindle: a heading over each group\n"
+         "        (i == 0 || kindleDisplayGroup(settings[i - 1]) != kindleDisplayGroup(settings[i]))) {\n"
+         "      item.sectionHeading = kindle_rows::displayHeading(kindleDisplayGroup(settings[i]));\n"
+         "    }\n"
+         "    rowItems_.push_back(item);\n"),
+        # Rows that open a screen end in "›" (Refresh library runs in place).
+        ("      rowValues_[i] = settingValueText(setting);\n",
+         "      rowValues_[i] = settingValueText(setting);\n"
+         "      if (setting.type == SettingType::ACTION && setting.action != SettingAction::RefreshLibrary &&\n"
+         "          rowValues_[i].empty()) {\n"
+         "        rowValues_[i] = \"\\u203A\";  // Kindle\n"
+         "      }\n"),
         ("constexpr size_t EXTRA_ROWS_PER_SECTION = 6;\n",
          "constexpr size_t EXTRA_ROWS_PER_SECTION = 7;  // Kindle: + Wi-Fi, Maintenance access\n"),
         ("    if (target == section) settings.push_back(SettingInfo::Action(name, action));\n",
@@ -226,6 +265,15 @@ SOURCE_PATCHES = {
          "        }\n"
          "        break;\n"
          "      case SettingAction::About:\n"),
+    ],
+    # Clock: no "Sync clock now" (the last row): the Kindle keeps its own
+    # time, and the firmware's sync sets an ESP32 clock.
+    "src/activities/settings/ClockSettingsActivity.h": [
+        ("  int listCount() const override { return ITEM_COUNT; }\n",
+         "  int listCount() const override { return ITEM_COUNT - 1; }  // Kindle: no Sync clock now (last)\n"),
+    ],
+    "src/activities/settings/ClockSettingsActivity.cpp": [
+        ("  props.count = ITEM_COUNT;\n", "  props.count = listCount();  // Kindle: no Sync clock now\n"),
     ],
     # Setting rows (not actions) that do nothing on this Kindle: the power
     # button's settings where powerd owns sleep (src/KindleSettingsRows.h).

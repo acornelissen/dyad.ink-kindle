@@ -240,3 +240,6 @@ STR_BT_MAP_BUTTONS: "Map buttons"
 STR_BT_NEXT_CHAPTER: "Next chapter"
 STR_BT_PREV_CHAPTER: "Previous chapter"
 STR_SET_SLEEP_COVER_CONFIRM: "Set sleep cover?"
+
+# Controls: the Kindle's page-turn keys (shown only where they exist)
+STR_SIDE_BUTTONS: "Page buttons"

@@ -56,6 +56,7 @@ struct KeyDevice {
 std::vector<KeyDevice> keyDevices;
 bool pageKeysSwapped = false;  // CPK_PAGE_KEYS_SWAP=1: PAGEUP is next
 bool pageKeysFlipped = false;  // the Kindle is turned round (setPageKeysFlipped)
+bool pageKeysFound = false;    // a page-turn key device was opened (hasPageKeys)
 input_absinfo absX{}, absY{};
 bool multiTouch = false;
 Orientation orient;
@@ -383,6 +384,7 @@ void openKeyDevices() {
       if (grab && !held) std::perror("[kindle] page keys EVIOCGRAB");
     }
     keyDevices.push_back({f, roles.power, held});
+    if (roles.pageKeys) pageKeysFound = true;
   }
   bool power = false;
   for (const KeyDevice& d : keyDevices) power = power || d.power;
@@ -667,6 +669,8 @@ void keepCoverForRestart() {
   std::snprintf(value, sizeof(value), "%d:%lu", coverFd, coverActed ? coverActedMs : 0UL);
   setenv("CPK_COVER_KEEP", value, 1);
 }
+
+bool hasPageKeys() { return pageKeysFound; }
 
 bool hasPowerKey() {
   for (const KeyDevice& d : keyDevices)

@@ -3,6 +3,7 @@
 #include "KindleSettingsRows.h"
 
 #include "KindleMaintAccess.h"
+#include "KindleInput.h"
 #include "KindleNet.h"
 #include "KindleSystem.h"
 #include "KindleWifi.h"
@@ -18,6 +19,7 @@ Device current() {
   d.wifiHelper = d.bare && kindle_wifi::available();
   d.maintHelper = d.bare && kindle_maint::available();
   d.powerdSleep = kindlePowerdOwnsSleep();
+  d.pageKeys = kindle_input::hasPageKeys();
   return d;
 }
 

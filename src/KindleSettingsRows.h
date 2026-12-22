@@ -16,6 +16,7 @@ struct Device {
   bool wifiHelper = false;   // bare with a trusted CPK_WIFI_CMD (kindle_wifi::available)
   bool maintHelper = false;  // bare with a trusted CPK_MAINT_CMD (kindle_maint::available)
   bool powerdSleep = false;  // powerd owns sleep: no power key reaches CrossPoint
+  bool pageKeys = false;     // page-turn keys found (kindle_input::hasPageKeys)
 };
 
 enum class Row {
@@ -27,6 +28,7 @@ enum class Row {
   Updates,       // System > Check for updates, SD card firmware update
   Maintenance,   // Connectivity > Maintenance access (bare)
   PowerButton,   // Controls > Power button settings
+  PageButtons,   // Controls > Page buttons (the firmware's Side buttons)
   Other,         // everything else: shown as upstream decides
 };
 
@@ -46,6 +48,8 @@ inline bool shown(Row row, const Device& d) {
       return d.bare && d.maintHelper;
     case Row::PowerButton:
       return !d.powerdSleep;
+    case Row::PageButtons:
+      return d.pageKeys;
     case Row::Other:
       return true;
   }
@@ -60,6 +64,44 @@ inline Row rowForKey(const char* key) {
     if (std::strcmp(key, k) == 0) return Row::PowerButton;
   }
   return Row::Other;
+}
+
+// Settings > Display under headings, in this order; an unknown upstream row
+// goes last, with no heading. `uiFontAction`: the UI font row (an action,
+// no key), which sits with the theme.
+enum class DisplayGroup { Light, Sleep, Pages, Appearance, Other };
+
+inline DisplayGroup displayGroup(const char* key, bool uiFontAction) {
+  if (uiFontAction) return DisplayGroup::Appearance;
+  if (!key) return DisplayGroup::Other;
+  const auto is = [key](std::initializer_list<const char*> keys) {
+    for (const char* k : keys)
+      if (std::strcmp(key, k) == 0) return true;
+    return false;
+  };
+  if (is({"frontlightRestoreOnWake"})) return DisplayGroup::Light;
+  if (is({"sleepScreen", "sleepScreenCoverMode", "sleepScreenCoverFilter", "quickResumeSleepScreen",
+          "sleepTimeoutMinutes"}))
+    return DisplayGroup::Sleep;
+  if (is({"refreshFrequency"})) return DisplayGroup::Pages;
+  if (is({"uiTheme", "hideBatteryPercentage", "screenInverted"})) return DisplayGroup::Appearance;
+  return DisplayGroup::Other;
+}
+
+inline const char* displayHeading(DisplayGroup g) {
+  switch (g) {
+    case DisplayGroup::Light:
+      return "Light";
+    case DisplayGroup::Sleep:
+      return "Sleep";
+    case DisplayGroup::Pages:
+      return "Pages";
+    case DisplayGroup::Appearance:
+      return "Appearance";
+    case DisplayGroup::Other:
+      break;
+  }
+  return nullptr;
 }
 
 Device current();
