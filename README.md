@@ -395,7 +395,9 @@ sections are sorted for a Kindle: System holds Language, Keyboard layouts,
 Clock and About; Display is grouped under Light, Sleep, Pages and
 Appearance; Library also has Show hidden files, Show file extensions and
 Clear reading cache; Controls shows Page buttons only on a Kindle with
-page-turn keys. Rows that open another screen end in "›".
+page-turn keys (with it go the long-press settings for those keys; a long
+press on the page selects text). Rows that open another screen end in "›",
+and each row has a short line of help under it.
 The look is **Dyadell** (Display → UI theme; the default for a new
 settings file, Lyra and the others are still there): each screen's header
 names the screen Back returns to ("‹ SETTINGS"), and tapping that name goes

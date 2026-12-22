@@ -98,7 +98,10 @@ the firmware's Side buttons, without page keys: `kindle_input::hasPageKeys()`);
 Library gains Show hidden files and Show file extensions (`sectionFor`) and
 Clear reading cache; Display rows are sorted under headings Light, Sleep,
 Pages, Appearance (`kindle_rows::displayGroup`, tested; unknown rows last);
-action rows that open a screen show "›" as their value; Clock has no Sync
+action rows that open a screen show "›" as their value; each row has a
+help line (`item.subtitle` from `src/KindleSettingHelp.cpp`, by setting key
+or action, strings `STR_KINDLE_HELP_*` in `english-additions.yaml`; a new
+upstream row has none until added); Clock has no Sync
 clock now (`ClockSettingsActivity.h/.cpp`) and adds Connectivity >
 "Wi-Fi" first and "Maintenance access" last (bare, trusted helpers);
 `SettingsList.h isHiddenOnDevice()` hides the power button's settings where

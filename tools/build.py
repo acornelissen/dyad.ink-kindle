@@ -519,6 +519,17 @@ SOURCE_PATCHES = {
          "        }\n"
          "        break;\n"
          "      case SettingAction::About:\n"),
+        # Help lines (plan step 8): a short line of help under each row
+        # (src/KindleSettingHelp.cpp).
+        ('                                                                          : I18N.get(settings[i].nameId);\n'
+         '    item.actionValue = static_cast<int16_t>(i);\n',
+         '                                                                          : I18N.get(settings[i].nameId);\n'
+         '    item.subtitle = kindleSettingHelp(settings[i]);  // Kindle\n'
+         '    item.actionValue = static_cast<int16_t>(i);\n'),
+        ('void SettingsActivity::rebuildRowItems() {\n',
+         'const char* kindleSettingHelp(const SettingInfo& s);  // Kindle: src/KindleSettingHelp.cpp\n'
+         '\n'
+         'void SettingsActivity::rebuildRowItems() {\n'),
     ],
     # Clock: no "Sync clock now" (the last row): the Kindle keeps its own
     # time, and the firmware's sync sets an ESP32 clock.
