@@ -57,7 +57,7 @@ itself changes nothing outside its own files.
      name:
 
      ```sh
-     ditto --norsrc --noextattr --noacl ~/Downloads/crosspoint-kindle-v0.4.0 /Volumes/Kindle
+     ditto --norsrc --noextattr --noacl ~/Downloads/crosspoint-kindle-v0.4.1 /Volumes/Kindle
      ```
 
      `ditto` merges, and the options keep macOS's hidden `._` files off the

@@ -1,26 +1,28 @@
 # Changelog
 
-## Unreleased
+## v0.4.1 (2026-12-22)
 
-- New guides: an install guide (`docs/install.md`), a user manual
-  (`docs/manual.md`) and a development guide (`docs/development.md`). The
-  README is now a short overview with screenshots; the zip carries the
-  install guide and the manual in `extensions/crosspoint/docs`.
+A fix for swiping in menus, a simpler install, and new guides.
+
 - Swiping a list in the reader menu (Contents, Text, More) and similar
   menus pages it again instead of activating the top-left control (the
   menu closed or an item opened). A swipe's release has no position, and
   the nearest-target rule for taps in gaps treated it as a point by the
   corner.
 - Install is now: extract the zip and merge its three folders (`documents`,
-  `extensions`, `fonts`) onto the Kindle drive. The README gives the steps
-  for Windows, Linux and Mac (Terminal `ditto`: Finder would replace
+  `extensions`, `fonts`) onto the Kindle drive. The install guide gives the
+  steps for Windows, Linux and Mac (Terminal `ditto`: Finder would replace
   `documents` and delete the books). It needs the jailbreak and the
   Universal Hotfix; KUAL and KOReader are not needed.
-- A web installer page (Chrome or Edge on a computer): pick the Kindle
-  drive and it copies CrossPoint on, checking every file, and points to the
-  jailbreak guide first. Published with each release once Pages is on.
 - The probe scriptlet moved from the zip's `extras/` into
   `extensions/crosspoint/extras/`, so the zip adds nothing else to the drive.
+- New guides: an install guide (`docs/install.md`), a user manual
+  (`docs/manual.md`) and a development guide (`docs/development.md`). The
+  README is now a short overview with screenshots. The zip carries all
+  three guides in `extensions/crosspoint/docs`.
+- A web installer page (Chrome or Edge on a computer): pick the Kindle
+  drive and it copies CrossPoint on, checking every file, and points to the
+  jailbreak guide first. It is not published yet.
 
 ## v0.4.0 (2026-12-22)
 
