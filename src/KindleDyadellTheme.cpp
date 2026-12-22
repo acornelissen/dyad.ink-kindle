@@ -125,67 +125,63 @@ void KindleDyadellTheme::drawHeader(const GfxRenderer& renderer, const Rect rect
   const bool name = titleIsName;
   titleIsName = false;
   if (title) breadcrumbs::noteTitle(title);  // Home draws an untitled band
-  const int kCrumbFont = kindleDyadellLabelFontId();
+  // The top row (the breadcrumb, the time, the battery) in the body face:
+  // the label face read too small at arm's length. Its two ends match.
+  const int kCrumbFont = UI_10_FONT_ID;
+  const int kLabelFont = kindleDyadellLabelFontId();
   const int kTitleFont = titleFont();
 
   const int left = margin();
   const int right = renderer.getScreenWidth() - margin();
-  // The time and the battery in the body face, larger than the label face
-  // (the label face read too small for them at arm's length).
-  const int kStatusFont = UI_10_FONT_ID;
   const int crumbH = renderer.getLineHeight(kCrumbFont);
   const int titleH = renderer.getLineHeight(kTitleFont);
   const int crumbAsc = renderer.getFontAscenderSize(kCrumbFont);
-  const int statusAsc = renderer.getFontAscenderSize(kStatusFont);
-  // The breadcrumb and the status share a baseline; the row is as tall as
-  // the taller of the two.
-  const int lead = std::max(0, statusAsc - crumbAsc);
-  const int rowH = std::max(crumbH + lead, renderer.getLineHeight(kStatusFont));
   const int rule = crispPx(1);
   // The two lines sit low in the band, just above the rule; the space over
   // them keeps the breadcrumb off the panel's edge.
   const int ruleY = kindle_geometry::crispFloor(rect.y + rect.height - rule);
-  const int content = rowH + crumbH / 3 + titleH;
-  const int rowY = std::max(rect.y, ruleY - content - crumbH / 2);
-  const int crumbY = rowY + lead;
-  const int statusY = crumbY + crumbAsc - statusAsc;
-  const int titleY = rowY + rowH + crumbH / 3;
+  const int content = crumbH + crumbH / 4 + titleH;
+  const int crumbY = std::max(rect.y, ruleY - content - crumbH / 3);
+  const int titleY = crumbY + crumbH + crumbH / 4;
 
-  // Battery at the row's right: percentage, then the glyph, as tall as the
-  // status face's figures, its stroke on whole panel pixels.
+  // At the row's right, as a phone's status bar: the time on Home, then the
+  // percentage, a bolt while charging, and the battery outlined lightly so
+  // it does not outweigh the left end.
   const uint16_t pct = std::min<uint16_t>(powerManager.getBatteryPercentage(), 100);
   const std::string pctText = std::to_string(pct) + "%";
-  const int stroke = crispPx(1);
-  const int glyphH = std::max(12, statusAsc);
-  const int nubW = std::max(stroke, glyphH / 6);
+  const int stroke = std::max(1, crispPx(1) / 2);
+  const int glyphH = std::max(10, crumbAsc * 4 / 5);
+  const int nubW = std::max(stroke * 2, glyphH / 6);
   const int glyphW = glyphH * 9 / 5;
   const int glyphX = right - glyphW - nubW;
   const int glyphY = crumbY + crumbAsc - glyphH;
   renderer.drawRect(glyphX, glyphY, glyphW, glyphH, stroke, true);
   renderer.fillRect(glyphX + glyphW, glyphY + glyphH / 3, nubW, glyphH - 2 * (glyphH / 3), true);
-  const int inset = stroke + std::max(1, stroke / 2);
+  const int inset = stroke * 3;
   const int fillMax = glyphW - 2 * inset;
   int fillW = pct * fillMax / 100;
-  if (pct > 0) fillW = std::max(fillW, stroke);
+  if (pct > 0) fillW = std::max(fillW, stroke * 2);
   renderer.fillRect(glyphX + inset, glyphY + inset, fillW, glyphH - 2 * inset, true);
-  int pctRight = glyphX - mmToLogical(1.5f);
+  int statusLeft = glyphX - mmToLogical(1.5f);
   if (gpio.isUsbConnected()) {
-    // Charging: a bolt as tall as the figures, between them and the glyph.
-    const int bh = glyphH, bw = std::max(6, bh * 3 / 5);
-    const int bx = pctRight - bw, by = glyphY;
+    const int bh = glyphH, bw = std::max(5, bh / 2);
+    const int bx = statusLeft - bw, by = glyphY;
     const int xs[6] = {bx + bw * 3 / 5, bx, bx + bw / 2, bx + bw * 2 / 5, bx + bw, bx + bw / 2};
     const int ys[6] = {by, by + bh * 3 / 5, by + bh * 3 / 5, by + bh, by + bh * 2 / 5, by + bh * 2 / 5};
     renderer.fillPolygon(xs, ys, 6, true);
-    pctRight = bx - mmToLogical(1.0f);
+    statusLeft = bx - mmToLogical(1.0f);
   }
-  const int pctX = pctRight - renderer.getTextWidth(kStatusFont, pctText.c_str());
-  renderer.drawText(kStatusFont, pctX, statusY, pctText.c_str());
+  statusLeft -= renderer.getTextWidth(kCrumbFont, pctText.c_str());
+  renderer.drawText(kCrumbFont, statusLeft, crumbY, pctText.c_str());
 
   if (!title && !backButton) {
-    // Home: the time on the breadcrumb line, the date as the title.
+    // Home: the time before the battery, the date alone as the title.
     std::string date, time;
     kindleDyadellHomeHeaderText(date, time);
-    if (!time.empty()) renderer.drawText(kStatusFont, left, statusY, time.c_str());
+    if (!time.empty()) {
+      statusLeft -= mmToLogical(4.0f) + renderer.getTextWidth(kCrumbFont, time.c_str());
+      renderer.drawText(kCrumbFont, statusLeft, crumbY, time.c_str());
+    }
     renderer.drawText(kTitleFont, left, titleY, renderer.truncatedText(kTitleFont, date.c_str(), right - left).c_str());
     renderer.fillRect(left, ruleY, right - left, rule, true);
     return;
@@ -217,7 +213,7 @@ void KindleDyadellTheme::drawHeader(const GfxRenderer& renderer, const Rect rect
       renderer.fillPolygon(xs, ys, 6);
       textX = left + w + h + capH;
     }
-    const std::string fitted = renderer.truncatedText(kCrumbFont, crumb.c_str(), pctX - 16 - textX);
+    const std::string fitted = renderer.truncatedText(kCrumbFont, crumb.c_str(), statusLeft - 16 - textX);
     renderer.drawText(kCrumbFont, textX, crumbY, fitted.c_str(), true, EpdFontFamily::REGULAR,
                       BidiUtils::BidiBaseDir::AUTO, DYADELL_LABEL_TRACKING);
     if (gpio.hasTouch()) {
@@ -233,8 +229,8 @@ void KindleDyadellTheme::drawHeader(const GfxRenderer& renderer, const Rect rect
 
   int titleRight = right;
   if (subtitle && subtitle[0]) {
-    const int subW = renderer.getTextWidth(kCrumbFont, subtitle);
-    renderer.drawText(kCrumbFont, right - subW, titleY + titleH - crumbH, subtitle);
+    const int subW = renderer.getTextWidth(kLabelFont, subtitle);
+    renderer.drawText(kLabelFont, right - subW, titleY + titleH - renderer.getLineHeight(kLabelFont), subtitle);
     titleRight = right - subW - 16;
   }
   // A sentence with a full stop, as dyad.ink; a name (a folder, a book, a
