@@ -130,32 +130,62 @@ void KindleDyadellTheme::drawHeader(const GfxRenderer& renderer, const Rect rect
 
   const int left = margin();
   const int right = renderer.getScreenWidth() - margin();
+  // The time and the battery in the body face, larger than the label face
+  // (the label face read too small for them at arm's length).
+  const int kStatusFont = UI_10_FONT_ID;
   const int crumbH = renderer.getLineHeight(kCrumbFont);
   const int titleH = renderer.getLineHeight(kTitleFont);
+  const int crumbAsc = renderer.getFontAscenderSize(kCrumbFont);
+  const int statusAsc = renderer.getFontAscenderSize(kStatusFont);
+  // The breadcrumb and the status share a baseline; the row is as tall as
+  // the taller of the two.
+  const int lead = std::max(0, statusAsc - crumbAsc);
+  const int rowH = std::max(crumbH + lead, renderer.getLineHeight(kStatusFont));
   const int rule = crispPx(1);
   // The two lines sit low in the band, just above the rule; the space over
   // them keeps the breadcrumb off the panel's edge.
   const int ruleY = kindle_geometry::crispFloor(rect.y + rect.height - rule);
-  const int content = crumbH + crumbH / 3 + titleH;
-  const int crumbY = std::max(rect.y, ruleY - content - crumbH / 2);
-  const int titleY = crumbY + crumbH + crumbH / 3;
+  const int content = rowH + crumbH / 3 + titleH;
+  const int rowY = std::max(rect.y, ruleY - content - crumbH / 2);
+  const int crumbY = rowY + lead;
+  const int statusY = crumbY + crumbAsc - statusAsc;
+  const int titleY = rowY + rowH + crumbH / 3;
 
-  // Battery at the breadcrumb line's right: percentage, then the glyph.
-  const auto& m = metrics();
+  // Battery at the row's right: percentage, then the glyph, as tall as the
+  // status face's figures, its stroke on whole panel pixels.
   const uint16_t pct = std::min<uint16_t>(powerManager.getBatteryPercentage(), 100);
   const std::string pctText = std::to_string(pct) + "%";
-  const int glyphX = right - m.batteryWidth;
-  const int glyphY = crumbY + (crumbH - m.batteryHeight) / 2;
-  drawBatteryOutline(renderer, glyphX, glyphY, m.batteryWidth, m.batteryHeight);
-  fillBatteryIcon(renderer, Rect{glyphX, glyphY, m.batteryWidth, m.batteryHeight}, pct);
-  const int pctX = glyphX - 6 - renderer.getTextWidth(kCrumbFont, pctText.c_str());
-  renderer.drawText(kCrumbFont, pctX, crumbY, pctText.c_str());
+  const int stroke = crispPx(1);
+  const int glyphH = std::max(12, statusAsc);
+  const int nubW = std::max(stroke, glyphH / 6);
+  const int glyphW = glyphH * 9 / 5;
+  const int glyphX = right - glyphW - nubW;
+  const int glyphY = crumbY + crumbAsc - glyphH;
+  renderer.drawRect(glyphX, glyphY, glyphW, glyphH, stroke, true);
+  renderer.fillRect(glyphX + glyphW, glyphY + glyphH / 3, nubW, glyphH - 2 * (glyphH / 3), true);
+  const int inset = stroke + std::max(1, stroke / 2);
+  const int fillMax = glyphW - 2 * inset;
+  int fillW = pct * fillMax / 100;
+  if (pct > 0) fillW = std::max(fillW, stroke);
+  renderer.fillRect(glyphX + inset, glyphY + inset, fillW, glyphH - 2 * inset, true);
+  int pctRight = glyphX - mmToLogical(1.5f);
+  if (gpio.isUsbConnected()) {
+    // Charging: a bolt as tall as the figures, between them and the glyph.
+    const int bh = glyphH, bw = std::max(6, bh * 3 / 5);
+    const int bx = pctRight - bw, by = glyphY;
+    const int xs[6] = {bx + bw * 3 / 5, bx, bx + bw / 2, bx + bw * 2 / 5, bx + bw, bx + bw / 2};
+    const int ys[6] = {by, by + bh * 3 / 5, by + bh * 3 / 5, by + bh, by + bh * 2 / 5, by + bh * 2 / 5};
+    renderer.fillPolygon(xs, ys, 6, true);
+    pctRight = bx - mmToLogical(1.0f);
+  }
+  const int pctX = pctRight - renderer.getTextWidth(kStatusFont, pctText.c_str());
+  renderer.drawText(kStatusFont, pctX, statusY, pctText.c_str());
 
   if (!title && !backButton) {
     // Home: the time on the breadcrumb line, the date as the title.
     std::string date, time;
     kindleDyadellHomeHeaderText(date, time);
-    if (!time.empty()) renderer.drawText(kCrumbFont, left, crumbY, time.c_str());
+    if (!time.empty()) renderer.drawText(kStatusFont, left, statusY, time.c_str());
     renderer.drawText(kTitleFont, left, titleY, renderer.truncatedText(kTitleFont, date.c_str(), right - left).c_str());
     renderer.fillRect(left, ruleY, right - left, rule, true);
     return;

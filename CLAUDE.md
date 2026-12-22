@@ -203,7 +203,9 @@ the pet stands on, gaps on a 4 mm step; `footText`, `meterFilled`); the
 card's focus bar shows only with page keys; `fitTile` shrinks the cover,
 tightens gaps, then drops the page line, the foot and the quote on a short
 tile (PW2); the header
-on Home (no title, no Back) shows the time and the date. Today's reading
+on Home (no title, no Back) shows the time and the date; the time and the
+battery are in the body face (UI_10), the battery glyph drawn at its
+figures' height with a separate bolt while charging. Today's reading
 comes from `PaceFollower::lastReadMs` (`kindleReaderPageShown`), the place
 from the `~EpubReaderActivity` patch (chapter, page, minutes left, the last
 sentence of the page before via dyad.ink `LastLine`); files
