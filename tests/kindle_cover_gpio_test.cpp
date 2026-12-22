@@ -5,9 +5,11 @@
 // "sleep" (open -> closed held for the debounce; never from a closed start,
 // a wake baseline or an unknown value), and when a resume after a suspend
 // goes back to sleep (no power-key press). Works in a fresh folder under
-// KCG_DIR (default: the current directory).
+// KCG_DIR (default: $TMPDIR, else /tmp), removed at the end unless a check
+// failed.
 //   g++ -std=c++17 -Isrc tests/kindle_cover_gpio_test.cpp -o /tmp/kcg && /tmp/kcg
 #include "KindleCoverGpio.h"
+#include "test_dir.h"
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -52,12 +54,9 @@ static bool exists(const std::string& path) {
 }
 
 int main() {
-  const char* base = std::getenv("KCG_DIR");
-  std::string dir = std::string(base && *base ? base : ".") + "/kcg-XXXXXX";
-  if (!mkdtemp(&dir[0])) {
-    std::perror("mkdtemp");
-    return 2;
-  }
+  TestDir testDir("kcg", "KCG_DIR");
+  if (testDir.path.empty()) return 2;
+  const std::string& dir = testDir.path;
 
   // Line numbers: decimal 0..1023 only.
   for (const char* good : {"0", "7", "54", "1023"}) {
@@ -234,5 +233,6 @@ int main() {
   }
 
   std::printf(failures ? "%d FAILED\n" : "ALL PASS\n", failures);
+  testDir.keep = failures != 0;
   return failures ? 1 : 0;
 }

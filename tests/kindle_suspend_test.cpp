@@ -2,13 +2,15 @@
 // CPK_SUSPEND_CMD): which paths are refused, and that the program runs with
 // argv[0] only, stdin from /dev/null, no inherited descriptors and PATH as
 // its only environment, and that its exit status comes back. The test copies
-// itself into the current directory and runs the copies as the program
-// ("kst-ok" records what it saw and exits 0, "kst-fail" exits 1).
-// Linux only (/proc/self/exe). KST_DIR=<dir> runs it there instead of the
-// current directory (created if missing; use one on a file system that keeps
-// owners, which some container bind mounts do not).
+// itself into a fresh folder and runs the copies as the program ("kst-ok"
+// records what it saw and exits 0, "kst-fail" exits 1). Linux only
+// (/proc/self/exe). The folder is made under KST_DIR (created if missing;
+// use one on a file system that keeps owners, which some container bind
+// mounts do not), default $TMPDIR, else /tmp, and removed at the end unless
+// a check failed.
 //   g++ -std=c++17 -Isrc tests/kindle_suspend_test.cpp -o /tmp/kst && /tmp/kst
 #include "KindleSuspend.h"
+#include "test_dir.h"
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -78,13 +80,10 @@ int main(int argc, char** argv) {
     return std::string(why ? why : "");
   };
 
-  if (const char* d = std::getenv("KST_DIR"); d && *d) {
-    mkdir(d, 0755);
-    if (chdir(d) != 0) return 2;
-  }
-  char cwd[4096];
-  if (!getcwd(cwd, sizeof(cwd))) return 2;
-  const std::string dir = cwd;
+  if (const char* d = std::getenv("KST_DIR"); d && *d) mkdir(d, 0755);
+  TestDir testDir("kst", "KST_DIR");
+  if (testDir.path.empty() || chdir(testDir.path.c_str()) != 0) return 2;
+  const std::string& dir = testDir.path;
   const std::string ok = dir + "/kst-ok", fail = dir + "/kst-fail";
   if (!copyFile("/proc/self/exe", ok, 0755) || !copyFile("/proc/self/exe", fail, 0755)) {
     std::puts("FAIL: cannot copy the test binary");
@@ -134,6 +133,7 @@ int main(int argc, char** argv) {
          "a file that cannot be executed: 127");
 
   if (failures) {
+    testDir.keep = true;
     std::puts("FAILED");
     return 1;
   }

@@ -5,9 +5,11 @@
 // the page keys in both states with and without CPK_PAGE_KEYS_SWAP, the
 // touch flip as the exact inverse of the image flip (Oasis 3 panel and odd
 // sizes), the bounded file reads, the state file and the sensor search.
-// Works in a fresh folder under KFL_DIR (default: the current directory).
+// Works in a fresh folder under KFL_DIR (default: $TMPDIR, else /tmp),
+// removed at the end unless a check failed.
 //   g++ -std=c++17 -Isrc tests/kindle_flip_test.cpp -o /tmp/kfl && /tmp/kfl
 #include "KindleFlip.h"
+#include "test_dir.h"
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -195,12 +197,9 @@ int main() {
          "state: anything else refused");
 
   // --- files ---
-  const char* base = std::getenv("KFL_DIR");
-  std::string dir = std::string(base && *base ? base : ".") + "/kfl-XXXXXX";
-  if (!mkdtemp(&dir[0])) {
-    std::perror("mkdtemp");
-    return 2;
-  }
+  TestDir testDir("kfl", "KFL_DIR");
+  if (testDir.path.empty()) return 2;
+  const std::string& dir = testDir.path;
   const std::string value = dir + "/value";
   writeBytes(value, "4 -930 500\n");
   expect(readValue(value.c_str(), r) && r.y == -930, "value file read");
@@ -269,5 +268,6 @@ int main() {
   expect(findSensorValuePath(dir + "/nothing").empty(), "no input folder: none");
 
   std::printf("%s\n", failures ? "FAILED" : "all passed");
+  testDir.keep = failures != 0;
   return failures ? 1 : 0;
 }
