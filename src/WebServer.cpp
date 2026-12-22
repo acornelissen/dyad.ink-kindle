@@ -370,6 +370,7 @@ bool readRequest(int client, PendingRequest &request) {
       break;
     const size_t wanted = request.contentLength - request.body.size();
     request.body.append(buffer, std::min(static_cast<size_t>(got), wanted));
+    kindle_serve::noteRequest();  // Kindle: a long upload keeps the hold
   }
   request.incomplete = request.body.size() < request.contentLength;
   return true;
@@ -788,8 +789,7 @@ void WebServer::handleClient() {
     size_t bytes;
     ~BudgetRelease() { buffered -= bytes; }
   } budgetRelease{impl_->bareBuffered, request.budget};
-  if (impl_->bare)
-    kindle_serve::noteRequest();
+  kindle_serve::noteRequest();  // Kindle: both modes (KindleAwakeHold.h)
 
   const int client = request.client;
   const size_t bodyLength = request.contentLength;

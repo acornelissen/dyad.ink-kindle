@@ -321,7 +321,9 @@ restarts the Kindle.
 In CrossPoint choose **File Transfer → Join a Network → Kindle Wi-Fi**. It may
 take a few seconds while the Kindle rejoins your network. Then open the
 address it shows in a browser on the same network. Leaving File Transfer
-turns Wi-Fi off again. Use that address or `crosspoint.local`: changes
+turns Wi-Fi off again. The screen keeps the Kindle awake only while you
+touch it or a browser or Calibre talks to it; 10 minutes after the last of
+these the usual auto-sleep time starts. Use that address or `crosspoint.local`: changes
 (upload, rename, delete) sent to any other name, or from another site's
 page, are refused.
 

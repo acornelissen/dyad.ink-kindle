@@ -138,6 +138,8 @@ void mdnsChanged(bool running, std::function<void()> stop) {
 
 void noteRequest() { lastRequestMs.store(kindle_maint::nowMs()); }
 
+long lastRequestAt() { return lastRequestMs.load(); }
+
 void poll() {
   std::lock_guard<std::recursive_mutex> lock(opsMutex);
   if (!machine) return;

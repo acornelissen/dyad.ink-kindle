@@ -53,6 +53,7 @@ python3 tests/i18n_overrides_test.py
 g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o /tmp/kop && /tmp/kop
 g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o /tmp/krw && /tmp/krw
 g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o /tmp/krm && /tmp/krm
+g++ -std=c++17 -Isrc tests/kindle_awake_test.cpp -o /tmp/kaw && /tmp/kaw
 sh tests/dyadink/run.sh ../crosspoint-reader
 dash tests/launcher_conf_test.sh
 ```
@@ -83,7 +84,12 @@ fonts offline; the firmware update rows always) and adds Connectivity >
 "Wi-Fi" first and "Maintenance access" last (bare, trusted helpers);
 `SettingsList.h isHiddenOnDevice()` hides the power button's settings where
 powerd owns sleep; one-time
-Kindle steps after settings load, the idle wait and Power > Sleep (`main.cpp`); reader touch
+Kindle steps after settings load, the idle wait and Power > Sleep (`main.cpp`);
+keep-awake holds (File transfer, Calibre, Wi-Fi selection, the keyboard)
+that count only while a touch, key or server request came within 10 min
+(`main.cpp` patch, `src/KindleAwakeHold.h`, tested; every request, upload
+chunk and WebSocket frame calls `kindle_serve::noteRequest()` in both
+modes; `CPK_TEST_HOLD_WINDOW_MS` shortens the window); reader touch
 zones and always-on page taps (`ReaderUtils.h`); light tap and screen tracking
 (`ActivityManager.cpp`); hidden Kindle/jailbreak folders (`LibraryBuilder.cpp`,
 `FileBrowserActivity.cpp`, kept in step, plus the `.kindle-library-N` marker in
@@ -133,7 +139,8 @@ is one move whatever its value; `CPK_TEST_COVER_AFTER_WAKE` = the same for
 the process after the wake), `CPK_TEST_POWER_TAP_MS`,
 `CPK_TEST_BACKLIGHT_ROOT` (a folder used as /sys/class/backlight/, with
 `CPK_FAKE_DEVICE="Oasis 3"` for that model's light layout),
-`CPK_TEST_IP_DELAY_MS`, `CPK_POWER_LOG_SEC`, `CPK_TEST_KEYS` (key taps through
+`CPK_TEST_IP_DELAY_MS`, `CPK_TEST_HOLD_WINDOW_MS` (keep-awake window,
+1000..600000), `CPK_POWER_LOG_SEC`, `CPK_TEST_KEYS` (key taps through
 the real key path, e.g. `12000:109` = next page at 12 s), `CPK_TEST_TOUCH`
 (one-finger taps in raw *panel* coordinates 0..1 through the real touch
 path, so the auto flip applies, e.g. `8000:0.7:0.637`),

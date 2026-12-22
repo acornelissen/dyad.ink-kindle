@@ -75,6 +75,7 @@ jobs:
           g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o kop && ./kop
           g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o krw && ./krw
           g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o krm && ./krm
+          g++ -std=c++17 -Isrc tests/kindle_awake_test.cpp -o kaw && ./kaw
           sh tests/dyadink/run.sh "$WORK/crosspoint-reader"
 
       # libFuzzer harnesses for the servers and rules that read network

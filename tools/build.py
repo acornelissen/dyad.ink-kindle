@@ -500,6 +500,14 @@ SOURCE_PATCHES = {
          "          }\n        }\n      }\n      onGoHome();\n      });\n      return;\n    }\n"),
     ],
     "src/main.cpp": [
+        # Keep-awake holds (File transfer, Calibre, Wi-Fi selection, the
+        # keyboard) count only while a touch or a server request came
+        # recently (src/KindleAwakeHold.h); left open they held the Kindle
+        # awake until the battery ran out.
+        ("  if (userInput || activityManager.preventAutoSleep()) {\n    lastActivityTime = millis();",
+         "  // Kindle: called every frame (it records the input), so not after ||.\n"
+         "  if (kindleHoldAwake(userInput, activityManager.preventAutoSleep()) || userInput) {\n"
+         "    lastActivityTime = millis();"),
         # Home > Power > Sleep: sleep as for a power-button sleep click.
         ("  } else if (mappedInputManager.powerSleepClick()) {\n    enterDeepSleep();\n",
          "  } else if (mappedInputManager.powerSleepClick() || kindleTakeSleepRequest()) {  // Kindle: Power > Sleep\n"
@@ -536,6 +544,7 @@ SOURCE_PATCHES = {
         ("\nvoid enterDeepSleep(bool fromTimeout = false) {",
          "\nvoid kindleApplySettingsDefaultsOnce();  // Kindle HAL (KindleSettings.cpp)\n"
          "bool kindleTakeSleepRequest();  // Kindle HAL: Home > Power > Sleep\n"
+         "bool kindleHoldAwake(bool userInput, bool hold);  // Kindle (KindleAwakeHold.cpp)\n"
          "void kindleIdleWait();  // Kindle HAL (HalGPIO.cpp)\n"
          "void enterDeepSleep(bool fromTimeout = false) {"),
         # Idle (3 s without input): instead of waking every 10 ms to look for

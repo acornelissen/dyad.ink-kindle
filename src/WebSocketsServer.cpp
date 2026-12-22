@@ -494,6 +494,7 @@ void WebSocketsServer::serveClient(int client) {
       ::close(client);
       return;
     }
+    kindle_serve::noteRequest();  // Kindle: the keep-awake hold
   }
 
   const auto keyIt = headers.find("sec-websocket-key");
@@ -526,8 +527,8 @@ void WebSocketsServer::serveClient(int client) {
                                 ? kindle_serve_rules::kMaxWsFrameBytes
                                 : MAX_WS_PAYLOAD;
   while (impl_->active && readWsFrame(client, frame, maxPayload)) {
+    kindle_serve::noteRequest();  // Kindle: both modes (KindleAwakeHold.h)
     if (impl_->bare) {
-      kindle_serve::noteRequest();
       // A fast sender waits here (TCP slows it) until loop() catches up.
       while (impl_->active &&
              impl_->pendingBytes.load() > Impl::kMaxPendingBytes)

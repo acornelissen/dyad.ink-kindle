@@ -303,8 +303,12 @@ bool listenerUp(Listener which, std::function<void()> stop);
 void listenerStopping(Listener which);
 // mDNS (KindleMdns.cpp) started or stopped; `stop` ends it without calling back.
 void mdnsChanged(bool running, std::function<void()> stop);
-// A request (or a chunk of one) arrived: any thread.
+// A request (or a chunk of one) arrived: any thread. Both modes: it also
+// keeps a screen's keep-awake hold counting (KindleAwakeHold.h).
 void noteRequest();
+// When noteRequest last ran (kindle_maint::nowMs; 0 = not since the
+// servers last opened).
+long lastRequestAt();
 // From the main loop (HalGPIO::update): link and idle checks.
 void poll();
 // The screen that owned the link closed (patched ActivityManager, before
