@@ -1,5 +1,70 @@
 # Changelog
 
+## v0.4.0 (2026-12-22)
+
+A new look and a new way round: the Dyadell theme (now the default) with
+its own Home, a reworked navigation, firmware 2.1.0, bigger touch targets
+everywhere, and a bare-system mode for the Oasis 3 that runs without
+Amazon's software.
+
+Navigation and screens
+- Home has five fixed rows: Library, Browse files, Get books, Settings and
+  Power. Get books gathers catalogues, Wi-Fi transfer, Calibre and USB
+  transfer; Power has Sleep, Restart CrossPoint and Exit to Kindle (every
+  row but Sleep asks first). Cover Grid is gone (a saved one loads as Lyra).
+- Settings are refiled under headings, each row has a line of help, rows
+  this Kindle cannot use are hidden, and rows that open a screen show "›".
+- The reader menu is in groups with Go home first, and gains Search in the
+  book and Back to previous place; Delete book cache asks first.
+- A footnote link shows the note over the page; the status bar can show the
+  time left in the chapter and a chapter edge mark.
+- New sleep screens: Book info, Highlight and Rotate, and an "If found"
+  footer from `/if_found.txt`.
+- The left-edge Back strip works on screens over a book and not on Home;
+  a two-finger tap always goes Home.
+
+Dyadell theme
+- Archivo type sized per panel, sizes in millimetres so it looks the same on
+  every model, rules on whole panel pixels, a breadcrumb header whose crumb
+  is the Back button, group labels in capitals.
+- Dyadell's Home: the book you are reading with its cover and progress,
+  where you stopped (the last sentence, as a quote), today's reading against
+  a daily goal (Settings > Reader > Daily reading goal) and a pet that
+  stands on the page (Settings > Display > Home pet, or tap it). The header
+  shows the date, the time and the battery.
+
+Touch
+- Every touch target is at least 9 mm in every theme; a tap between two
+  targets goes to the nearer one.
+- A tapped control flashes (white on black, the Home card framed) before
+  its action runs.
+- The selection is black with white text instead of a grey dither, which
+  blurred on the panel.
+
+Reading
+- Firmware 2.1.0. TrueType book fonts use FreeType's auto-hinter, and .otf
+  fonts load.
+- A forward page turn at the end of a partly built chapter keeps going; an
+  empty chapter no longer strands the reader.
+
+Oasis 3 and bare systems (no Amazon framework; `crosspoint-bare.sh`)
+- Page keys, the cover sensor, white and amber light with warmth, auto flip
+  when the Kindle is turned round, and suspend through a helper command.
+- Wi-Fi from Settings > Connectivity, KOReader sync, OPDS catalogues, File
+  transfer and Calibre, with logins kept in `/etc/cxpoint`, not on the USB
+  storage.
+- Maintenance access, USB transfer, Restart Kindle and Exit to Kindle,
+  through the launcher; empty-battery power-off and a low-battery warning.
+
+Safety and fixes
+- Settings and reading progress are saved atomically.
+- The web server rejects cross-site requests and fixes five bugs found by
+  fuzzing; every fetch has an overall time limit.
+- Screens that keep the Kindle awake let it sleep after 10 minutes without
+  touch or requests; waiting screens no longer spin the CPU.
+- Book names no longer reach `crosspoint.log`; the launchers take only
+  documented settings from `crosspoint.conf`.
+
 ## v0.3.2 (2026-12-16)
 
 Kindle (8th gen): the power button now works, with CrossPoint's own sleep
