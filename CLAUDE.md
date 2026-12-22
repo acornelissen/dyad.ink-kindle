@@ -117,7 +117,10 @@ hooks: each page shown, the reader's own re-layout move, the menu action;
 glue in `src/KindleReaderJumpBack.cpp`); Search in Go to
 (`src/KindleBookSearchActivity.cpp`, adapted from dyad.ink: one list, help in
 each row's second line, a touch stops a scan; the chapter text is untrusted,
-see the bounds in its header comment). No
+see the bounds in its header comment); chapter-edge page turns
+(`EpubReaderActivity.cpp`, dyad.ink `PageTurn.h` copied unchanged to
+`src/dyadink/util/`, tested): a forward turn at the end of a partial cache
+builds on, an empty chapter is clamped to its start. No
 vibration motor or tilt page turn: `src/BoardConfig.h` and
 `src/HalTiltSensor.h` turn both off, so Settings hides their rows. The
 selection highlight is black with white text, not Lyra's LightGray dither,

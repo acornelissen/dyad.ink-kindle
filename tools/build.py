@@ -481,7 +481,23 @@ SOURCE_PATCHES = {
         ('I18N.get(moreItems[row].labelId) : "";',
          'kindle_reader_menu::label(moreItems[row].action, I18N.get(moreItems[row].labelId)) : "";'),
         ('#include "BookFontSystem.h"\n',
-         '#include "BookFontSystem.h"\n#include "KindleBookSearchActivity.h"\n#include "KindleReaderMenu.h"\n#include "activities/util/ConfirmationActivity.h"\n'),
+         '#include "BookFontSystem.h"\n#include "KindleBookSearchActivity.h"\n#include "KindleReaderMenu.h"\n#include "activities/util/ConfirmationActivity.h"\n'
+         '#include "dyadink/util/PageTurn.h"\n'),
+        # Chapter-edge page turns (dyad.ink PageTurn.h c5ff9ad0, copied to
+        # src/dyadink/util/, tested): a forward turn at the end of a partial
+        # cache builds on instead of skipping the rest of the chapter, and an
+        # empty chapter is clamped to its start (a backward turn into one
+        # asked for page 65535 and kept it, so turning back stayed there).
+        ("    if (section->currentPage < section->pageCount - 1 || section->isBuilding()) {\n"
+         "      section->currentPage++;",
+         "    if (page_turn::forwardStaysInSection(section->currentPage, section->pageCount,\n"
+         "                                         section->isBuilding() || section->isPartial())) {  // Kindle\n"
+         "      section->currentPage++;"),
+        ("  if (!section->isBuilding() && section->pageCount > 0 &&\n"
+         "      section->currentPage >= static_cast<int>(section->pageCount)) {\n"
+         "    section->currentPage = section->pageCount - 1;\n  }\n",
+         "  if (!section->isBuilding()) {  // Kindle: an empty chapter too (PageTurn.h)\n"
+         "    section->currentPage = page_turn::clampToSection(section->currentPage, section->pageCount);\n  }\n"),
         ("    case EpubReaderMenuActivity::MenuAction::DELETE_CACHE: {\n"
          "      {\n        RenderLock lock;\n",
          "    case EpubReaderMenuActivity::MenuAction::DELETE_CACHE: {\n"
