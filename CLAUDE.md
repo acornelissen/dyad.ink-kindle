@@ -54,6 +54,7 @@ g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o /tmp/kop && /tmp/kop
 g++ -std=c++17 -Isrc tests/kindle_rows_test.cpp -o /tmp/krw && /tmp/krw
 g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o /tmp/krm && /tmp/krm
 g++ -std=c++17 -Isrc tests/kindle_awake_test.cpp -o /tmp/kaw && /tmp/kaw
+g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o /tmp/kst2 && /tmp/kst2
 sh tests/dyadink/run.sh ../crosspoint-reader
 dash tests/launcher_conf_test.sh
 ```
@@ -552,6 +553,13 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   exists and flMaxIntensity is not a positive number, the launcher exports
   CPK_KINDLE_NO_LIGHT=1 and `HalFrontlight::present()` is false (the 7th gen
   Basic has a backlight sysfs entry but no light).
+- Saves (`src/HalStorage.cpp`): `writeFile` (settings and every
+  `PersistableStore`) is atomic: a hidden temp file beside the target,
+  every byte checked, fsync, close checked, rename, folder fsync; on failure
+  the old file stays. `HalFile::write` loops over short writes and
+  `close()` returns the real result. `ProgressFile.h` patch: no remove
+  before the rename (POSIX rename replaces). Test: `kindle_storage_test`
+  (a short write forced with RLIMIT_FSIZE).
 - Web server (`src/WebServer.cpp`, from the simulator): multipart text
   fields are arguments on every route; the web page sends rename, mkdir and
   move as FormData. Multipart parts are offsets into the body (no copy).

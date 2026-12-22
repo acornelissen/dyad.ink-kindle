@@ -271,11 +271,21 @@ int HalFile::read() {
   uint8_t c;
   return (::read(impl->fd, &c, 1) == 1) ? c : -1;
 }
+// Kindle: every byte or a short count (write() may stop early; EINTR retried).
 size_t HalFile::write(const void *buf, size_t count) {
   if (!impl || impl->fd < 0)
     return 0;
-  ssize_t n = ::write(impl->fd, buf, count);
-  return n < 0 ? 0 : (size_t)n;
+  const char *p = static_cast<const char *>(buf);
+  size_t done = 0;
+  while (done < count) {
+    const ssize_t n = ::write(impl->fd, p + done, count - done);
+    if (n < 0 && errno == EINTR)
+      continue;
+    if (n <= 0)
+      break;
+    done += static_cast<size_t>(n);
+  }
+  return done;
 }
 size_t HalFile::write(const uint8_t *buf, size_t count) {
   return write(static_cast<const void *>(buf), count);
@@ -311,11 +321,13 @@ bool HalFile::close() {
     closedir(impl->dir);
     impl->dir = nullptr;
   }
+  // Kindle: the real result (a delayed write error shows up here).
+  bool ok = true;
   if (impl->fd >= 0) {
-    ::close(impl->fd);
+    ok = ::close(impl->fd) == 0;
     impl->fd = -1;
   }
-  return true;
+  return ok;
 }
 HalFile HalFile::openNextFile() {
   if (!impl || !impl->dir)
@@ -498,11 +510,50 @@ bool HalStorage::readFileToString(const char *moduleName,
   }
   return true;
 }
+// Kindle: atomic. Settings and every store go through here; writing the
+// file in place (O_TRUNC, then the bytes) left it empty or cut short when
+// the storage filled up or the Kindle lost power mid-write. Now: a hidden
+// temp file beside it, every byte checked, fsync, close checked, then
+// rename over the old one (atomic on the Kindle's filesystems). On any
+// failure the old file stays and the temp file is removed.
 bool HalStorage::writeFile(const char *path, const String &content) {
-  HalFile f = open(path, O_WRONLY | O_CREAT | O_TRUNC);
-  if (!f)
+  const std::string full = resolveStoragePath(path);
+  if (full.empty())
     return false;
-  f.write(content.c_str(), content.length());
+  ensureParentDirectories(full);
+  const size_t slash = full.rfind('/');
+  std::string tmp = full.substr(0, slash + 1) + "." + full.substr(slash + 1) + ".tmpXXXXXX";
+  const int fd = mkstemp(&tmp[0]);
+  if (fd < 0) {
+    logStorageProblem("write failed", full, std::string(" (") + strerror(errno) + ")");
+    return false;
+  }
+  const char *data = content.c_str();
+  const size_t len = content.length();
+  size_t done = 0;
+  while (done < len) {
+    const ssize_t n = ::write(fd, data + done, len - done);
+    if (n < 0 && errno == EINTR)
+      continue;
+    if (n <= 0)
+      break;
+    done += static_cast<size_t>(n);
+  }
+  const int writeErrno = errno;
+  const bool synced = done == len && fsync(fd) == 0;
+  const bool closed = ::close(fd) == 0;
+  if (!synced || !closed || ::rename(tmp.c_str(), full.c_str()) != 0) {
+    const int err = done < len ? writeErrno : errno;
+    ::unlink(tmp.c_str());
+    logStorageProblem("write failed", full, std::string(" (") + strerror(err) + ")");
+    return false;
+  }
+  // The rename itself reaches the storage with the folder.
+  const int dirFd = ::open(full.substr(0, slash ? slash : 1).c_str(), O_RDONLY | O_DIRECTORY);
+  if (dirFd >= 0) {
+    fsync(dirFd);
+    ::close(dirFd);
+  }
   return true;
 }
 bool HalStorage::ensureDirectoryExists(const char *path) { return mkdir(path); }

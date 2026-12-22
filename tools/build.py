@@ -499,6 +499,14 @@ SOURCE_PATCHES = {
          "            LOG_ERR(\"ERS\", \"Failed to save progress before cache clear\");\n"
          "          }\n        }\n      }\n      onGoHome();\n      });\n      return;\n    }\n"),
     ],
+    # Progress saves: rename replaces the old file atomically on the
+    # Kindle's filesystems (POSIX), unlike SdFat's; removing it first left a
+    # window with no saved position at all.
+    "src/activities/reader/ProgressFile.h": [
+        ("  Storage.remove(finalPath.c_str());\n  if (!Storage.rename(tmpPath.c_str(), finalPath.c_str())) {",
+         "  // Kindle (tools/build.py): rename replaces it atomically; no remove first.\n"
+         "  if (!Storage.rename(tmpPath.c_str(), finalPath.c_str())) {"),
+    ],
     "src/main.cpp": [
         # Keep-awake holds (File transfer, Calibre, Wi-Fi selection, the
         # keyboard) count only while a touch or a server request came
