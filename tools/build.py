@@ -16,6 +16,7 @@ Usage:
 """
 
 import argparse
+import hashlib
 import concurrent.futures as futures
 import os
 import shlex
@@ -1371,7 +1372,9 @@ def main():
     for lib in libs:
         for src in lib.sources:
             rel = src.resolve()
-            obj = out / "obj" / lib.name / (str(abs(hash(str(rel))) % 10**8) + "_" + src.name + ".o")
+            # A stable name (hash() is randomised per run, so no object was ever reused).
+            key = hashlib.sha1(str(rel).encode()).hexdigest()[:12]
+            obj = out / "obj" / lib.name / (key + "_" + src.name + ".o")
             is_c = src.suffix == ".c"
             flags = (cflags if is_c else cxxflags) + lib.extra_flags
             cc = args.tc + ("cc" if is_c else "c++")
