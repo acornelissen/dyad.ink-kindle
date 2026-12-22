@@ -196,8 +196,13 @@ Dyadell's Home (dyad.ink's Open book home, 04994b31; `src/KindleDyadellHome.h`
 rules and files, tested in `kindle_dyadell_home_test`; glue and drawing in
 `KindleDyadellHome.cpp`): the theme's `drawRecentBookCover` and
 `homeCoverThumbHeight` overrides fill a tile as tall as the rows leave
-(`metrics()`), `fitTile` shrinks the cover, tightens gaps, then drops the
-page line, today's reading and the place on a short tile (PW2); the header
+(`metrics()`); its layout is design A, "Bookplate", of the design study
+(card with the progress line at the cover's foot, the last sentence as a
+pull quote, today's reading and a goal meter at the foot over a hairline
+the pet stands on, gaps on a 4 mm step; `footText`, `meterFilled`); the
+card's focus bar shows only with page keys; `fitTile` shrinks the cover,
+tightens gaps, then drops the page line, the foot and the quote on a short
+tile (PW2); the header
 on Home (no title, no Back) shows the time and the date. Today's reading
 comes from `PaceFollower::lastReadMs` (`kindleReaderPageShown`), the place
 from the `~EpubReaderActivity` patch (chapter, page, minutes left, the last
@@ -206,7 +211,7 @@ sentence of the page before via dyad.ink `LastLine`); files
 (dyad.ink `ReadingLog`, `PetStats`), `kindle-home-place.txt`, all read
 bounded and strictly (2 KB, absolute path, text tidied), never logged. The
 pet (dyad.ink `pet.c`, `PetSprites.h`, `HomePet.h` unchanged in
-`src/dyadink/`) stands on a ledge picked each visit (`CPK_TEST_PET_SEED`
+`src/dyadink/`, drawn at about 0.33 mm a cell) stands on the hairline at a spot picked each visit (`CPK_TEST_PET_SEED`
 fixes it for tests); a tap on it (HomeActivity patch, before the tile's)
 opens `KindlePetPickerActivity`, as Settings > Display > "Home pet" does;
 Reader > "Daily reading goal" (`IntervalSelectionActivity`, 0..120). Both

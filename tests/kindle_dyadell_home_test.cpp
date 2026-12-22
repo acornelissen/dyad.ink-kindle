@@ -124,12 +124,15 @@ static void place() {
 }
 
 static void sentences() {
-  CHECK(readingSentence(0, 20) == "Nothing read yet today.");
-  CHECK(readingSentence(1, 20) == "You have read a minute today. Nineteen more meets your goal." ||
-        readingSentence(1, 20) == "You have read a minute today. 19 more meets your goal.");
-  CHECK(readingSentence(15, 20) == "You have read 15 minutes today. Five more meets your goal.");
-  CHECK(readingSentence(25, 20) == "You have read 25 minutes today. That meets your goal.");
-  CHECK(readingSentence(25, 0) == "You have read 25 minutes today.");
+  CHECK(footText(0, 20) == "Goal: 20 minutes today");
+  CHECK(footText(1, 20) == "1 of 20 minutes today");
+  CHECK(footText(12, 20) == "12 of 20 minutes today");
+  CHECK(footText(20, 20) == "20 minutes today, goal met");
+  CHECK(footText(1, 1) == "1 minute today, goal met");
+  CHECK(footText(12, 0) == "12 minutes today");
+  CHECK(footText(0, 0) == "No reading yet today");
+  CHECK(meterFilled(0, 20, 20) == 0 && meterFilled(12, 20, 20) == 12 && meterFilled(19, 20, 20) == 19);
+  CHECK(meterFilled(25, 20, 20) == 20 && meterFilled(12, 0, 20) == 0 && meterFilled(5, 120, 20) == 0);
   std::tm t{};
   t.tm_year = 126;
   t.tm_mon = 11;

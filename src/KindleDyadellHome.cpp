@@ -29,6 +29,7 @@
 #include "KindleDyadellFonts.h"
 #include "KindleDyadellTheme.h"
 #include "KindleGeometry.h"
+#include "KindleInput.h"
 #include "KindleTouch.h"
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
@@ -108,44 +109,54 @@ int petFrameFor = 0;  // the pet petFrame was worked out for
 bool petShown = false;
 int petX = 0, petY = 0;  // the sprite's top left, last drawn
 
-// The card's cover: 40% of the tile, 20 to 50 mm, so a large panel fills its
-// tile rather than leaving a gap over the rows.
+// Design A, "Bookplate" (docs: the Dyadell Home design study): the card
+// (cover, and beside it what is being read and how far), where you stopped
+// as a pull quote, and at the foot of the tile today's reading with a goal
+// meter, over a hairline the pet stands on. Gaps on a 4 mm step.
+
+// The card's cover: 45% of the tile, 20 to 50 mm.
 int coverHeight() {
   const int tile = UITheme::getInstance().getMetrics().homeCoverTileHeight;
-  return std::clamp(tile * 2 / 5, std::max(60, mmToLogical(20.0f)), mmToLogical(50.0f));
+  return std::clamp(tile * 9 / 20, std::max(60, mmToLogical(20.0f)), mmToLogical(50.0f));
 }
 
 int titleFontId() { return kindleDyadellTitleFontId() != 0 ? kindleDyadellTitleFontId() : NOTOSANS_18_FONT_ID; }
 
+// The pet's cell: about 0.33 mm, so it stands about 6 mm tall.
+int petCell() { return std::max(2, mmToLogical(0.33f)); }
+int petWidth() { return PET_COLS * petCell(); }
+int petHeight() { return PET_ROWS * petCell(); }
+
 // What fits the tile; a small panel's tile is short. In order: the cover
-// shrinks (to three title lines), the gaps tighten, the page line under
-// where you stopped goes, today's reading goes, where you stopped goes.
-// Today's reading is counted as two lines whatever it says, so the cover's
-// size (and its thumbnail) does not change with it.
+// shrinks (to three title lines), the gaps go from 4 mm to 2 mm, the page
+// line under the quote goes, the foot goes, the quote goes.
 struct Fit {
   int coverH;
-  int readGap, cardGap, placeGap;
-  bool reading, place, where;
+  int step;  // the gap between blocks
+  bool quote, where, foot;
 };
+
+// The foot's row: its text, and room for the pet (on the hairline, 2 mm
+// under the row) whether one is chosen or not, so the cover keeps its size.
+int footHeight(const GfxRenderer& renderer) {
+  return std::max(renderer.getLineHeight(UI_10_FONT_ID), petHeight() - mmToLogical(2.0f));
+}
 
 Fit fitTile(const GfxRenderer& renderer, const int tileH) {
   const int lh10 = renderer.getLineHeight(UI_10_FONT_ID);
   const int minCover = renderer.getLineHeight(UI_12_FONT_ID) * 3;
-  const int labelLh = renderer.getLineHeight(kindleDyadellLabelFontId());
   const int titleLh = renderer.getLineHeight(titleFontId());
-  const int room = tileH - mmToLogical(2.0f);
+  const int big = mmToLogical(4.0f), small = mmToLogical(2.0f);
   const Fit tries[] = {
-      {0, mmToLogical(4.0f), mmToLogical(6.0f), mmToLogical(3.0f), true, true, true},
-      {0, mmToLogical(2.0f), mmToLogical(3.0f), mmToLogical(1.5f), true, true, true},
-      {0, mmToLogical(2.0f), mmToLogical(3.0f), mmToLogical(1.5f), true, true, false},
-      {0, mmToLogical(2.0f), mmToLogical(3.0f), mmToLogical(1.5f), false, true, false},
-      {0, mmToLogical(2.0f), mmToLogical(3.0f), mmToLogical(1.5f), false, false, false},
+      {0, big, true, true, true},    {0, small, true, true, true},   {0, small, true, false, true},
+      {0, small, true, false, false}, {0, small, false, false, false},
   };
   for (Fit f : tries) {
-    const int fixed = (f.reading ? 2 * lh10 + f.readGap : 0) + f.cardGap +
-                      (f.place ? labelLh + labelLh / 3 + f.placeGap + titleLh + (f.where ? lh10 + lh10 / 2 : 0) : 0);
-    if (fixed + minCover <= room) {
-      f.coverH = std::min(coverHeight(), room - fixed);
+    const int fixed = f.step                                                       // over the card
+                      + (f.quote ? f.step + titleLh + (f.where ? lh10 / 2 + lh10 : 0) : 0)
+                      + (f.foot ? f.step + footHeight(renderer) + small : small);  // the foot, its hairline
+    if (fixed + minCover <= tileH) {
+      f.coverH = std::min(coverHeight(), tileH - fixed);
       return f;
     }
   }
@@ -313,10 +324,10 @@ bool kindleDyadellHomePetRect(int& x, int& y, int& w, int& h) {
   if (!petShown || SETTINGS.uiTheme != CrossPointSettings::KINDLE_DYADELL) return false;
   // At least the touch target, centred on the sprite.
   const int minSize = kindle_touch::minTouchSize();
-  w = std::max<int>(home_pet::WIDTH, minSize);
-  h = std::max<int>(home_pet::HEIGHT, minSize);
-  x = petX + home_pet::WIDTH / 2 - w / 2;
-  y = petY + home_pet::HEIGHT / 2 - h / 2;
+  w = std::max(petWidth(), minSize);
+  h = std::max(petHeight(), minSize);
+  x = petX + petWidth() / 2 - w / 2;
+  y = petY + petHeight() / 2 - h / 2;
   return true;
 }
 
@@ -326,19 +337,35 @@ int kindleDyadellHomeCoverHeight(const GfxRenderer& renderer) {
 
 namespace {
 
-// The tracked capitals label with a rule after it, as a group heading.
-int drawLabel(const GfxRenderer& renderer, const int left, const int right, const int y, const char* text,
-              int& labelEnd) {
-  const int font = kindleDyadellLabelFontId();
+// Tracked capitals in the label face, as Dyadell's group labels.
+void drawCaps(const GfxRenderer& renderer, const int x, const int y, const char* text) {
   const std::string caps = dyadellCaps(text);
-  renderer.drawText(font, left, y, caps.c_str(), true, EpdFontFamily::REGULAR, BidiUtils::BidiBaseDir::AUTO,
-                    DYADELL_LABEL_TRACKING);
-  // Tracking adds at most DYADELL_LABEL_TRACKING a byte: an over-estimate.
-  labelEnd = left + renderer.getTextWidth(font, caps.c_str()) + DYADELL_LABEL_TRACKING * static_cast<int>(caps.size());
-  const int lh = renderer.getLineHeight(font);
-  const int ruleY = kindle_geometry::crispFloor(y + lh + lh / 3);
-  renderer.fillRect(left, ruleY, right - left, kindle_geometry::crispPx(1), true);
-  return ruleY;
+  renderer.drawText(kindleDyadellLabelFontId(), x, y, caps.c_str(), true, EpdFontFamily::REGULAR,
+                    BidiUtils::BidiBaseDir::AUTO, DYADELL_LABEL_TRACKING);
+}
+
+// The pet, `cell` logical pixels a cell, its feet on `feetY`.
+void drawPet(const GfxRenderer& renderer, const int x, const int feetY, const int cell, const int character,
+             const int frame, const bool flip) {
+  if (!pet_stats::isPet(character) || frame < 0 || frame >= PET_FRAMES) return;
+  const uint8_t* shape = pet_facing::sprite(character, frame, flip);
+  const uint8_t* ink = shape + PET_PLANE_BYTES;
+  const int top = feetY - PET_ROWS * cell;
+  for (int row = 0; row < PET_ROWS; ++row) {
+    for (int col = 0; col < PET_COLS; ++col) {
+      const int c = flip ? PET_COLS - 1 - col : col;
+      const int byte = row * PET_ROW_BYTES + c / 8;
+      const uint8_t bit = static_cast<uint8_t>(0x80 >> (c % 8));
+      if (!(shape[byte] & bit)) continue;
+      renderer.fillRect(x + col * cell, top + row * cell, cell, cell, (ink[byte] & bit) != 0);
+    }
+  }
+}
+
+// An opening quote at the start of `text` (“ ‘ " '), in bytes, else 0.
+size_t openingQuote(const std::string& text) {
+  if (text.compare(0, 3, "\xE2\x80\x9C") == 0 || text.compare(0, 3, "\xE2\x80\x98") == 0) return 3;
+  return !text.empty() && (text[0] == '"' || text[0] == '\'') ? 1 : 0;
 }
 
 }  // namespace
@@ -351,29 +378,54 @@ void kindleDyadellHomeDraw(GfxRenderer& renderer, const Rect rect, const std::ve
   const int bottom = rect.y + rect.height;
   const int lh10 = renderer.getLineHeight(UI_10_FONT_ID);
   const int lh12 = renderer.getLineHeight(UI_12_FONT_ID);
-  const int gap = mmToLogical(2.0f);
-  home_pet::Ledge ledges[3];
-  int ledgeCount = 0;
-
-  const Fit fit = fitTile(renderer, rect.height);
-  const auto readingLines = renderer.wrappedText(
-      UI_10_FONT_ID, dyadell_home::readingSentence(minutesToday(), prefs().goalMinutes).c_str(), width, 2);
+  const int labelFont = kindleDyadellLabelFontId();
+  const int labelLh = renderer.getLineHeight(labelFont);
   const int titleFont = titleFontId();
   const int titleLh = renderer.getLineHeight(titleFont);
+  const Fit fit = fitTile(renderer, rect.height);
   const int coverH = fit.coverH;
 
-  int y = rect.y + gap;
-  if (fit.reading) {
-    for (const auto& line : readingLines) {
-      renderer.drawText(UI_10_FONT_ID, left, y, line.c_str());
-      y += lh10;
+  // The foot: the hairline closing the tile, and over it today's reading.
+  const int hairY = bottom - 1;
+  renderer.fillRect(left, hairY, width, 1, true);
+  const int footTop = hairY - mmToLogical(2.0f) - footHeight(renderer);
+  int petLedgeLeft = left, petLedgeRight = right;
+  if (fit.foot) {
+    const int goal = prefs().goalMinutes;
+    const int minutes = minutesToday();
+    const std::string text = dyadell_home::footText(minutes, goal);
+    renderer.drawText(UI_10_FONT_ID, left, footTop, text.c_str());
+    const int textEnd = left + renderer.getTextWidth(UI_10_FONT_ID, text.c_str());
+    petLedgeLeft = textEnd + mmToLogical(3.0f);
+    if (goal > 0) {
+      // A meter of up to 20 segments, flush right: one filled per twentieth.
+      const int segW = std::max(6, mmToLogical(1.4f)), segGap = std::max(2, mmToLogical(0.4f));
+      const int segH = std::max(5, mmToLogical(1.0f));
+      const int room = right - textEnd - mmToLogical(6.0f) - petWidth();
+      const int count = std::min(20, (room + segGap) / (segW + segGap));
+      if (count >= 5) {
+        const int filled = dyadell_home::meterFilled(minutes, goal, count);
+        const int meterW = count * segW + (count - 1) * segGap;
+        const int mx = right - meterW;
+        const int my = footTop + (lh10 - segH) / 2 + lh10 / 10;
+        for (int i = 0; i < count; ++i) {
+          const int sx = mx + i * (segW + segGap);
+          if (i < filled) {
+            renderer.fillRect(sx, my, segW, segH, true);
+          } else {
+            renderer.drawRect(sx, my, segW, segH, 2, true);
+          }
+        }
+        petLedgeRight = mx - mmToLogical(3.0f);
+      }
     }
-    y += fit.readGap;
   }
 
+  int y = rect.y + fit.step;
   if (books.empty()) {
     for (const auto& line : renderer.wrappedText(
              UI_12_FONT_ID, "No book open yet. Library and Browse files find the books on this Kindle.", width, 4)) {
+      if (y + lh12 > footTop) break;
       renderer.drawText(UI_12_FONT_ID, left, y, line.c_str());
       y += lh12;
     }
@@ -382,7 +434,7 @@ void kindleDyadellHomeDraw(GfxRenderer& renderer, const Rect rect, const std::ve
     dyadell_home::Place place;
     const bool hasPlace = dyadell_home::parsePlace(readSmall(kPlacePath), place) && place.path == book.path;
 
-    // The book card: the cover, and beside it what it is and how far in.
+    // The card: the cover, and beside it what it is and how far in.
     int coverW = coverH * 2 / 3;
     bool drawn = false;
     if (!book.coverBmpPath.empty()) {
@@ -396,22 +448,49 @@ void kindleDyadellHomeDraw(GfxRenderer& renderer, const Rect rect, const std::ve
         file.close();
       }
     }
-    if (!drawn) BaseTheme::drawCoverPlaceholder(renderer, Rect{left, y, coverW, coverH});
+    if (!drawn && coverW >= mmToLogical(15.0f)) {
+      // No cover: a plain jacket with the title on it (a narrow one would
+      // break the words, so it stays plain).
+      const int pad = mmToLogical(2.0f);
+      int jy = y + pad;
+      for (const auto& line : renderer.wrappedText(UI_10_FONT_ID, book.title.c_str(), coverW - 2 * pad, 5,
+                                                   EpdFontFamily::BOLD)) {
+        if (jy + lh10 > y + coverH - pad) break;
+        renderer.drawText(UI_10_FONT_ID, left + pad, jy, line.c_str(), true, EpdFontFamily::BOLD);
+        jy += lh10;
+      }
+    }
     renderer.drawRect(left, y, coverW, coverH, true);
-    if (selectorIndex == 0) {  // focused by the keys: Dyadell's bar
+    if (selectorIndex == 0 && kindle_input::hasPageKeys()) {  // focused by the page keys: Dyadell's bar
       const int bar = kindle_geometry::crispPx(4);
       renderer.fillRect(left - bar - mmToLogical(1.5f), y, bar, coverH, true);
     }
 
     const int textX = left + coverW + mmToLogical(4.0f);
     const int textW = right - textX;
-    // Beside the cover, what fits above the progress line: the title (its
-    // first line always), the author, the chapter.
-    const int barH = kindle_geometry::crispPx(6);
-    const int textBottom = y + coverH - (progress >= 0 ? barH + lh10 + lh10 / 4 : 0);
+    // The progress line at the cover's foot: a thin track, the part read
+    // as a bar on it, and the percentage after it.
+    const int rowH = lh10;
+    const int rowY = y + coverH - rowH;
+    if (progress >= 0) {
+      const std::string pct = std::to_string(std::min(progress, 100)) + "%";
+      const int pctW = renderer.getTextWidth(UI_10_FONT_ID, pct.c_str(), EpdFontFamily::BOLD);
+      renderer.drawText(UI_10_FONT_ID, right - pctW, rowY, pct.c_str(), true, EpdFontFamily::BOLD);
+      const int trackW = textW - pctW - mmToLogical(3.0f);
+      const int mid = rowY + rowH / 2;
+      renderer.fillRect(textX, mid - 1, trackW, 2, true);
+      const int barH = std::max(6, mmToLogical(0.8f));
+      renderer.fillRect(textX, mid - barH / 2, std::max(barH / 2, trackW * std::clamp(progress, 0, 100) / 100), barH,
+                        true);
+    }
+    const int textBottom = (progress >= 0 ? rowY - mmToLogical(2.0f) : y + coverH);
     int ty = y;
+    if (ty + labelLh <= textBottom) {
+      drawCaps(renderer, textX, ty, "Now reading");
+      ty += labelLh + labelLh / 2;
+    }
     for (const auto& line : renderer.wrappedText(UI_12_FONT_ID, book.title.c_str(), textW, 2, EpdFontFamily::BOLD)) {
-      if (ty > y && ty + lh12 > textBottom) break;
+      if (ty + lh12 > textBottom) break;
       renderer.drawText(UI_12_FONT_ID, textX, ty, line.c_str(), true, EpdFontFamily::BOLD);
       ty += lh12;
     }
@@ -419,77 +498,74 @@ void kindleDyadellHomeDraw(GfxRenderer& renderer, const Rect rect, const std::ve
       renderer.drawText(UI_10_FONT_ID, textX, ty, renderer.truncatedText(UI_10_FONT_ID, book.author.c_str(), textW).c_str());
       ty += lh10;
     }
-    if (hasPlace && !place.chapter.empty()) {
-      ty += lh10 / 3;
-      for (const auto& line : renderer.wrappedText(UI_10_FONT_ID, place.chapter.c_str(), textW, 2)) {
-        if (ty + lh10 > textBottom) break;
-        renderer.drawText(UI_10_FONT_ID, textX, ty, line.c_str());
-        ty += lh10;
+    // The chapter at the bottom of the column, over the progress line;
+    // when there is no sentence to quote, the quote shows the chapter instead.
+    const bool isLine = hasPlace && !place.line.empty();
+    if (hasPlace && !place.chapter.empty() && (isLine || !fit.quote)) {
+      auto lines = renderer.wrappedText(UI_10_FONT_ID, place.chapter.c_str(), textW, 2);
+      while (!lines.empty() && textBottom - static_cast<int>(lines.size()) * lh10 < ty + lh10 / 2) lines.pop_back();
+      int cy = textBottom - static_cast<int>(lines.size()) * lh10;
+      for (const auto& line : lines) {
+        renderer.drawText(UI_10_FONT_ID, textX, cy, line.c_str());
+        cy += lh10;
       }
     }
-    if (progress >= 0) {
-      // "34%" over a bar along the cover's foot.
-      const int barY = kindle_geometry::crispFloor(y + coverH - barH);
-      const std::string pct = std::to_string(std::min(progress, 100)) + "%";
-      renderer.drawText(UI_10_FONT_ID, textX, barY - lh10 - lh10 / 4, pct.c_str(), true, EpdFontFamily::BOLD);
-      renderer.drawRect(textX, barY, textW, barH, true);
-      renderer.fillRect(textX, barY, textW * std::clamp(progress, 0, 100) / 100, barH, true);
-    }
-    y += coverH + fit.cardGap;
+    y += coverH;
 
-    if (fit.place) {
-      // Where you stopped: the last sentence before the place, set large.
-      int labelEnd = left;
-      const int ruleY = drawLabel(renderer, left, right, y, "Where you stopped", labelEnd);
-      ledges[ledgeCount++] = home_pet::Ledge{ruleY, labelEnd + mmToLogical(3.0f), right};
-      y = ruleY + fit.placeGap;
+    if (fit.quote) {
+      // Where you stopped, as a pull quote: the last sentence before the
+      // place, large, its opening quote hung in the margin.
+      y += fit.step;
       const std::string where = hasPlace && fit.where ? dyadell_home::placeSentence(place) : std::string();
       const int whereH = where.empty() ? 0 : lh10 / 2 + lh10;
-      const int maxLines = std::clamp((bottom - y - whereH) / std::max(1, titleLh), 1, 6);
-      std::string big = hasPlace && !place.line.empty()      ? place.line
-                        : hasPlace && !place.chapter.empty() ? place.chapter
-                                                             : book.title;
+      const int limit = (fit.foot ? footTop - fit.step : hairY - mmToLogical(2.0f)) - whereH;
+      const int maxLines = std::clamp((limit - y) / std::max(1, titleLh), 1, 4);
+      std::string big = isLine ? place.line : hasPlace && !place.chapter.empty() ? place.chapter : book.title;
+      std::string mark;
+      if (isLine) {
+        const size_t q = openingQuote(big);
+        mark = q ? big.substr(0, q) : std::string("\xE2\x80\x9C");  // “
+        big.erase(0, q);
+      }
       big = last_line::fitTail(big, static_cast<size_t>(maxLines), [&](const std::string& text) {
         return renderer.wrappedText(titleFont, text.c_str(), width, maxLines + 1).size();
       });
-      for (const auto& line : renderer.wrappedText(titleFont, big.c_str(), width, maxLines)) {
+      const auto lines = renderer.wrappedText(titleFont, big.c_str(), width, maxLines);
+      // Centred in the space between the card and the foot.
+      const int blockH = static_cast<int>(lines.size()) * titleLh + whereH;
+      y += std::max(0, (limit + whereH - y - blockH) / 2);
+      if (!mark.empty()) {
+        const int markW = renderer.getTextWidth(titleFont, mark.c_str());
+        renderer.drawText(titleFont, std::max(0, left - markW - 2), y, mark.c_str());
+      }
+      for (const auto& line : lines) {
         renderer.drawText(titleFont, left, y, line.c_str());
         y += titleLh;
       }
       if (!where.empty()) {
         y += lh10 / 2;
-        for (const auto& line : renderer.wrappedText(UI_10_FONT_ID, where.c_str(), width, 2)) {
-          if (y + lh10 > bottom) break;
-          renderer.drawText(UI_10_FONT_ID, left, y, line.c_str());
-          y += lh10;
-        }
+        renderer.drawText(UI_10_FONT_ID, left, y, renderer.truncatedText(UI_10_FONT_ID, where.c_str(), width).c_str());
+        y += lh10;
       }
     }
   }
 
-  // Under the last row, when the screen has room for the pet there.
-  const auto& m = UITheme::getInstance().getMetrics();
-  const int rowsBottom = bottom + m.homeMenuTopOffset + 5 * (m.menuRowHeight + m.menuSpacing);
-  const int floor = renderer.getScreenHeight() - mmToLogical(3.0f);
-  if (floor - home_pet::HEIGHT - mmToLogical(2.0f) >= rowsBottom) {
-    ledges[ledgeCount++] = home_pet::Ledge{floor, left, right};
-  }
-  // And at the foot of the tile, when the text left room above it.
-  if (bottom - home_pet::HEIGHT - mmToLogical(2.0f) >= y) ledges[ledgeCount++] = home_pet::Ledge{bottom, left, right};
-
+  // The pet stands on the hairline, clear of the foot's text and meter.
   petShown = false;
   const int pet = prefs().pet;
-  if (pet) {
-    const auto spot = home_pet::pick(ledges, ledgeCount, petSeed);
+  if (pet && fit.foot) {
+    // home_pet::pick places a sprite home_pet::WIDTH wide; this one is wider.
+    home_pet::Ledge ledge{hairY, petLedgeLeft, petLedgeRight - (petWidth() - home_pet::WIDTH)};
+    const auto spot = home_pet::pick(&ledge, 1, petSeed);
     if (spot.found) {
       if (petFrameFor != pet) {  // a visit, or a new pet chosen from its picker
         petFrame = home_pet::frameNow(pet);
         petFrameFor = pet;
       }
-      home_pet::draw(renderer, spot, pet, petFrame);
+      drawPet(renderer, spot.x, hairY, petCell(), pet, petFrame, spot.flip);
       petShown = true;
       petX = spot.x;
-      petY = spot.y - home_pet::HEIGHT;
+      petY = hairY - petHeight();
     }
   }
 }

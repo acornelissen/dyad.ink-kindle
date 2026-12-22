@@ -273,29 +273,29 @@ inline std::string dateSentence(const std::tm& t) {
   return std::string(kDays[t.tm_wday]) + " " + std::to_string(t.tm_mday) + " " + kMonths[t.tm_mon] + ".";
 }
 
-// "Five", "Twelve": a small count spelled at the start of a sentence.
-inline std::string spelled(const int n) {
-  static const char* const kWords[] = {"One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"};
-  return n >= 1 && n <= 10 ? kWords[n - 1] : std::to_string(n);
-}
-
 // "45 min" or "1 h 5 min".
 inline std::string duration(const int minutes) {
   if (minutes >= 60) return std::to_string(minutes / 60) + " h " + std::to_string(minutes % 60) + " min";
   return std::to_string(minutes < 1 ? 1 : minutes) + " min";
 }
 
-// Today's reading against the goal (dyad.ink's wording).
-inline std::string readingSentence(const int minutesToday, const int goalMinutes) {
-  std::string out;
-  if (minutesToday <= 0) return "Nothing read yet today.";
-  out = minutesToday == 1 ? "You have read a minute today."
-                          : "You have read " + std::to_string(minutesToday) + " minutes today.";
-  if (goalMinutes > 0) {
-    out += minutesToday >= goalMinutes ? " That meets your goal."
-                                       : " " + spelled(goalMinutes - minutesToday) + " more meets your goal.";
-  }
-  return out;
+// Today's reading for the foot of Home, short: "Goal: 20 minutes today",
+// "12 of 20 minutes today", "25 minutes today, goal met"; with no goal
+// "12 minutes today" or "No reading yet today".
+inline std::string footText(const int minutesToday, const int goalMinutes) {
+  const auto minutes = [](const int n) { return n == 1 ? std::string("1 minute") : std::to_string(n) + " minutes"; };
+  if (goalMinutes <= 0) return minutesToday > 0 ? minutes(minutesToday) + " today" : "No reading yet today";
+  if (minutesToday <= 0) return "Goal: " + minutes(goalMinutes) + " today";
+  if (minutesToday >= goalMinutes) return minutes(minutesToday) + " today, goal met";
+  return std::to_string(minutesToday) + " of " + minutes(goalMinutes) + " today";
+}
+
+// How many of `segments` the goal meter fills: whole segments read, all of
+// them once the goal is met; none without a goal.
+inline int meterFilled(const int minutesToday, const int goalMinutes, const int segments) {
+  if (goalMinutes <= 0 || minutesToday <= 0 || segments <= 0) return 0;
+  if (minutesToday >= goalMinutes) return segments;
+  return static_cast<int>(static_cast<long long>(minutesToday) * segments / goalMinutes);
 }
 
 // "Page 3 of 12 in this chapter, 8 min left." or without the time; empty

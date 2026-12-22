@@ -407,13 +407,14 @@ line under them. On the PW3 (or any zoom under 138%) the text is one size
 larger, so it prints at least as large as on the Xteink X4 that dyad.ink
 was drawn for (`docs/dyadell-type-audit.md`).
 Dyadell's **Home** (from dyad.ink) shows the time and date in its header,
-how long you have read today against your goal (Settings → Reader → **Daily
-reading goal**, 20 min unless changed, 0 turns it off), the book you were
-reading (cover, title, author, chapter, progress), and **Where you
-stopped**: the last sentence before your place, large, and the page and
-time left in the chapter. Tap the card to carry on reading. A **Home pet**
-(Howard the duck, Bernard the cat or Benny the bookworm; Settings → Display
-→ Home pet, or tap the pet) stands somewhere new each visit, its mood
+the book you are reading (cover, title, author, chapter, progress), where
+you stopped (the last sentence before your place, as a quote, with the page
+and time left in the chapter) and, at the foot, how long you have read
+today with a meter towards your goal (Settings → Reader → **Daily reading
+goal**, 20 min unless changed, 0 turns it off). Tap the card to carry on
+reading. A **Home pet** (Howard the duck, Bernard the cat or Benny the
+bookworm; Settings → Display → Home pet, or tap the pet) stands on the line
+under the foot, somewhere new each visit, its mood
 following your reading; its picker shows the pet's card. Home's rows are as
 in every theme. These are kept in three small files in `.crosspoint/`
 (`kindle-home*.txt`) on the Kindle.
