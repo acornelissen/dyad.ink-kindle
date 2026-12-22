@@ -63,7 +63,23 @@ F=../crosspoint-reader; g++ -std=c++17 -O1 -Idyadink/src -I$F/src -I$F/src/util 
 g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o /tmp/kst2 && /tmp/kst2
 sh tests/dyadink/run.sh ../crosspoint-reader
 dash tests/launcher_conf_test.sh
+node --test tests/installer/core.test.mjs
+python3 tools/site.py --zip build/crosspoint-kindle-v$(cat VERSION).zip --out build/site
 ```
+
+Web installer (`installer/`, plain HTML/CSS/ES modules, no build step):
+`core.js` holds everything that touches data (manifest rules, drive checks,
+download, SHA-256 check, write, read-back), tested in Node against a fake
+File System Access drive; `app.js` is the page. It needs Chrome or Edge on a
+computer (`showDirectoryPicker`); other browsers get the zip steps. It only
+creates or overwrites `documents/CrossPoint Reader.sh` (written last),
+`extensions/crosspoint/...` and `fonts/<family>/<file>`, never deletes, and
+only in a folder with `documents/` and `system/`. `tools/site.py` builds the
+site from a release zip (files/, manifest.json, the zip; same path rules);
+`.github/workflows/pages.yml` publishes it, called by `build.yml` after a
+release only while the repository variable `PAGES_ENABLED` is `true`.
+`tests/installer/e2e.py` runs the page in Chromium with OPFS as the drive
+(local only). CSP: self only, no inline script or style.
 
 Fuzzing (Linux clang, e.g. Docker `silkeh/clang:19`; `tests/fuzz/README.md`):
 `tests/fuzz/build.sh ../crosspoint-reader ../deps/ArduinoJson /tmp/fz && tests/fuzz/run.sh /tmp/fz /tmp/fuzz-work 1200 3`

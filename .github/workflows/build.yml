@@ -122,6 +122,11 @@ jobs:
         run: |
           FIRMWARE="$WORK/crosspoint-reader" DEPS="$WORK/deps" FONTS="$WORK/fonts-src" tools/package.sh
 
+      - name: Web installer (unit tests, site from the zip)
+        run: |
+          node --test tests/installer/core.test.mjs
+          python3 tools/site.py --zip build/crosspoint-kindle-v*.zip --out build/site
+
       - uses: actions/upload-artifact@v4
         with:
           name: crosspoint-kindle-${{ github.sha }}
@@ -161,3 +166,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "$GITHUB_REF_NAME" --notes-file notes.md
+
+  # The web installer on GitHub Pages, with this release's files. Off until
+  # the repository variable PAGES_ENABLED is "true" (Pages must be set to
+  # deploy from GitHub Actions).
+  pages:
+    if: startsWith(github.ref, 'refs/tags/v') && vars.PAGES_ENABLED == 'true'
+    needs: release
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      tag: ${{ github.ref_name }}

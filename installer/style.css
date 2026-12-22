@@ -1,0 +1,219 @@
+/* CrossPoint for Kindle installer. E-ink: cool paper, true black ink, one
+   red for errors. Buttons are black bars with white text, as CrossPoint's
+   selection is, and invert on press like its tap flash. */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("fonts/Archivo-Latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --paper: #e6e7e3;
+  --lit: #f7f7f5;
+  --ink: #000;
+  --soft: #4d4e4a;
+  --rule: #a9aaa5;
+  --alert: #9e1c14;
+  --step: 1.5rem;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html { font-size: 106.25%; } /* 17px body */
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Archivo", system-ui, sans-serif;
+  font-weight: 400;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+.skip {
+  position: absolute; left: 1rem; top: -3rem;
+  background: var(--ink); color: var(--lit); padding: 0.5rem 0.9rem; text-decoration: none;
+}
+.skip:focus { top: 1rem; }
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(16rem, 23rem) minmax(0, 36rem);
+  gap: clamp(2rem, 6vw, 6rem);
+  justify-content: center;
+  padding: clamp(2rem, 6vw, 5rem) clamp(1.25rem, 4vw, 3rem) 4rem;
+}
+
+/* ---- the Kindle ------------------------------------------------------- */
+
+.device-col { position: relative; }
+.device {
+  position: sticky; top: 3rem;
+  background: var(--ink);
+  border-radius: 1.6rem 1.6rem 2.4rem 2.4rem;
+  padding: 1.5rem 1.15rem 3.6rem;
+}
+.screen {
+  position: relative; overflow: hidden;
+  aspect-ratio: 1072 / 1448;
+  background: var(--lit);
+  border-radius: 0.2rem;
+  padding: 0.9rem 0.85rem;
+  font-size: 0.72rem;
+}
+.screen-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-weight: 700; font-size: 0.95rem;
+  border-bottom: 2px solid var(--ink); padding-bottom: 0.4rem; margin-bottom: 0.3rem;
+}
+.screen-batt {
+  width: 1.4rem; height: 0.65rem; border: 1.5px solid var(--ink); border-radius: 2px;
+  background: linear-gradient(90deg, var(--ink) 70%, transparent 70%) content-box; padding: 1.5px;
+}
+.shelf { list-style: none; margin: 0; padding: 0; }
+.shelf li {
+  display: grid; grid-template-columns: 2.1rem 1fr; gap: 0.7rem; align-items: center;
+  padding: 0.5rem 0; border-bottom: 1px solid var(--rule);
+}
+.shelf b { display: block; font-weight: 600; font-size: 0.82rem; }
+.shelf i { font-style: normal; color: var(--soft); }
+.shelf-cover { height: 2.9rem; border: 1px solid var(--ink); }
+.c1 { background: repeating-linear-gradient(45deg, var(--ink) 0 1px, transparent 1px 5px); }
+.c2 { background: radial-gradient(circle at 50% 45%, var(--ink) 0 28%, transparent 30%); }
+.c3 { background: linear-gradient(var(--lit) 55%, var(--ink) 55% 62%, var(--lit) 62%); }
+.c4 { background: repeating-linear-gradient(0deg, var(--ink) 0 2px, transparent 2px 6px); }
+.shelf-new { display: none !important; }
+.shelf-art { display: block; width: 100%; height: 2.9rem; object-fit: cover; border: 1px solid var(--ink); }
+.installed .shelf-new {
+  display: grid !important;
+  background: var(--ink); color: var(--lit);
+  margin: 0 -0.85rem; padding: 0.5rem 0.85rem;
+}
+.installed .shelf-new i { color: var(--lit); }
+
+/* An e-ink full refresh: black, then white, then the new page. */
+.screen-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.screen-flash.go { animation: refresh 620ms steps(1, end); }
+@keyframes refresh {
+  0% { opacity: 1; background: var(--ink); }
+  42% { opacity: 1; background: var(--lit); }
+  70% { opacity: 0; }
+}
+
+/* ---- content ---------------------------------------------------------- */
+
+.intro h1 {
+  font-size: clamp(2.3rem, 4.6vw, 3.4rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  margin: 0 0 1.1rem;
+  max-width: 13ch;
+}
+.lede { font-size: 1.18rem; line-height: 1.45; margin: 0 0 0.6rem; max-width: 34em; }
+.version { color: var(--soft); margin: 0 0 2.5rem; font-variant-numeric: tabular-nums; }
+.version[data-kind="error"] { color: var(--alert); }
+
+.steps { list-style: none; margin: 0; padding: 0; }
+.step {
+  border-top: 2px solid var(--ink);
+  padding: 1.2rem 0 2.2rem;
+  transition: opacity 200ms;
+}
+.step[data-locked] { opacity: 0.42; }
+.step h2 {
+  display: flex; align-items: baseline; gap: 0.8rem;
+  font-size: 1.45rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2;
+  margin: 0 0 0.9rem;
+}
+.num {
+  flex: none;
+  display: inline-grid; place-items: center;
+  width: 2rem; height: 2rem; align-self: center;
+  background: var(--ink); color: var(--lit);
+  font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.step p { margin: 0 0 1rem; max-width: 36em; }
+
+.field { margin: 0 0 1.2rem; }
+.field label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+select {
+  font: inherit; color: var(--ink);
+  width: 100%; max-width: 24rem; min-height: 3rem;
+  padding: 0.55rem 2.4rem 0.55rem 0.8rem;
+  border: 2px solid var(--ink); border-radius: 0;
+  background-color: var(--lit);
+  background-repeat: no-repeat;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(-45deg, transparent 50%, var(--ink) 50%);
+  background-position: right 1.15rem center, right 0.8rem center;
+  background-size: 0.36rem 0.36rem;
+}
+.note { color: var(--soft); font-size: 0.94rem; margin: 0.45rem 0 0; }
+.note[data-kind="problem"] { color: var(--alert); }
+
+.check {
+  display: flex; gap: 0.7rem; align-items: center;
+  min-height: 3rem; font-weight: 600; cursor: pointer;
+}
+.check input {
+  appearance: none; flex: none; margin: 0;
+  width: 1.5rem; height: 1.5rem; border: 2px solid var(--ink); background: var(--lit);
+  display: grid; place-items: center; cursor: pointer;
+}
+.check input::after {
+  content: ""; width: 0.75rem; height: 0.4rem;
+  border: solid var(--lit); border-width: 0 0 3px 3px;
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+.check input:checked { background: var(--ink); }
+.check span { font-weight: 400; color: var(--soft); }
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 3.2rem; padding: 0.6rem 1.5rem;
+  font: inherit; font-weight: 700; font-size: 1.05rem;
+  background: var(--ink); color: var(--lit);
+  border: 2px solid var(--ink); border-radius: 0;
+  text-decoration: none; cursor: pointer;
+}
+.button:hover { text-decoration: none; box-shadow: inset 0 -4px 0 var(--soft); }
+.button:active { background: var(--lit); color: var(--ink); box-shadow: none; } /* the tap flash */
+.button-quiet { background: transparent; color: var(--ink); }
+.button-quiet:active { background: var(--ink); color: var(--lit); }
+.button:disabled, input:disabled { cursor: not-allowed; }
+.button:disabled { background: var(--rule); border-color: var(--rule); color: var(--lit); box-shadow: none; }
+
+.status { font-variant-numeric: tabular-nums; min-height: 1.5em; }
+.status[data-kind="error"], .error { color: var(--alert); font-weight: 600; }
+.status[data-kind="ok"] { font-weight: 600; }
+.unsupported { border-left: 4px solid var(--alert); padding-left: 0.9rem; font-weight: 600; }
+.step[data-locked] .unsupported { opacity: 1; }
+
+.progress { margin: 0.3rem 0 0; }
+.bar { height: 0.9rem; border: 2px solid var(--ink); background: var(--lit); margin-bottom: 0.5rem; }
+.bar-fill { height: 100%; width: 0; background: var(--ink); transition: width 150ms linear; }
+
+.foot { border-top: 2px solid var(--ink); padding-top: 1.2rem; margin-top: 1rem; }
+.foot h2 { font-size: 1.1rem; font-weight: 700; margin: 0 0 0.6rem; }
+.foot p { max-width: 36em; margin: 0 0 1rem; }
+.fine { color: var(--soft); font-size: 0.88rem; }
+
+/* ---- small screens: the installer needs a computer, the device gets small */
+@media (max-width: 52rem) {
+  .page { grid-template-columns: minmax(0, 36rem); }
+  .device-col { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

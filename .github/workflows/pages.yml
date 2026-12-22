@@ -1,0 +1,67 @@
+# Publish the web installer (installer/) to GitHub Pages with the files of a
+# release: tools/site.py unpacks the release zip under files/ and writes
+# manifest.json. build.yml calls this after publishing a release; run it by
+# hand to republish (tag empty = the latest release).
+name: pages
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (empty = latest)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the release zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir dist
+          if [ -n "$TAG" ]; then
+            gh release download "$TAG" --pattern 'crosspoint-kindle-v*.zip' --dir dist
+          else
+            gh release download --pattern 'crosspoint-kindle-v*.zip' --dir dist
+          fi
+          ls -l dist
+
+      - name: Unit tests for the installer
+        run: node --test tests/installer/core.test.mjs
+
+      - name: Build the site
+        run: python3 tools/site.py --zip dist/crosspoint-kindle-v*.zip --out site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

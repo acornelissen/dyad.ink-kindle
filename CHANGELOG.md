@@ -7,6 +7,9 @@
   for Windows, Linux and Mac (Terminal `ditto`: Finder would replace
   `documents` and delete the books). It needs the jailbreak and the
   Universal Hotfix; KUAL and KOReader are not needed.
+- A web installer page (Chrome or Edge on a computer): pick the Kindle
+  drive and it copies CrossPoint on, checking every file, and points to the
+  jailbreak guide first. Published with each release once Pages is on.
 - The probe scriptlet moved from the zip's `extras/` into
   `extensions/crosspoint/extras/`, so the zip adds nothing else to the drive.
 

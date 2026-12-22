@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Install CrossPoint on your Kindle</title>
+<meta name="description" content="Put CrossPoint Reader on a jailbroken Kindle over USB, from your browser.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Archivo-Latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#steps">Skip to the steps</a>
+
+<div class="page">
+  <aside class="device-col" aria-hidden="true">
+    <div class="device">
+      <div class="screen" id="screen">
+        <div class="screen-head"><span>Library</span><span class="screen-batt"></span></div>
+        <ul class="shelf">
+          <li class="shelf-new" id="shelf-new"><img class="shelf-art" src="reader.png" alt="" width="60" height="90"><span><b>CrossPoint Reader</b><i>Tap to open</i></span></li>
+          <li><span class="shelf-cover c1"></span><span><b>Middlemarch</b><i>George Eliot</i></span></li>
+          <li><span class="shelf-cover c2"></span><span><b>The Time Machine</b><i>H. G. Wells</i></span></li>
+          <li><span class="shelf-cover c3"></span><span><b>Persuasion</b><i>Jane Austen</i></span></li>
+          <li><span class="shelf-cover c4"></span><span><b>Moby-Dick</b><i>Herman Melville</i></span></li>
+        </ul>
+        <div class="screen-flash" id="screen-flash"></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="intro">
+      <h1>Install CrossPoint on&nbsp;your&nbsp;Kindle</h1>
+      <p class="lede">CrossPoint Reader is a reading app for jailbroken Kindles. This page copies it onto yours over a USB cable. Your books stay where they are.</p>
+      <p class="version" id="version">Loading the latest version…</p>
+    </header>
+
+    <ol class="steps" id="steps">
+      <li class="step" id="step-ready">
+        <h2><span class="num">1</span>Get your Kindle ready</h2>
+        <div class="field">
+          <label for="model">Which Kindle do you have?</label>
+          <select id="model">
+            <option value="">Choose your model</option>
+          </select>
+          <p class="note" id="model-note" aria-live="polite"></p>
+        </div>
+        <p>CrossPoint runs on a <strong>jailbroken</strong> Kindle with the <strong>Universal Hotfix</strong>. The guide at kindlemodding.org does both and picks the right method for your firmware, which you find on the Kindle under Settings, Device Options, Device Info.</p>
+        <p><a class="button button-quiet" href="https://kindlemodding.org/jailbreaking/" target="_blank" rel="noopener noreferrer">Open the jailbreak guide</a></p>
+        <label class="check"><input type="checkbox" id="ready"> My Kindle is jailbroken and has the hotfix</label>
+      </li>
+
+      <li class="step" id="step-connect" data-locked>
+        <h2><span class="num">2</span>Connect the Kindle</h2>
+        <p>Plug the Kindle into this computer with a USB cable. It shows up as a drive, usually named Kindle. Then choose that drive: the whole drive, not a folder inside it.</p>
+        <div class="unsupported" id="unsupported" hidden>
+          <p>This browser can’t copy files to a Kindle. Open this page in Chrome or Edge on a computer, or install by hand with the zip below.</p>
+        </div>
+        <p><button type="button" class="button" id="pick">Choose the Kindle drive</button></p>
+        <p class="status" id="drive-status" role="status" aria-live="polite"></p>
+      </li>
+
+      <li class="step" id="step-install" data-locked>
+        <h2><span class="num">3</span>Install</h2>
+        <label class="check"><input type="checkbox" id="fonts" checked> Add six reading fonts <span id="fonts-size"></span></label>
+        <p><button type="button" class="button" id="install">Install CrossPoint</button></p>
+        <div class="progress" id="progress" hidden>
+          <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+          <p class="status" id="install-status" role="status" aria-live="polite"></p>
+        </div>
+        <p class="error" id="install-error" role="alert" hidden></p>
+      </li>
+
+      <li class="step" id="step-done" data-locked>
+        <h2><span class="num">4</span>Start CrossPoint</h2>
+        <p>Eject the Kindle, unplug it, and tap <strong>CrossPoint Reader</strong> in the Library. To go back to the Kindle’s own reader, choose Home, Power, Exit to Kindle.</p>
+        <p class="note">No CrossPoint Reader in the Library? The Universal Hotfix is missing: install it from the <a href="https://kindlemodding.org/jailbreaking/" target="_blank" rel="noopener noreferrer">jailbreak guide</a>.</p>
+      </li>
+    </ol>
+
+    <footer class="foot">
+      <h2>Install by hand</h2>
+      <p>Download the <a id="zip-link" href="#">release zip</a>, extract it, and merge its three folders, documents, extensions and fonts, onto the Kindle drive. On a Mac, don’t drag them in Finder: it replaces a folder of the same name and would delete your books.</p>
+      <p class="fine">CrossPoint for Kindle is an unofficial port of <a href="https://github.com/crosspoint-reader/crosspoint-reader" target="_blank" rel="noopener noreferrer">CrossPoint Reader</a>, not made or endorsed by Amazon. Jailbreaking can void a warranty; you do it at your own risk. This page writes only CrossPoint’s own files and never deletes anything.</p>
+    </footer>
+  </main>
+</div>
+</body>
+</html>
