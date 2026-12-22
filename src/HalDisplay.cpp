@@ -11,6 +11,7 @@
 #include <GfxRenderer.h>
 #include "KindleScreen.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdlib>
@@ -486,6 +487,28 @@ void HalDisplay::copyGrayscaleMsbBuffers(const uint8_t *msbBuffer) {
   copyPlane(grayscalePreviewState.msbPlane, msbBuffer,
             grayscalePreviewState.msbValid);
 }
+void HalDisplay::kindleShowBwBandFrom(int fromY, RefreshMode mode) {
+  const uint8_t *fb = getFrameBuffer();
+  if (!fb)
+    return;
+  // GfxRenderer Portrait: logical (x, y) is buffer (y, height - 1 - x), so
+  // logical rows y >= fromY are buffer columns x >= fromY.
+  const int width = kindle_geometry::get().width;
+  const int height = kindle_geometry::get().height;
+  fromY = std::max(0, std::min(fromY, width));
+  {
+    const std::lock_guard<std::mutex> lock(pixelBufMutex);
+    const bool invert = display.isInverted();
+    for (int y = 0; y < height; y++) {
+      for (int x = fromY; x < width; x++) {
+        pixelBuf[y * width + x] = (getBit(fb, x, y) != invert) ? 255 : 0;
+      }
+    }
+  }
+  pendingPresent.store(false);
+  presentToPanel(waveformFor(mode));
+}
+
 void HalDisplay::cleanupGrayscaleBuffers(const uint8_t *bwBuffer) {
   if (bwBuffer && basePending) {
     // The gray pass never came (e.g. no memory for it): show the B/W page.

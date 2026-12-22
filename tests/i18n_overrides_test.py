@@ -24,7 +24,32 @@ def fails(overrides, needle):
     raise AssertionError("expected a failure containing %r" % needle)
 
 
+def add_fails(additions, needle):
+    try:
+        o.add(ENGLISH, additions)
+    except ValueError as e:
+        assert needle in str(e), str(e)
+        return
+    raise AssertionError("expected a failure containing %r" % needle)
+
+
+def check_additions():
+    out = o.add(ENGLISH, 'STR_KINDLE_BOOK_INFO: "Book info"\n')
+    assert out.endswith('STR_KINDLE_BOOK_INFO: "Book info"\n'), out
+    assert 'STR_BROWSE_FILES: "Browse Files"' in out
+    assert o.add(ENGLISH, "# none\n") == ENGLISH
+    add_fails('STR_BOOK_INFO: "x"\n', "must start with STR_KINDLE_")
+    add_fails('STR_KINDLE_A: "x"\nSTR_KINDLE_A: "y"\n', "duplicate key")
+    clash = ENGLISH + 'STR_KINDLE_X: "upstream"\n'
+    try:
+        o.add(clash, 'STR_KINDLE_X: "x"\n')
+        raise AssertionError("expected a clash failure")
+    except ValueError as e:
+        assert "now in english.yaml" in str(e)
+
+
 def main():
+    check_additions()
     out = o.apply(ENGLISH, '# comment\n\nSTR_BROWSE_FILES: "Browse files"\nSTR_PAGES: "Page %d of %d"\n')
     assert 'STR_BROWSE_FILES: "Browse files"' in out
     assert 'STR_PAGES: "Page %d of %d"' in out

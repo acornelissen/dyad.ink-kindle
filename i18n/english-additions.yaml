@@ -1,0 +1,9 @@
+# New English strings for the Kindle build (tools/build.py appends them to
+# english.yaml in the build mirror; other languages show the English text).
+# Format as english-overrides.yaml. Each key must start with STR_KINDLE_; the
+# build stops if english.yaml gains a key of the same name.
+
+# Display > Sleep screen values the port adds (src/KindleSleepScreen.cpp)
+STR_KINDLE_SLEEP_BOOK_INFO: "Book info"
+STR_KINDLE_SLEEP_HIGHLIGHT: "Highlight"
+STR_KINDLE_SLEEP_ROTATE: "Rotate"

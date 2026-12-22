@@ -56,6 +56,7 @@ g++ -std=c++17 -Isrc tests/kindle_reader_menu_test.cpp -o /tmp/krm && /tmp/krm
 g++ -std=c++17 -Isrc tests/kindle_awake_test.cpp -o /tmp/kaw && /tmp/kaw
 g++ -std=c++17 -Isrc tests/kindle_reader_extras_test.cpp -o /tmp/kre && /tmp/kre
 g++ -std=c++17 -Isrc tests/kindle_get_books_test.cpp -o /tmp/kgb && /tmp/kgb
+g++ -std=c++17 -Isrc tests/kindle_sleep_screen_test.cpp -o /tmp/ksl && /tmp/ksl
 F=../crosspoint-reader; g++ -std=c++17 -O1 -Idyadink/src -I$F/src -I$F/src/util -I$F/lib/Epub -I$F/lib/Utf8 tests/kindle_note_test.cpp dyadink/src/dyadink/NoteText.cpp $F/src/util/HtmlToPlainText.cpp $F/lib/Epub/Epub/htmlEntities.cpp -o /tmp/kno && /tmp/kno
 g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o /tmp/kst2 && /tmp/kst2
 sh tests/dyadink/run.sh ../crosspoint-reader
@@ -145,7 +146,19 @@ the mirror by `MIRROR_ADDS`): a tapped footnote link, the only footnote and
 the picker's choice show the note over the page; "Go to note" is the old
 jump; any other link or an unfound note jumps. The chapter is untrusted:
 NoteText scans at most 2 MB, keeps a 16 KB window and returns at most 1200
-characters (`tests/kindle_note_test.cpp`, hostile inputs); Search in Go to
+characters (`tests/kindle_note_test.cpp`, hostile inputs); sleep screen
+layouts (`src/KindleSleepScreen.h` rules, tested; drawing in
+`KindleSleepScreen.cpp`): Sleep screen gains Book info, Highlight and Rotate
+(values 9..11 after upstream's in `CrossPointSettings.h`, labels from
+`i18n/english-additions.yaml`: port keys `STR_KINDLE_*`, appended to the
+English file, the build stops if english.yaml gains one), `SleepActivity`
+`onEnter` split into `kindleEnterFirmware` (upstream's body) and
+`kindleDrawIfFoundFooter` (`/if_found.txt`, first 1 KB, 3 lines, drawn only;
+shown with `HalDisplay::kindleShowBwBandFrom` so a gray cover keeps its
+grays; not on Quick Resume), a cover screen with no cover draws a jacket
+(dyad.ink `JacketPattern.h`, `CoverFrame.h`, `Mix.h` unchanged in
+`src/dyadink/`), Rotate's last layout in `/.crosspoint/kindle-sleep.txt`;
+Search in Go to
 (`src/KindleBookSearchActivity.cpp`, adapted from dyad.ink: one list, help in
 each row's second line, a touch stops a scan; the chapter text is untrusted,
 see the bounds in its header comment); chapter-edge page turns

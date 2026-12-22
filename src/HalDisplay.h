@@ -122,6 +122,12 @@ public:
   void copyGrayscaleLsbBuffers(const uint8_t *lsbBuffer);
   void copyGrayscaleMsbBuffers(const uint8_t *msbBuffer);
   void cleanupGrayscaleBuffers(const uint8_t *bwBuffer);
+  // Kindle: shows the framebuffer's B/W pixels for logical rows y >= fromY
+  // (Portrait orientation) and keeps the rest of the frame on screen, grays
+  // included. For a band drawn over a finished sleep screen
+  // (src/KindleSleepScreen.cpp): a full displayBuffer would turn a gray
+  // cover into B/W.
+  void kindleShowBwBandFrom(int fromY, RefreshMode mode);
 
   void displayGrayBuffer(bool turnOffScreen = false,
                          const unsigned char *lut = nullptr,

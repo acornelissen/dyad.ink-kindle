@@ -8,6 +8,11 @@ An override must name a key that english.yaml has, and must keep the
 printf specifiers of the string it replaces (same ones, same order), so a
 new upstream release cannot turn an override into a crash or a stale key
 silently.
+
+New keys the port needs (labels for values it adds to a firmware setting)
+come from i18n/english-additions.yaml: each must start with STR_KINDLE_ and
+be absent from english.yaml. They are appended to the English file; other
+languages get the English text (gen_i18n.py fills missing keys).
 """
 import re
 
@@ -59,3 +64,24 @@ def apply(english_text, overrides_text, overrides_name="english-overrides.yaml")
             line = '%s: "%s"' % (m.group(1), overrides[m.group(1)])
         lines.append(line)
     return "\n".join(lines)
+
+
+ADDITION_PREFIX = "STR_KINDLE_"
+
+
+def add(english_text, additions_text, additions_name="english-additions.yaml"):
+    """Return english_text with the port's own keys appended, or raise ValueError."""
+    additions = parse(additions_text, additions_name)
+    english = {m.group(1) for m in map(LINE_RE.match, english_text.splitlines()) if m}
+    errors = []
+    for key in additions:
+        if not key.startswith(ADDITION_PREFIX):
+            errors.append("%s: %s must start with %s" % (additions_name, key, ADDITION_PREFIX))
+        elif key in english:
+            errors.append("%s: %s is now in english.yaml: drop it here" % (additions_name, key))
+    if errors:
+        raise ValueError("\n".join(errors))
+    if not additions:
+        return english_text
+    lines = ['%s: "%s"' % (key, value) for key, value in additions.items()]
+    return english_text.rstrip("\n") + "\n\n" + "\n".join(lines) + "\n"  # no comments: gen_i18n refuses them

@@ -44,7 +44,7 @@ or run on a device.
 
 Defaults taken without a separate question (change them if wrong):
 Maintenance access sits in Connectivity; the framework has no Wi-Fi row;
-the sleep-content setting sits in Display next to Sleep screen; the six
+the sleep layouts are values of Display > Sleep screen (decided in step 11; no separate setting); the six
 Settings sections keep upstream's names and order.
 
 ## Target tree
@@ -92,7 +92,7 @@ opens the web server directly.
 - System: Language, Keyboard layouts, Clock, About. Restart, Restart
   Kindle, Maintenance and both update rows leave. "Sync clock now" hidden.
 - Display: as today, under headings (Light, Sleep, Pages, Appearance).
-  Gains the sleep-content setting. Cover Grid leaves UI theme.
+  Sleep screen gains Book info, Highlight and Rotate. Cover Grid leaves UI theme.
 - Reader: as today, minus Clear reading cache. Manage fonts hidden when the
   network is off.
 - Controls: "Two-finger tap" (was Home button gestures), Power button
@@ -143,7 +143,7 @@ Each step ships alone and updates README and CLAUDE.md for what it moves.
 | 8 | Settings headings, refile, Controls cleanup, chevrons, path trail, help lines | M | Part 1 done: refile (Library gains Show hidden files, Show file extensions, Clear reading cache), Display headings (`kindle_rows::displayGroup`, tested), Page buttons only with page keys (`kindle_input::hasPageKeys()`), "›" on action rows, no Sync clock now. Left: path trail and help lines (with step 12's breadcrumb header), Page turn long press under Taps and gestures where there are no keys (needs a touch long-press meaning), the sleep-content setting in Display |
 | 9 | Footnote popup | L | Done: sheet over the page with "Go to note" and "Close" (`src/KindleReaderNote.cpp`); dyad.ink `NoteText` copied unchanged, its 27 tests in `tests/dyadink/run.sh`; hostile-chapter test `tests/kindle_note_test.cpp` (decoys, unclosed quotes, deep nesting, endless notes, past 2 MB: buffer and text stay bounded). Only one note per sheet; dyad.ink's next/previous between notes on a page not ported |
 | 10 | Time left in chapter and chapter edge mark | M | Done: time left after the chapter page count once the pace is known (no setting); edge mark a Customise status bar row, off by default; both in `/.crosspoint/kindle-reader.txt` (`src/KindleReaderExtras.*`) |
-| 11 | Sleep screen layouts: book info, highlight, if-found footer, jacket, rotation | M | One hook in `SleepActivity::onEnter`; port-owned file |
+| 11 | Sleep screen layouts: book info, highlight, if-found footer, jacket, rotation | M | Done: three Sleep screen values (Book info, Highlight, Rotate: cover, Book info, highlight in turn), If found footer on every fresh sleep screen, jacket for a book with no cover (`src/KindleSleepScreen.*`, rules tested). Port-owned English keys now possible (`i18n/english-additions.yaml`). Not ported: dyad.ink's Last line, Literary clock, Word, colophon and finish forecast layouts |
 | 12 | Dyadell theme | L | See below. After step 2 (overrides file adds the theme name) and step 8 (headings) |
 
 ### Step 12: Dyadell theme

@@ -871,6 +871,54 @@ SOURCE_PATCHES = {
     "src/CrossPointSettings.h": [
         ("static constexpr uint8_t SCREEN_MARGIN_MAX = 40;",
          "static constexpr uint8_t SCREEN_MARGIN_MAX = 250;  // Kindle: 40 upstream (tools/build.py)"),
+        # Sleep screen layouts (plan step 11, src/KindleSleepScreen.cpp): three
+        # values after upstream's, so a saved number keeps its meaning.
+        ("    COVER_TRANSPARENT = 8,\n    SLEEP_SCREEN_MODE_COUNT\n",
+         "    COVER_TRANSPARENT = 8,\n"
+         "    KINDLE_SLEEP_BOOK_INFO = 9,   // Kindle: src/KindleSleepScreen.cpp\n"
+         "    KINDLE_SLEEP_HIGHLIGHT = 10,  // Kindle\n"
+         "    KINDLE_SLEEP_ROTATE = 11,     // Kindle\n"
+         "    SLEEP_SCREEN_MODE_COUNT\n"),
+    ],
+    # Sleep screen layouts: the labels of the port's three values
+    # (i18n/english-additions.yaml).
+    "src/SettingsList.cpp": [
+        ("    values[CrossPointSettings::COVER_TRANSPARENT] = StrId::STR_COVER_TRANSPARENT;\n",
+         "    values[CrossPointSettings::COVER_TRANSPARENT] = StrId::STR_COVER_TRANSPARENT;\n"
+         "    values[CrossPointSettings::KINDLE_SLEEP_BOOK_INFO] = StrId::STR_KINDLE_SLEEP_BOOK_INFO;  // Kindle\n"
+         "    values[CrossPointSettings::KINDLE_SLEEP_HIGHLIGHT] = StrId::STR_KINDLE_SLEEP_HIGHLIGHT;  // Kindle\n"
+         "    values[CrossPointSettings::KINDLE_SLEEP_ROTATE] = StrId::STR_KINDLE_SLEEP_ROTATE;        // Kindle\n"),
+    ],
+    # Sleep screen layouts (plan step 11; src/KindleSleepScreen.cpp): the
+    # firmware's screen is drawn by kindleEnterFirmware (upstream's onEnter
+    # body), then the If found footer over any fresh screen; Book info,
+    # Highlight and Rotate draw in kindleRenderLayout; a cover screen with no
+    # cover draws the jacket.
+    "src/activities/boot_sleep/SleepActivity.h": [
+        ("  void renderBlankSleepScreen() const;\n",
+         "  void renderBlankSleepScreen() const;\n"
+         "  // Kindle: src/KindleSleepScreen.cpp\n"
+         "  void kindleEnterFirmware();\n"
+         "  void kindleRenderLayout() const;\n"
+         "  void kindleRenderNoCover() const;\n"
+         "  void kindleDrawIfFoundFooter() const;\n"),
+    ],
+    "src/activities/boot_sleep/SleepActivity.cpp": [
+        ("void SleepActivity::onEnter() {\n  Activity::onEnter();\n\n",
+         "void SleepActivity::onEnter() {\n  Activity::onEnter();\n"
+         "  kindleEnterFirmware();      // Kindle: upstream's onEnter\n"
+         "  kindleDrawIfFoundFooter();  // Kindle: src/KindleSleepScreen.cpp\n"
+         "}\n\n"
+         "void SleepActivity::kindleEnterFirmware() {\n"),
+        ("    default:\n      return renderDefaultSleepScreen();\n  }\n}\n\nbool SleepActivity::renderCustomSleepBmp",
+         "    case CrossPointSettings::SLEEP_SCREEN_MODE::KINDLE_SLEEP_BOOK_INFO:  // Kindle\n"
+         "    case CrossPointSettings::SLEEP_SCREEN_MODE::KINDLE_SLEEP_HIGHLIGHT:\n"
+         "    case CrossPointSettings::SLEEP_SCREEN_MODE::KINDLE_SLEEP_ROTATE:\n"
+         "      return kindleRenderLayout();\n"
+         "    default:\n      return renderDefaultSleepScreen();\n  }\n}\n\nbool SleepActivity::renderCustomSleepBmp"),
+        ("    default:\n      renderNoCoverSleepScreen = &SleepActivity::renderDefaultSleepScreen;\n",
+         "    default:  // Kindle: a book with no cover sleeps on its jacket\n"
+         "      renderNoCoverSleepScreen = &SleepActivity::kindleRenderNoCover;\n"),
     ],
     # Bare system: a catalogue fetch or download that curl refused (TLS not
     # trusted, no CA certificates, too large, not http/https) says why on
@@ -1294,10 +1342,19 @@ def kindle_i18n(fw, work):
     try:
         text = i18n_overrides.apply((src / "english.yaml").read_text(encoding="utf-8"),
                                     overrides.read_text(encoding="utf-8"), "i18n/english-overrides.yaml")
+        additions = (HERE / "i18n/english-additions.yaml").read_text(encoding="utf-8")
+        text = i18n_overrides.add(text, additions, "i18n/english-additions.yaml")
     except ValueError as e:
         sys.exit("i18n overrides:\n%s" % e)
     (trans / "english.yaml").write_text(text, encoding="utf-8")
-    subprocess.check_call([sys.executable, "scripts/gen_i18n.py", str(trans), str(gen), "--strip-unused"],
+    # --strip-unused looks for each key in the sources; the port's keys are
+    # used in SOURCE_PATCHES text and port files, so name them in one file.
+    keep = work / "keep"
+    keep.mkdir()
+    (keep / "kindle_keys.h").write_text(
+        "".join("// %s\n" % k for k in i18n_overrides.parse(additions, "english-additions.yaml")))
+    subprocess.check_call([sys.executable, "scripts/gen_i18n.py", str(trans), str(gen), "--strip-unused",
+                           "--src-dirs", "src", "lib", str(keep)],
                           cwd=fw, stdout=subprocess.DEVNULL)
     return {"lib/I18n/" + f.name: f.read_text(encoding="utf-8") for f in sorted(gen.iterdir()) if f.is_file()}
 

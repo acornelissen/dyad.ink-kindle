@@ -395,7 +395,15 @@ sections are sorted for a Kindle: System holds Language, Keyboard layouts,
 Clock and About; Display is grouped under Light, Sleep, Pages and
 Appearance; Library also has Show hidden files, Show file extensions and
 Clear reading cache; Controls shows Page buttons only on a Kindle with
-page-turn keys. Rows that open another screen end in "›". For bigger
+page-turn keys. Rows that open another screen end in "›".
+**Display → Sleep screen** has three more choices: **Book info** (the open
+book's title, author, chapter and how far you are), **Highlight** (one of
+the book's saved highlights; Book info when it has none) and **Rotate**
+(cover, Book info and a highlight in turn, one per sleep). A book with no
+cover sleeps on a patterned jacket with its title. Put your contact details
+in `if_found.txt` at the top of the Kindle's storage and every sleep screen
+shows its first three lines at the bottom under "If found, please
+contact:". For bigger
 text and menus overall, use `CPK_ZOOM` below. Settings for the Kindle side are in
 `extensions/crosspoint/crosspoint.conf`. Each one is explained in the file.
 Remove the `#` to turn one on.
