@@ -321,7 +321,9 @@ restarts the Kindle.
 In CrossPoint choose **File Transfer → Join a Network → Kindle Wi-Fi**. It may
 take a few seconds while the Kindle rejoins your network. Then open the
 address it shows in a browser on the same network. Leaving File Transfer
-turns Wi-Fi off again.
+turns Wi-Fi off again. Use that address or `crosspoint.local`: changes
+(upload, rename, delete) sent to any other name, or from another site's
+page, are refused.
 
 **Hidden folders:** the Library and Browse Files skip these top-level
 folders: `audible`, `fonts`, `screenshots`, `system`, `voice` (Kindle) and
@@ -580,12 +582,14 @@ To release by hand instead: build, run `tools/package.sh`, and attach
   ```
 
 - **File transfer unit tests** (bare system: the `serve` window, the
-  request rules, the servers over loopback):
+  request rules, the servers over loopback; then the framework's
+  cross-site guard over loopback):
 
   ```sh
   g++ -std=c++17 -Isrc tests/kindle_serve_test.cpp -o /tmp/kse && /tmp/kse
   g++ -std=c++17 -Isrc tests/kindle_serve_rules_test.cpp -o /tmp/ksr && /tmp/ksr
   g++ -std=c++17 -pthread -Itests/serve_stub -Isrc tests/kindle_serve_server_test.cpp src/WebServer.cpp src/WebSocketsServer.cpp src/NetworkClient.cpp -o /tmp/kss && /tmp/kss
+  g++ -std=c++17 -pthread -Itests/serve_stub -Isrc tests/kindle_serve_framework_test.cpp src/WebServer.cpp src/WebSocketsServer.cpp src/NetworkClient.cpp -o /tmp/ksf && /tmp/ksf
   ```
 
 - **Wi-Fi link unit test** (bare system: the helper's `up`, `down` and

@@ -92,6 +92,16 @@ void checkHead(const std::string& text) {
     h.headers.emplace_back(ls[i].substr(0, colon), ls[i].substr(colon + 1));
   }
   h.queued = ls.size() % (r::kMaxQueued + 2);
+  // The framework guard: a state change it allows names one Host and at
+  // most one Origin, an http:// one.
+  if (r::checkFrameworkHead(h).ok() && !r::readMethod(h.method)) {
+    int hosts = 0, origins = 0;
+    r::header(h, "host", &hosts);
+    const std::string* origin = r::header(h, "origin", &origins);
+    if (hosts != 1 || origins > 1 || (origin && origin->compare(0, 7, "http://") != 0))
+      fuzz::fail("framework guard allowed a foreign request", text);
+  }
+  r::checkFrameworkWsHandshake(h);
   r::Route route = r::Route::None;
   size_t length = 0;
   const r::Verdict v = r::checkHead(h, route, length);

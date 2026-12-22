@@ -519,6 +519,85 @@ inline Verdict checkWsHandshake(const Head& h) {
   return Verdict{};
 }
 
+// --- framework: the cross-site guard -------------------------------------------------
+//
+// With Amazon's software running the servers listen on every address (Wi-Fi,
+// USBNetwork) and their own address is not known, so only this guard applies
+// there. A state-changing request and every WebSocket upgrade must name this
+// Kindle: Host an IPv4 address, crosspoint.local or localhost (any other
+// name is a DNS-rebinding page, 421), and an Origin, when sent, "http://" and
+// the same host (403); Sec-Fetch-Site cross-site is refused. Clients that
+// send no Origin (curl, scripts, Calibre) keep working. Reads pass as
+// before, but responses no longer allow cross-origin reads (WebServer.cpp).
+
+namespace detail {
+
+inline bool ipv4(const std::string& s) {
+  int parts = 0;
+  size_t i = 0;
+  while (true) {
+    size_t digits = 0;
+    int value = 0;
+    while (i < s.size() && s[i] >= '0' && s[i] <= '9' && digits < 4) {
+      value = value * 10 + (s[i] - '0');
+      ++i;
+      ++digits;
+    }
+    if (digits == 0 || digits > 3 || value > 255) return false;
+    ++parts;
+    if (i == s.size()) return parts == 4;
+    if (s[i] != '.' || parts == 4) return false;
+    ++i;
+  }
+}
+
+// "host[:port]" -> the host, lower case, a trailing dot dropped; false if the
+// port is malformed or the host is not one this Kindle answers to.
+inline bool frameworkHost(const std::string& value, std::string& host) {
+  host = value;
+  const size_t colon = host.rfind(':');
+  if (colon != std::string::npos) {
+    const std::string p = host.substr(colon + 1);
+    if (p.empty() || p.size() > 5 || p.find_first_not_of("0123456789") != std::string::npos) return false;
+    host.resize(colon);
+  }
+  if (!host.empty() && host.back() == '.') host.pop_back();
+  for (char& c : host) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return ipv4(host) || host == kHostName || host == "localhost";
+}
+
+inline Verdict frameworkOrigin(const Head& h, bool checkFetchSite) {
+  int hosts = 0, origins = 0;
+  const std::string* host = header(h, "host", &hosts);
+  const std::string* origin = header(h, "origin", &origins);
+  std::string hostName;
+  if (hosts != 1 || !frameworkHost(*host, hostName)) return refuse(421, "Misdirected Request");
+  if (origins > 1) return refuse(403, "Cross-origin request refused");
+  if (origin) {
+    const std::string scheme = "http://";
+    std::string originName;
+    if (origin->compare(0, scheme.size(), scheme) != 0 || origin->find('/', scheme.size()) != std::string::npos ||
+        !frameworkHost(origin->substr(scheme.size()), originName) || originName != hostName)
+      return refuse(403, "Cross-origin request refused");
+  }
+  if (checkFetchSite) {
+    const std::string* site = header(h, "sec-fetch-site");
+    if (site && iequals(*site, "cross-site")) return refuse(403, "Cross-origin request refused");
+  }
+  return Verdict{};
+}
+
+}  // namespace detail
+
+inline Verdict checkFrameworkHead(const Head& h) {
+  if (readMethod(h.method)) return Verdict{};
+  return detail::frameworkOrigin(h, true);
+}
+
+// The WebSocket's Host carries its own port and the page's Origin the HTTP
+// port, so only the host names are compared.
+inline Verdict checkFrameworkWsHandshake(const Head& h) { return detail::frameworkOrigin(h, false); }
+
 // A text frame as the firmware reads it: "START:<name>:<size>:<path>"
 // (CrossPointWebServer::onWebSocketEvent). Other text passes (the firmware
 // ignores it). Refused: a bad name or path, a size over the upload cap,

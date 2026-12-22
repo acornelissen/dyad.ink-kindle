@@ -235,6 +235,61 @@ int main() {
   expect(String("99999999999").toInt() > 0 && String("+10").toInt() == 10 && String("x").toInt() == 0,
          "String::toInt reads like Arduino's (no exception)");
 
+  // --- framework: the cross-site guard --------------------------------------------------------------
+  {
+    auto fw = [](const std::string& method, std::vector<std::pair<std::string, std::string>> hs) {
+      r::Head h;
+      h.method = method;
+      h.headers = std::move(hs);
+      return r::checkFrameworkHead(h).status;
+    };
+    expect(fw("GET", {{"host", "evil.example"}, {"origin", "http://evil.example"}}) == 0,
+           "framework: a read passes whatever its Host and Origin");
+    expect(fw("POST", {{"host", "192.168.1.23"}}) == 0, "framework: POST with no Origin (curl, scripts)");
+    expect(fw("POST", {{"host", "192.168.1.23"}, {"origin", "http://192.168.1.23"}}) == 0,
+           "framework: POST from the page");
+    expect(fw("POST", {{"host", "192.168.15.244:8080"}, {"origin", "http://192.168.15.244:8080"}}) == 0,
+           "framework: POST from the page on another port (USBNetwork)");
+    expect(fw("POST", {{"host", "CrossPoint.Local."}, {"origin", "http://crosspoint.local"}}) == 0,
+           "framework: crosspoint.local, case and trailing dot ignored");
+    expect(fw("POST", {{"host", "localhost:8080"}, {"origin", "http://localhost:8080"}}) == 0,
+           "framework: localhost (an SSH tunnel)");
+    expect(fw("POST", {{"host", "192.168.1.23"}, {"origin", "http://evil.example"}}) == 403,
+           "framework: POST from a foreign page: 403");
+    expect(fw("POST", {{"host", "192.168.1.23"}, {"origin", "http://192.168.1.99"}}) == 403,
+           "framework: POST from another address: 403");
+    expect(fw("POST", {{"host", "192.168.1.23"}, {"origin", "null"}}) == 403,
+           "framework: Origin null (sandboxed frame): 403");
+    expect(fw("POST", {{"host", "192.168.1.23"}, {"origin", "https://192.168.1.23"}}) == 403,
+           "framework: an https Origin: 403");
+    expect(fw("POST", {{"host", "192.168.1.23"}, {"origin", "http://192.168.1.23"}, {"origin", "http://evil.example"}}) ==
+               403,
+           "framework: two Origin headers: 403");
+    expect(fw("POST", {{"host", "evil.example"}}) == 421, "framework: POST to a foreign name (DNS rebinding): 421");
+    expect(fw("POST", {{"host", "evil.example"}, {"origin", "http://evil.example"}}) == 421,
+           "framework: rebinding page with a matching Origin: 421");
+    expect(fw("POST", {}) == 421, "framework: POST with no Host: 421");
+    expect(fw("POST", {{"host", "192.168.1.23"}, {"host", "192.168.1.24"}}) == 421, "framework: two Host headers: 421");
+    expect(fw("POST", {{"host", "192.168.1.256"}}) == 421, "framework: not an address: 421");
+    expect(fw("POST", {{"host", "1.2.3"}}) == 421, "framework: three parts: 421");
+    expect(fw("POST", {{"host", "192.168.1.23:"}}) == 421, "framework: empty port: 421");
+    expect(fw("DELETE", {{"host", "192.168.1.23"}, {"sec-fetch-site", "cross-site"}}) == 403,
+           "framework: Sec-Fetch-Site cross-site: 403");
+    expect(fw("PUT", {{"host", "192.168.1.23"}, {"sec-fetch-site", "same-origin"}}) == 0,
+           "framework: Sec-Fetch-Site same-origin passes");
+
+    r::Head w;
+    w.method = "GET";
+    w.headers = {{"host", "192.168.1.23:81"}};
+    expect(r::checkFrameworkWsHandshake(w).ok(), "framework: WebSocket with no Origin (Calibre)");
+    w.headers.emplace_back("origin", "http://192.168.1.23");
+    expect(r::checkFrameworkWsHandshake(w).ok(), "framework: WebSocket from the page (port 80)");
+    w.headers.back().second = "http://evil.example";
+    expect(r::checkFrameworkWsHandshake(w).status == 403, "framework: WebSocket from a foreign page: 403");
+    w.headers = {{"host", "evil.example:81"}};
+    expect(r::checkFrameworkWsHandshake(w).status == 421, "framework: WebSocket to a foreign name: 421");
+  }
+
   if (failures) {
     std::printf("FAILED (%d)\n", failures);
     return 1;

@@ -479,6 +479,21 @@ void WebSocketsServer::serveClient(int client) {
       return;
     }
     kindle_serve::noteRequest();
+  } else {
+    // Kindle, framework: the cross-site guard (KindleServeRules.h).
+    const kindle_serve_rules::Verdict verdict =
+        kindle_serve_rules::checkFrameworkWsHandshake(head);
+    if (!verdict.ok()) {
+      LOG_ERR("WS", "[kindle] connection refused (%d %s)", verdict.status,
+              verdict.reason.c_str());
+      std::ostringstream refused;
+      refused << "HTTP/1.1 " << verdict.status << " "
+              << (verdict.status == 421 ? "Misdirected Request" : "Forbidden")
+              << "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+      sendAll(client, refused.str().data(), refused.str().size());
+      ::close(client);
+      return;
+    }
   }
 
   const auto keyIt = headers.find("sec-websocket-key");

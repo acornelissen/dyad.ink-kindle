@@ -327,6 +327,7 @@ bool readRequest(int client, PendingRequest &request) {
   requestLineStream >> request.method >> request.target;
 
   std::string line;
+  kindle_serve_rules::Head head;
   while (std::getline(headerStream, line)) {
     if (!line.empty() && line.back() == '\r')
       line.pop_back();
@@ -335,6 +336,20 @@ bool readRequest(int client, PendingRequest &request) {
       continue;
     request.headers[lower(line.substr(0, colon))] =
         trim(line.substr(colon + 1));
+    head.headers.emplace_back(lower(line.substr(0, colon)),
+                              trim(line.substr(colon + 1)));
+  }
+
+  // Kindle, framework: the cross-site guard (KindleServeRules.h), before
+  // any body byte is read.
+  head.method = request.method;
+  const kindle_serve_rules::Verdict verdict =
+      kindle_serve_rules::checkFrameworkHead(head);
+  if (!verdict.ok()) {
+    LOG_ERR("WEB", "[kindle] request refused (%d %s)", verdict.status,
+            verdict.reason.c_str());
+    sendSimpleResponse(client, verdict.status, verdict.reason.c_str());
+    return false;
   }
 
   auto lengthIt = request.headers.find("content-length");
@@ -611,9 +626,8 @@ struct WebServer::Impl {
     }
     out << "Content-Type: " << (contentType ? contentType : "text/plain")
         << "\r\n";
-    // Kindle, bare system: no cross-origin reads (KindleServeRules.h).
-    if (!bare)
-      out << "Access-Control-Allow-Origin: *\r\n";
+    // Kindle: no Access-Control-Allow-Origin, so no other site's page can
+    // read the replies (the file list names books). KindleServeRules.h.
     for (const auto &header : pendingHeaders) {
       out << header.first.c_str() << ": " << header.second.c_str() << "\r\n";
     }

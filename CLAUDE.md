@@ -47,6 +47,7 @@ g++ -std=c++17 -Isrc tests/kindle_link_test.cpp -o /tmp/klk && /tmp/klk
 g++ -std=c++17 -Isrc tests/kindle_serve_test.cpp -o /tmp/kse && /tmp/kse
 g++ -std=c++17 -Isrc tests/kindle_serve_rules_test.cpp -o /tmp/ksr && /tmp/ksr
 g++ -std=c++17 -pthread -Itests/serve_stub -Isrc tests/kindle_serve_server_test.cpp src/WebServer.cpp src/WebSocketsServer.cpp src/NetworkClient.cpp -o /tmp/kss && /tmp/kss
+g++ -std=c++17 -pthread -Itests/serve_stub -Isrc tests/kindle_serve_framework_test.cpp src/WebServer.cpp src/WebSocketsServer.cpp src/NetworkClient.cpp -o /tmp/ksf && /tmp/ksf
 g++ -std=c++17 -Isrc tests/kindle_kosync_test.cpp -o /tmp/kko && /tmp/kko
 python3 tests/i18n_overrides_test.py
 g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o /tmp/kop && /tmp/kop
@@ -545,6 +546,15 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
 - Web server (`src/WebServer.cpp`, from the simulator): multipart text
   fields are arguments on every route; the web page sends rename, mkdir and
   move as FormData. Multipart parts are offsets into the body (no copy).
+  No reply carries `Access-Control-Allow-Origin` (the file list names
+  books). Framework cross-site guard (`checkFrameworkHead`,
+  `checkFrameworkWsHandshake` in `KindleServeRules.h`; the address is
+  unknown there, all interfaces): a non-GET request and every WebSocket
+  upgrade need Host = an IPv4 address, `crosspoint.local` or `localhost`
+  (else 421, DNS rebinding) and an Origin, if sent, `http://` with the same
+  host (else 403); `Sec-Fetch-Site: cross-site` 403. No Origin (curl,
+  Calibre) passes. Tests: `kindle_serve_rules_test`,
+  `kindle_serve_framework_test` (loopback).
 - File transfer on a bare system (`src/KindleServe.h/.cpp`, rules in
   `src/KindleServeRules.h`): open only while File transfer or Calibre is
   on screen. Order: link up (the screen's Wi-Fi step), servers bind to the

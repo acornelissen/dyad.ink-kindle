@@ -69,6 +69,7 @@ jobs:
           g++ -std=c++17 -Isrc tests/kindle_serve_test.cpp -o kse && ./kse
           g++ -std=c++17 -Isrc tests/kindle_serve_rules_test.cpp -o ksr && ./ksr
           g++ -std=c++17 -pthread -Itests/serve_stub -Isrc tests/kindle_serve_server_test.cpp src/WebServer.cpp src/WebSocketsServer.cpp src/NetworkClient.cpp -o kss && ./kss
+          g++ -std=c++17 -pthread -Itests/serve_stub -Isrc tests/kindle_serve_framework_test.cpp src/WebServer.cpp src/WebSocketsServer.cpp src/NetworkClient.cpp -o ksf && ./ksf
           g++ -std=c++17 -Isrc tests/kindle_kosync_test.cpp -o kko && ./kko
           python3 tests/i18n_overrides_test.py
           g++ -std=c++17 -Isrc tests/kindle_opds_test.cpp -o kop && ./kop
