@@ -109,7 +109,30 @@ SOURCE_PATCHES = {
         ('#include "components/UITheme.h"\n',
          '#include "components/UITheme.h"\n#include "KindleTouch.h"  // Kindle\n'),
     ],
+    # Tap flash (src/KindleScreen.h flash): a release on a control shows it
+    # inverted, quickly, before its action runs (the user's choice: a flash
+    # on release, no touch-down highlight).
+    "src/components/UiAppHost.cpp": [
+        ('  result.routed = true;\n  result.event = route(result.snap);\n',
+         '  result.routed = true;\n'
+         '  if (result.snap.touchReleased && result.snap.touchX >= 0 && !result.snap.longPress) {  // Kindle\n'
+         '    fui::Rect hit{};\n'
+         '    if (app.kindleTapTarget(result.snap.touchX, result.snap.touchY, hit))\n'
+         '      kindleTouchFlash(hit.x, hit.y, hit.width, hit.height, 0);\n'
+         '  }\n'
+         '  result.event = route(result.snap);\n'),
+        ('#include "UiAppHost.h"\n',
+         '#include "UiAppHost.h"\n\nvoid kindleTouchFlash(int x, int y, int w, int h, int outline);  // Kindle: HalDisplay.cpp\n'),
+    ],
     "src/components/OptionPopup.h": [
+        ('        const freeink::ui::ActionEvent event = interactions.routePublished(snap);\n',
+         '        if (snap.touchReleased && snap.touchX >= 0) {  // Kindle: tap flash on a choice\n'
+         '          freeink::ui::Rect hit{};\n'
+         '          if (interactions.kindleTapTargetPublished(snap.touchX, snap.touchY, hit) &&\n'
+         '              hit.height < kindleMinTouchSize() * 3)  // a choice, not the dialog chrome\n'
+         '            kindleTouchFlash(hit.x, hit.y, hit.width, hit.height, 0);\n'
+         '        }\n'
+         '        const freeink::ui::ActionEvent event = interactions.routePublished(snap);\n'),
         # Dyadell (Bar focus): the focused choice as a square black fill with white
         # text, not the grey dither, which blurs when scaled to the panel.
         ('      fui::setStyleRadius(props.buttonStyles, theme.listRowRadius);\n'
@@ -125,7 +148,8 @@ SOURCE_PATCHES = {
         ('    props.buttonHeight =\n        fui::clampI16(target.lineHeight(fui::GfxRendererTarget::FONT_BODY) + metrics.optionPopupSelectionVPadding * 2);\n',
          '    props.buttonHeight = fui::clampI16(std::max<int>(  // Kindle: at least 9 mm\n        kindleMinTouchSize(),\n        target.lineHeight(fui::GfxRendererTarget::FONT_BODY) + metrics.optionPopupSelectionVPadding * 2));\n'),
         ('#include "components/UiAppHelpers.h"\n',
-         '#include "components/UiAppHelpers.h"\n\nint16_t kindleMinTouchSize();  // Kindle: src/KindleTouch.cpp (9 mm)\n'),
+         '#include "components/UiAppHelpers.h"\n\nint16_t kindleMinTouchSize();  // Kindle: src/KindleTouch.cpp (9 mm)\n'
+         'void kindleTouchFlash(int x, int y, int w, int h, int outline);  // Kindle: HalDisplay.cpp\n'),
     ],
     "src/activities/reader/DictionaryDefinitionActivity.cpp": [
         # Dyadell: the headword takes no full stop.
@@ -253,7 +277,9 @@ SOURCE_PATCHES = {
          '#include "KindlePowerActivity.h"\n'
          '#include "KindlePetPickerActivity.h"\n'
          'void kindleDyadellHomeVisit();                        // Kindle: KindleDyadellHome.cpp\n'
-         'bool kindleDyadellHomePetRect(int& x, int& y, int& w, int& h);\n'),
+         'bool kindleDyadellHomePetRect(int& x, int& y, int& w, int& h);\n'
+         'bool kindleDyadellHomeCardRect(int& x, int& y, int& w, int& h);\n'
+         'void kindleTouchFlash(int x, int y, int w, int h, int outline);  // Kindle: HalDisplay.cpp\n'),
         ("  hasContinueReading = !recentBooks.empty();\n",
          "  hasContinueReading = !recentBooks.empty();\n"
          "  kindleDyadellHomeVisit();  // Kindle\n"),
@@ -264,6 +290,7 @@ SOURCE_PATCHES = {
          "      const auto petTouch = mappedInput.colTouch(petCol, petX, petW, 1, petY, petY + petH, petW);\n"
          "      if (petTouch != MappedInputManager::RowTouch::None) {\n"
          "        if (petTouch != MappedInputManager::RowTouch::Down) {\n"
+         "          kindleTouchFlash(petX, petY, petW, petH, 0);\n"
          "          if (auto picker = makeUniqueNoThrow<KindlePetPickerActivity>(renderer, mappedInput)) {\n"
          "            startActivityForResult(std::move(picker), nullptr);\n"
          "          }\n"
@@ -273,6 +300,21 @@ SOURCE_PATCHES = {
          "    }\n"
          "  }\n"
          "  int touchedBook = -1;\n  const auto coverTouch"),
+        # Tap flash (src/KindleScreen.h): the card gets a black frame (its
+        # cover keeps its grays), a row is inverted.
+        ("    if (coverTouch != MappedInputManager::RowTouch::Down) {\n      selectorIndex = touchedBook;\n",
+         "    if (coverTouch != MappedInputManager::RowTouch::Down) {\n"
+         "      {  // Kindle: tap flash\n"
+         "        int fx = content.x + metrics.contentSidePadding + touchedBook * coverColumnWidth, fy = metrics.homeTopPadding;\n"
+         "        int fw = coverColumnWidth, fh = metrics.homeCoverTileHeight;\n"
+         "        kindleDyadellHomeCardRect(fx, fy, fw, fh);\n"
+         "        kindleTouchFlash(fx, fy, fw, fh, 4);\n"
+         "      }\n"
+         "      selectorIndex = touchedBook;\n"),
+        ("    if (menuTouch != MappedInputManager::RowTouch::Down) {  // no touch-down highlight, as above\n",
+         "    if (menuTouch != MappedInputManager::RowTouch::Down) {  // no touch-down highlight, as above\n"
+         "      kindleTouchFlash(metrics.contentSidePadding, menuTop + menuRow * (menuRowHeight + metrics.menuSpacing),\n"
+         "                       content.width - 2 * metrics.contentSidePadding, menuRowHeight, 0);  // Kindle: tap flash\n"),
         # Home rows: the gap below a row is that row's, so no tap between rows
         # is lost (docs/dyadell-touch-audit.md).
         ('  const auto menuTouch = mappedInput.rowTouch(menuRow, menuTop, menuRowHeight + metrics.menuSpacing, renderedMenuCount,\n                                              0, INT32_MAX, menuRowHeight);\n',
@@ -330,6 +372,18 @@ SOURCE_PATCHES = {
     # selection style only; its capitals and label-font headings are not
     # taken). The bar is 4 px: whole panel pixels at 125%.
     "freeink-sdk/libs/ui/FreeInkUI/include/FreeInkUICore.h": [
+        # The control a release at (x, y) activates, for the tap flash
+        # (src/KindleScreen.h flash; UiAppHost.cpp, OptionPopup.h patches).
+        ('  // Index of the interaction currently under a held touch (-1 when none).\n',
+         '  // Kindle: the rect of the control a release at (x, y) activates.\n'
+         '  bool kindleTapTargetPublished(int16_t x, int16_t y, Rect &out) const {\n'
+         '    const uint8_t slot = published_.load(std::memory_order_acquire);\n'
+         '    const int16_t i = findTouch(slot, x, y, InputTouch);\n'
+         '    if (i < 0) return false;\n'
+         '    out = interactions_[slot][i].rect;\n'
+         '    return true;\n'
+         '  }\n\n'
+         '  // Index of the interaction currently under a held touch (-1 when none).\n'),
         ("  Triangle,   // rows keep their normal style; triangle marker\n",
          "  Triangle,   // rows keep their normal style; triangle marker\n"
          "  Bar,        // Kindle: a bar beside the label, label bold (dyad.ink)\n"),
@@ -346,6 +400,11 @@ SOURCE_PATCHES = {
          '      if (interaction.rect.contains(x, y))\n        return i;\n    }\n    // Kindle: no exact hit, so the nearest target within touchGapSlop px\n    // (newest first on a tie, as above).\n    int16_t nearest = -1;\n    int32_t nearestDist = static_cast<int32_t>(touchGapSlop) + 1;\n    for (int16_t i = static_cast<int16_t>(count_[slot]) - 1; i >= 0 && touchGapSlop > 0; --i) {\n      const Interaction &interaction = interactions[i];\n      if (hasState(interaction.state, StateDisabled))\n        continue;\n      const bool acceptsTouchFallback =\n          kind != InputLongPress && kind != InputDrag &&\n          acceptsInput(interaction.inputMask, InputTouch);\n      if (!acceptsInput(interaction.inputMask, kind) && !acceptsTouchFallback)\n        continue;\n      const Rect &r = interaction.rect;\n      if (r.width <= 0 || r.height <= 0)\n        continue;\n      const int32_t right = static_cast<int32_t>(r.x) + r.width - 1;\n      const int32_t bottom = static_cast<int32_t>(r.y) + r.height - 1;\n      const int32_t dx = x < r.x ? r.x - x : (x > right ? x - right : 0);\n      const int32_t dy = y < r.y ? r.y - y : (y > bottom ? y - bottom : 0);\n      const int32_t dist = dx > dy ? dx : dy;\n      if (dist < nearestDist) {\n        nearest = i;\n        nearestDist = dist;\n      }\n    }\n    return nearest;\n  }\n'),
     ],
     "freeink-sdk/libs/ui/FreeInkUI/include/FreeInkApp.h": [
+        ('  bool touchActive() const { return interactions_.activeIndex() >= 0; }\n',
+         '  bool touchActive() const { return interactions_.activeIndex() >= 0; }\n'
+         '  bool kindleTapTarget(int16_t x, int16_t y, Rect &out) const {  // Kindle: tap flash\n'
+         '    return interactions_.kindleTapTargetPublished(x, y, out);\n'
+         '  }\n'),
         ("      case SelectionStyle::Underline:\n",
          "      case SelectionStyle::Bar:  // Kindle (dyad.ink ba964271)\n"
          "        styles.selected = styles.normal; // the bar and the bold label show it\n"
@@ -1715,6 +1774,14 @@ SOURCE_PATCHES = {
          "    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);\n    if (statusOnly) {\n"),
     ],
     "src/MappedInputManager.cpp": [
+        ('    if (HeaderBackTapTarget::contains(tapX, tapY)) {\n      rememberTouchHeldTime();\n',
+         '    if (HeaderBackTapTarget::contains(tapX, tapY)) {\n'
+         '      // Kindle: tap flash on the crumb (once a tap: kindleTouchFlash drops a repeat).\n'
+         '      kindleTouchFlash(HeaderBackTapTarget::x, HeaderBackTapTarget::y, HeaderBackTapTarget::w,\n'
+         '                       HeaderBackTapTarget::h, 0);\n'
+         '      rememberTouchHeldTime();\n'),
+        ('#include "MappedInputManager.h"\n',
+         '#include "MappedInputManager.h"\n\nvoid kindleTouchFlash(int x, int y, int w, int h, int outline);  // Kindle: HalDisplay.cpp\n'),
         ("                                        static_cast<HomeButtonAction>(SETTINGS.homeButtonTapAction),\n",
          "                                        HomeButtonAction::Home,  // Kindle: two-finger tap is always Home\n"),
     ],

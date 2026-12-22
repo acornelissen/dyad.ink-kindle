@@ -367,6 +367,18 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   floor (`EpubReaderUtils.h`). A screen that lays rows out from its own
   height must raise that height, not rely on the list's floor (it applies
   only when a list sets none).
+- Tap flash (the user's choice: a flash on release, no touch-down
+  highlight, which upstream dropped for its extra refresh and lost slow
+  taps): a release on a control shows it inverted (white on black, a
+  selected row), or framed in black (the Home card, whose cover keeps its
+  grays), before its action runs: `kindleTouchFlash` (HalDisplay.cpp,
+  logical rect to buffer, one flash a tap) -> `kindle_screen::flash`
+  (inverts what is on screen, DU refresh of that rect, waits for it; the
+  next frame's diff restores it; a control already mostly black is left).
+  Callers: `UiAppHost::routeTouch` (list screens, via the SDK's
+  `kindleTapTarget`, the control `findTouch` picks), `OptionPopup` (choices
+  and confirmations), `wasBackGesture` (the header crumb), Home's rows, card
+  and pet (HomeActivity patch, `kindleDyadellHomeCardRect`).
 - Page taps always work (`gestureAllowsTap` patched): the firmware default
   for both page-turn gestures is SWIPE_ONLY, and a reset settings file once
   left tap page turns off. Swipes follow the setting.

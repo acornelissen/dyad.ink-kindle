@@ -108,6 +108,7 @@ int petFrame = PET_FRAME_STAND;
 int petFrameFor = 0;  // the pet petFrame was worked out for
 bool petShown = false;
 int petX = 0, petY = 0;  // the sprite's top left, last drawn
+int cardX = 0, cardY = 0, cardW = 0, cardH = 0;  // the card, last drawn (the tap flash's frame)
 
 // Design A, "Bookplate" (docs: the Dyadell Home design study): the card
 // (cover, and beside it what is being read and how far), where you stopped
@@ -331,6 +332,15 @@ bool kindleDyadellHomePetRect(int& x, int& y, int& w, int& h) {
   return true;
 }
 
+bool kindleDyadellHomeCardRect(int& x, int& y, int& w, int& h) {
+  if (cardW <= 0 || SETTINGS.uiTheme != CrossPointSettings::KINDLE_DYADELL) return false;
+  x = cardX;
+  y = cardY;
+  w = cardW;
+  h = cardH;
+  return true;
+}
+
 int kindleDyadellHomeCoverHeight(const GfxRenderer& renderer) {
   return fitTile(renderer, UITheme::getInstance().getMetrics().homeCoverTileHeight).coverH;
 }
@@ -422,6 +432,7 @@ void kindleDyadellHomeDraw(GfxRenderer& renderer, const Rect rect, const std::ve
   }
 
   int y = rect.y + fit.step;
+  cardW = 0;
   if (books.empty()) {
     for (const auto& line : renderer.wrappedText(
              UI_12_FONT_ID, "No book open yet. Library and Browse files find the books on this Kindle.", width, 4)) {
@@ -431,6 +442,13 @@ void kindleDyadellHomeDraw(GfxRenderer& renderer, const Rect rect, const std::ve
     }
   } else {
     const RecentBook& book = books.front();
+    {  // the tap flash frames the card: cover and text, 1.5 mm clear of both
+      const int pad = mmToLogical(1.5f);
+      cardX = left - pad;
+      cardY = y - pad;
+      cardW = width + 2 * pad;
+      cardH = coverH + 2 * pad;
+    }
     dyadell_home::Place place;
     const bool hasPlace = dyadell_home::parsePlace(readSmall(kPlacePath), place) && place.path == book.path;
 

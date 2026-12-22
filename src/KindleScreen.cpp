@@ -190,6 +190,10 @@ void sendRefresh(const Rect& r, Waveform waveform) {
       c.wfm_mode = WFM_GC16;
       c.is_flashing = true;
       break;
+    case Waveform::Flash:
+      c.wfm_mode = WFM_DU;
+      c.is_flashing = false;
+      break;
   }
   if (!fakeDir.empty()) {
     char path[512];
@@ -385,6 +389,67 @@ static bool framebufferMatchesOnScreen() {
     }
   }
   return true;
+}
+
+void flash(const int bx, const int by, const int bw, const int bh, const int outlinePx) {
+  std::lock_guard<std::mutex> lock(screenMutex);
+  if (!fbMem || !haveOnScreen || bw <= 0 || bh <= 0) return;
+  // Buffer -> panel, as buildPanel (RotateCW, scaled): u = panW - 1 - y * panW / bufH,
+  // v = x * panH / bufW. The rectangle's far edges round outwards.
+  const long x0 = std::clamp(bx, 0, static_cast<int>(bufW)), x1 = std::clamp(bx + bw, 0, static_cast<int>(bufW));
+  const long y0 = std::clamp(by, 0, static_cast<int>(bufH)), y1 = std::clamp(by + bh, 0, static_cast<int>(bufH));
+  if (x1 <= x0 || y1 <= y0) return;
+  int v0 = static_cast<int>(x0 * panH / bufW), v1 = static_cast<int>((x1 * panH + bufW - 1) / bufW);
+  int u0 = panW - static_cast<int>((y1 * panW + bufH - 1) / bufH), u1 = panW - static_cast<int>(y0 * panW / bufH);
+  u0 = std::clamp(u0, 0, static_cast<int>(panW));
+  u1 = std::clamp(u1, 0, static_cast<int>(panW));
+  v0 = std::clamp(v0, 0, static_cast<int>(panH));
+  v1 = std::clamp(v1, 0, static_cast<int>(panH));
+  if (flipped) {
+    const int nu0 = panW - u1, nv0 = panH - v1;
+    u1 = panW - u0;
+    v1 = panH - v0;
+    u0 = nu0;
+    v0 = nv0;
+  }
+  if (u1 <= u0 || v1 <= v0) return;
+  const int t = outlinePx;
+  if (t <= 0) {
+    // A control already black (a focused choice) already looks selected:
+    // inverting it would show it white, as if not chosen.
+    uint64_t dark = 0;
+    for (int v = v0; v < v1; ++v) {
+      const uint8_t* row = onScreen.data() + static_cast<size_t>(v) * panW;
+      for (int u = u0; u < u1; ++u) dark += row[u] < 128;
+    }
+    if (dark * 2 > static_cast<uint64_t>(u1 - u0) * (v1 - v0)) return;
+  }
+  for (int v = v0; v < v1; ++v) {
+    uint8_t* row = onScreen.data() + static_cast<size_t>(v) * panW;
+    const bool edgeRow = v < v0 + t || v >= v1 - t;
+    for (int u = u0; u < u1; ++u) {
+      if (t <= 0) {
+        row[u] = static_cast<uint8_t>(255 - row[u]);
+      } else if (edgeRow || u < u0 + t || u >= u1 - t) {
+        row[u] = 0;
+      }
+    }
+  }
+  const Rect r{static_cast<uint16_t>(u0), static_cast<uint16_t>(v0), static_cast<uint16_t>(u1 - u0),
+               static_cast<uint16_t>(v1 - v0)};
+  // copyToFramebuffer reads `panel`; the next present() rebuilds it whole.
+  for (int v = v0; v < v1; ++v) {
+    const size_t at = static_cast<size_t>(v) * panW + u0;
+    std::memcpy(panel.data() + at, onScreen.data() + at, u1 - u0);
+  }
+  copyToFramebuffer(r);
+  sendRefresh(r, Waveform::Flash);
+  if (fakeDir.empty()) {
+    // Shown before the next screen replaces it; FBInk's wait gives up by itself.
+    const unsigned long start = millis();
+    fbink_wait_for_complete(fbfd, LAST_MARKER);
+    if (millis() - start > 300) std::fprintf(stderr, "[kindle] flash took %lu ms\n", millis() - start);
+  }
 }
 
 bool redrawLast() {

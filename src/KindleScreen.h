@@ -17,6 +17,7 @@ enum class Waveform : uint8_t {
   Fast,    // page turns and UI changes (default GL16, see CPK_FAST_WAVEFORM)
   Quality, // GC16 partial: clean grays, no flash
   Full,    // GC16 with a black flash: clears ghosting
+  Flash,   // DU: a tap's flash (black and white, the fastest)
 };
 
 // How the landscape buffer maps onto the portrait panel.
@@ -40,6 +41,15 @@ bool begin(uint16_t bufferWidth, uint16_t bufferHeight);
 // Present a frame. `gray` is bufferWidth*bufferHeight bytes, 0 = black,
 // 255 = white, in firmware buffer coordinates. Thread-safe.
 void present(const uint8_t* gray, Mapping mapping, Waveform waveform);
+
+// A tap's flash: the rectangle (firmware buffer pixels) turned black over
+// what the panel shows, inverted (rows: white text on black, as a selected
+// row), or as an `outlinePx` black frame (panel pixels) when outlinePx > 0
+// (a cover). Sent with the DU waveform and waited for, so it shows before
+// the next screen. A control already mostly black is left as it is (it
+// already looks selected). The next present() draws over it: what
+// is on screen is kept with the flash in it. Thread-safe.
+void flash(int bx, int by, int bw, int bh, int outlinePx);
 
 // Push the last frame again with a full flash if another program (powerd,
 // blanket, the Kindle UI) drew over it; used around the Kindle's screensaver.

@@ -265,6 +265,39 @@ static void presentToPanel(kindle_screen::Waveform waveform) {
                          waveform);
 }
 
+// Kindle: a tap's flash over the control at the logical rectangle
+// (kindle_screen::flash): inverted, or a black frame `outline` logical px
+// wide. Nothing while the screen is frozen.
+void kindleTouchFlash(const int x, const int y, const int w, const int h, const int outline) {
+  extern GfxRenderer renderer;
+  if (screenFrozen.load() || w <= 0 || h <= 0) return;
+  // One flash a tap: a caller that asks twice for the same control (a Back
+  // check read twice in a frame) gets one.
+  static int lastX = -1, lastY = -1, lastW = -1, lastH = -1;
+  static unsigned long lastAt = 0;
+  const unsigned long now = millis();
+  if (x == lastX && y == lastY && w == lastW && h == lastH && now - lastAt < 500) return;
+  lastX = x; lastY = y; lastW = w; lastH = h; lastAt = now;
+  const int sw = renderer.getScreenWidth(), sh = renderer.getScreenHeight();
+  int bx = x, by = y, bw = w, bh = h;
+  switch (renderer.getOrientation()) {  // the inverse of GfxRenderer::tapToLogical
+    case GfxRenderer::Portrait:  // buffer is sh x sw
+      bx = y; by = sw - (x + w); bw = h; bh = w;
+      break;
+    case GfxRenderer::PortraitInverted:
+      bx = sh - (y + h); by = x; bw = h; bh = w;
+      break;
+    case GfxRenderer::LandscapeClockwise:
+      bx = sw - (x + w); by = sh - (y + h);
+      break;
+    case GfxRenderer::LandscapeCounterClockwise:
+    default:
+      break;
+  }
+  const int outlinePx = outline > 0 ? std::max(1, outline * kindle_geometry::get().zoomPercent / 100) : 0;
+  kindle_screen::flash(bx, by, bw, bh, outlinePx);
+}
+
 HalDisplay::HalDisplay() {}
 HalDisplay::~HalDisplay() {}
 
