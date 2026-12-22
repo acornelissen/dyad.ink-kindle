@@ -27,10 +27,10 @@ and bottom strips are 1/12 of the screen height.
 
 | Zone | Reading a book | Menus and lists |
 | --- | --- | --- |
-| Top strip | Centre third: **light**. Corners: like the page below | Left: the header's **‹** crumb, which goes back. Centre third: **light** |
-| Bottom strip | Centre third: **reader menu**. Corners: like the page above | |
-| Left side | Left third: **previous page** | Left 10%: **Back** (except on Home, and on screens with controls there: the light panel, a footnote, the dictionary; on a catalogue it stops above the page buttons) |
-| Everything else | **Next page** | Tap a row |
+| Top strip | Centre third: light. Corners: like the page below | Left: the header's ‹ crumb, which goes back. Centre third: light |
+| Bottom strip | Centre third: reader menu. Corners: like the page above | |
+| Left side | Left third: previous page | Left 10%: Back (except on Home, and on screens with controls there: the light panel, a footnote, the dictionary; on a catalogue it stops above the page buttons) |
+| Everything else | Next page | Tap a row |
 
 | Gesture | |
 | --- | --- |
@@ -47,18 +47,22 @@ between two rows or keys counts for the nearer one. When you tap a control
 it flashes (white on black) just before it acts, so you can see what you
 hit.
 
-**Page buttons (Oasis):** the page-turn buttons turn pages and move through
+### Page buttons
+
+On an Oasis, the page-turn buttons turn pages and move through
 menus. On an Oasis 3 without Amazon's software, turning the Kindle round
 (buttons on the left) turns the whole screen with it, and the lower button
 is still the next page.
+
+### If it stops responding
 
 If CrossPoint ever stops responding, hold the power button for 20 to 40
 seconds to restart the Kindle.
 
 ## Home
 
-Home shows the book you are reading and five rows: **Library**, **Browse
-files**, **Get books**, **Settings** and **Power**.
+Home shows the book you are reading and five rows: Library, Browse
+files, Get books, Settings and Power.
 
 With the Dyadell look (the default) Home also shows:
 
@@ -67,24 +71,24 @@ With the Dyadell look (the default) Home also shows:
   progress, and the last sentence before your place as a quote. Tap the
   card to carry on reading.
 - At the foot, how long you have read today and a meter towards your daily
-  goal (**Settings → Reader → Daily reading goal**, 20 minutes unless you
+  goal (Settings → Reader → Daily reading goal, 20 minutes unless you
   change it; 0 turns it off).
 - A pet standing on the line under the foot, somewhere new each visit, its
   mood following your reading: Howard the duck, Bernard the cat or Benny
-  the bookworm. Tap it, or open **Settings → Display → Home pet**, to choose.
+  the bookworm. Tap it, or open Settings → Display → Home pet, to choose.
 
 ## Finding books
 
-- **Library** lists every book on the Kindle, by **Recent**, **Title** or
-  **Author** (the tabs at the top). The header's buttons refresh the list
+- Library lists every book on the Kindle, by Recent, Title or
+  Author (the tabs at the top). The header's buttons refresh the list
   and search it.
-- **Browse files** shows the Kindle's folders as they are.
+- Browse files shows the Kindle's folders as they are.
 
 Both skip the Kindle's system folders (`audible`, `fonts`, `screenshots`,
 `system`, `voice`) and jailbreak folders (`extensions`, `koreader`, `apps`,
 `mrpackages`, `mesquito`, `libkh`), and names starting with a period.
-**Settings → Library → Show hidden files** shows those in Browse files;
-**Show file extensions** shows `.epub` and the like.
+Settings → Library → Show hidden files shows those in Browse files, and
+Show file extensions shows `.epub` and the like.
 
 EPUB works best; TXT, MD and XTC also open. Amazon's own formats (AZW, KFX,
 MOBI) do not.
@@ -98,74 +102,76 @@ MOBI) do not.
   at your own pace, it also shows the time left in the chapter ("12/30 ·
   8 min"). The pace is learned from your page turns; quick flicks and long
   breaks do not count.
-- **Chapter edge mark** (Settings → Reader → Customise status bar, off by
+- Chapter edge mark (Settings → Reader → Customise status bar, off by
   default) shows your place in the chapter as a small mark down the right
   edge of the page.
-- **Footnotes:** tap a footnote or endnote number and the note shows in a
-  sheet at the bottom of the page. **Go to note** jumps to it; **Close**,
+- Tap a footnote or endnote number and the note shows in a
+  sheet at the bottom of the page. Go to note jumps to it; Close,
   Back or a tap outside the sheet keeps your place. A link that is not a
   note jumps as usual.
-- **Light:** tap the top centre, or pull down from the top edge, for the
-  light panel. Where the Kindle has a warm light (Oasis), the panel also
+- Tap the top centre, or pull down from the top edge, for the light
+  panel. Where the Kindle has a warm light (Oasis), the panel also
   sets the warmth.
-- **Select text:** long-press a word, drag to extend, then copy it, look it
+- To select text, long-press a word, drag to extend, then copy it, look it
   up or save a highlight.
 
 ## The reader menu
 
 Tap the bottom centre of the page, or swipe up from the bottom edge.
 
-With the default **toolbar** style, a bar appears over the foot of the
+With the default toolbar style, a bar appears over the foot of the
 page:
 
 - A track for the whole book, with buttons for the previous and next
   chapter. Drag along the track or tap it to jump.
-- Three tools: **Contents** (the chapters), **Text** (font, size, spacing
-  and margins) and **More** (everything below). Each opens a sheet over
+- Three tools: Contents (the chapters), Text (font, size, spacing
+  and margins) and More (everything below). Each opens a sheet over
   the page; swipe up or down to page through it, or tap the right edge
   (upper half back, lower half forward).
 - Tap the page above the bar, or Back, to close it.
 
-The **list** style (Settings → Reader → Reader menu style) shows the same
+The list style (Settings → Reader → Reader menu style) shows the same
 choices as a full-screen menu instead. Its rows, which the More sheet lists
 in the same order:
 
 | Group | Rows |
 | --- | --- |
-| | **Go home** |
-| Go to | Contents, **Search**, **Back to previous place**, bookmarks, footnotes, Go to % |
+| | Go home |
+| Go to | Contents, Search, Back to previous place, bookmarks, footnotes, Go to % |
 | This page | Bookmark this page, save or view clippings, dictionary |
 | Display | Text settings, night mode, light, rotate the screen, automatic page turns |
-| More | Sync, screenshot, QR code of the page, **Delete book cache** (asks first) |
+| More | Sync, screenshot, QR code of the page, Delete book cache (asks first) |
 
 Rows that a book or this Kindle can't use are left out.
 
-- **Search** finds a word or phrase from the page you are on to the end of
+- Search finds a word or phrase from the page you are on to the end of
   the book, then from the start. Case and accents are ignored. Results
   appear as they are found; tap one to go there, or tap anywhere else to
-  stop the search. It pauses every 20 results (**Find more**) and stops at
+  stop the search. It pauses every 20 results (Find more) and stops at
   80.
-- **Back to previous place** appears after a jump (Contents, a link, a
+- Back to previous place appears after a jump (Contents, a link, a
   bookmark, Go to %). Using it is a jump too, so it can take you forward
   again.
 - Rows that open another screen end in "›".
 
 ## Getting books onto the Kindle
 
-- **USB:** connect the Kindle to a computer and copy books anywhere on its
+- Over USB: connect the Kindle to a computer and copy books anywhere on its
   drive, for example into `documents`. They show in the Library the next
   time you open it.
-- **Home → Get books** lists what this Kindle can use:
+- Home → Get books lists what this Kindle can use:
 
   | Row | |
   | --- | --- |
-  | **Catalogues** | Browse and download from OPDS catalogues (add them in Settings → Connectivity → OPDS servers) |
-  | **Plugins** | CrossPoint's plugins, when turned on |
-  | **Wi-Fi transfer** | Upload books from a browser on the same network |
-  | **Calibre** | Send books from Calibre's wireless device connection |
+  | Catalogues | Browse and download from OPDS catalogues (add them in Settings → Connectivity → OPDS servers) |
+  | Plugins | CrossPoint's plugins, when turned on |
+  | Wi-Fi transfer | Upload books from a browser on the same network |
+  | Calibre | Send books from Calibre's wireless device connection |
 
-**Wi-Fi transfer:** first join a network in the Kindle's own Wi-Fi settings.
-Then choose **Get books → Wi-Fi transfer**; it can take a few seconds while
+### Wi-Fi transfer
+
+First join a network in the Kindle's own Wi-Fi settings.
+Then choose Get books → Wi-Fi transfer; it can take a few seconds while
 the Kindle rejoins the network. Open the address it shows, or
 `crosspoint.local`, in a browser on the same network to upload, rename and
 delete books. Leaving the screen turns Wi-Fi off again. The screen keeps the
@@ -173,7 +179,9 @@ Kindle awake while you use it, and for 10 minutes after the last touch or
 request. Changes sent from any other address, or from another website's
 page, are refused.
 
-**KOReader sync:** Settings → Connectivity → CrossPoint Sync keeps your
+### KOReader sync
+
+Settings → Connectivity → CrossPoint Sync keeps your
 place in step with KOReader and other apps through a KOReader sync server.
 
 ## Fonts
@@ -190,8 +198,8 @@ reading fonts in its `fonts` folder, all under the SIL Open Font License:
 | Noto Serif | Serif partner of the built-in Noto Sans |
 | Atkinson Hyperlegible | Designed for legibility and low vision |
 
-Pick one in **Settings → Reader → Font family**, or in the reader menu's
-**Text** tool. All have real bold and italic.
+Pick one in Settings → Reader → Font family, or in the reader menu's
+Text tool. All have real bold and italic.
 
 Add your own the same way: a `.ttf` or `.otf` file in the drive's `fonts/`
 folder works as it is (`fonts/MyFont.ttf` appears as "MyFont"). For bold
@@ -204,37 +212,41 @@ also work; see CrossPoint's
 
 ## Settings
 
-**Home → Settings** has CrossPoint's own settings, as on any CrossPoint
+Home → Settings has CrossPoint's own settings, as on any CrossPoint
 reader, arranged for a Kindle:
 
 - Each row has a line of help under it, rows that open another screen end
   in "›", and rows this Kindle cannot use are hidden.
-- **Display** is grouped under Light, Sleep, Pages and Appearance.
-- **Reader** has the font, the margins (up to 250, for shorter lines on a
+- Display is grouped under Light, Sleep, Pages and Appearance.
+- Reader has the font, the margins (up to 250, for shorter lines on a
   large screen), the reader menu style and the daily reading goal.
-- **Library** also has Show hidden files, Show file extensions and Clear
+- Library also has Show hidden files, Show file extensions and Clear
   reading cache.
-- **Controls** shows Page buttons only on a Kindle with page-turn buttons.
-- **System** holds Language, Keyboard layouts, Clock and About (the
+- Controls shows Page buttons only on a Kindle with page-turn buttons.
+- System holds Language, Keyboard layouts, Clock and About (the
   version).
 
-**Look:** **Display → UI theme** picks the look. **Dyadell** is the
-default: its header names the screen Back returns to, and tapping that name
+### Look
+
+Display → UI theme picks the look. Dyadell is the default: its header names the screen Back returns to, and tapping that name
 goes back; the focused row is marked by a bar; text is set in Archivo. Lyra
 and the other CrossPoint themes are still there.
 
-**Sleep screen** (Display → Sleep screen) adds three choices to
-CrossPoint's own:
+### Sleep screen
 
-- **Book info:** the open book's title, author, chapter and how far you
+Display → Sleep screen adds three choices to CrossPoint's own:
+
+- Book info: the open book's title, author, chapter and how far you
   are.
-- **Highlight:** one of the book's saved highlights (Book info when it has
+- Highlight: one of the book's saved highlights (Book info when it has
   none).
-- **Rotate:** cover, Book info and a highlight in turn, one per sleep.
+- Rotate: cover, Book info and a highlight in turn, one per sleep.
 
 A book without a cover sleeps on a patterned jacket with its title.
 
-**If found:** put your contact details in a file called `if_found.txt` at
+### If found
+
+Put your contact details in a file called `if_found.txt` at
 the top of the Kindle's drive. Every sleep screen then shows its first three
 lines at the bottom, under "If found, please contact:".
 
@@ -242,29 +254,29 @@ For bigger or smaller text and menus overall, use `CPK_ZOOM` (below).
 
 ## Sleep, light and battery
 
-- **Sleep:** press the power button or close the cover; press again or open
+- Press the power button or close the cover to sleep; press again or open
   the cover to wake. CrossPoint shows its own sleep screen and puts the
   Kindle into real suspend. For 3 seconds after waking, extra power presses
   are ignored, so a double press doesn't send it straight back to sleep.
-- **Light:** CrossPoint shares the Kindle's front light: it starts at the
+- CrossPoint shares the Kindle's front light: it starts at the
   Kindle's level, and the level you set stays when you leave.
-- **Wi-Fi** is off while CrossPoint runs, except during Wi-Fi transfer,
+- Wi-Fi is off while CrossPoint runs, except during Wi-Fi transfer,
   Calibre, catalogues and sync. When you leave, Wi-Fi goes back to how it
   was.
-- **Idle:** when you're not touching it, CrossPoint waits for input instead
+- When you're not touching it, CrossPoint waits for input instead
   of running all the time, which saves battery.
-- **Power log:** once a minute, `crosspoint/crosspoint.log` gets a line
+- Once a minute, `crosspoint/crosspoint.log` gets a line
   with the battery level, current and CPU use. To compare with the Kindle's
-  own reader, run **Power log for the stock reader (60 min)** from KUAL and
+  own reader, run Power log for the stock reader (60 min) from KUAL and
   read for the same time at the same light level; it writes
   `crosspoint/power-stock.log`.
 
 ## Leaving CrossPoint
 
-**Home → Power** has:
+Home → Power has:
 
-- **Sleep**
-- **Exit to Kindle** (asks first): back to the Kindle's home screen.
+- Sleep
+- Exit to Kindle (asks first): back to the Kindle's home screen.
 
 On a Kindle without Amazon's software (the Oasis 3 bare system), Power also
 has Restart CrossPoint and, when set up, Restart Kindle; Exit to Kindle
@@ -273,7 +285,7 @@ starts the Kindle's own software. See
 
 ### KUAL menu
 
-If your Kindle has KUAL, its **CrossPoint Reader** menu has:
+If your Kindle has KUAL, its CrossPoint Reader menu has:
 
 | Item | |
 | --- | --- |
@@ -327,5 +339,5 @@ bare system; there, they are kept in the system image instead.
 | Taps land on the wrong thing | Check `CPK_TOUCH_SWAP_XY` and the mirror settings above, and send a [device report](../README.md#reporting-a-test) |
 | Sleep or wake misbehaves | The log records every power-button press, each suspend and what woke it. If presses are not logged at all, the Kindle isn't delivering them; restarting it (hold power 20 to 40 seconds) has fixed that before |
 | The Kindle UI looks stuck after leaving | Restart the Kindle (hold power 20 to 40 seconds) |
-| A book looks wrong after changing fonts or settings | Reader menu → More → **Delete book cache**, or Settings → Library → Clear reading cache for all books |
+| A book looks wrong after changing fonts or settings | Reader menu → More → Delete book cache, or Settings → Library → Clear reading cache for all books |
 | Something else | Send a [device report](../README.md#reporting-a-test) with your log |

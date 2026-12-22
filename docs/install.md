@@ -13,17 +13,17 @@ books, and the Kindle's own reader, are left as they are.
 
 ## What you need
 
-1. **A supported Kindle.** See the [test status](../README.md#test-status).
+1. A supported Kindle. See the [test status](../README.md#test-status).
    An untested model may well work; if it doesn't, nothing is changed and
    the Kindle goes back to normal.
-2. **A jailbreak and the Universal Hotfix.** CrossPoint runs on a
+2. A jailbreak and the Universal Hotfix. CrossPoint runs on a
    jailbroken Kindle with KindleModding's Universal Hotfix, which makes
    `.sh` files in the `documents` folder show up in the Library. The guide
    at [kindlemodding.org](https://kindlemodding.org/jailbreaking/) does
    both and picks the right method for your firmware. To find your
    firmware version, open Settings → Device Options → Device Info on the
    Kindle.
-3. **A computer and a USB cable.** The Kindle shows up on the computer as a
+3. A computer and a USB cable. The Kindle shows up on the computer as a
    drive, usually named Kindle.
 
 You do not need KUAL or KOReader. If your Kindle has KUAL from an older
@@ -47,11 +47,11 @@ itself changes nothing outside its own files.
    Kindle's drive, **merging** them with the folders already there. Your
    books stay where they are.
 
-   - **Windows:** select the three folders and drag them onto the Kindle
+   - On Windows, select the three folders and drag them onto the Kindle
      drive. Windows merges folders; if it asks about files with the same
      name, choose Replace.
-   - **Linux:** drag them onto the drive and choose Merge.
-   - **Mac:** don't drag the folders in Finder. Finder replaces a folder
+   - On Linux, drag them onto the drive and choose Merge.
+   - On a Mac, don't drag the folders in Finder. Finder replaces a folder
      of the same name, which would delete the books in `documents`. Open
      Terminal and run this, with your version number and the Kindle's drive
      name:

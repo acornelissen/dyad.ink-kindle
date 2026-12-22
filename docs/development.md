@@ -17,7 +17,8 @@ which lists every patch, invariant and test command in detail.
 A summary of everything changed on top of CrossPoint and its simulator.
 [CHANGELOG.md](../CHANGELOG.md) has the release history.
 
-**Runs on the Kindle**
+### Runs on the Kindle
+
 - One static ARM binary (Cortex-A9, musl) that runs on both the older
   soft-float and newer hard-float Kindle firmware.
 - The launcher pauses the Kindle UI while CrossPoint runs: it stops the
@@ -26,7 +27,8 @@ A summary of everything changed on top of CrossPoint and its simulator.
   back. If no first screen shows within 45 s it stops CrossPoint and gives
   the Kindle back.
 
-**Screen**
+### Screen
+
 - Draws on the e-ink panel through [FBInk](https://github.com/NiLuJe/FBInk),
   refreshing only the changed rectangle.
 - Each page goes out as one 16-gray refresh instead of the firmware's
@@ -36,7 +38,8 @@ A summary of everything changed on top of CrossPoint and its simulator.
   panel width up to 200% on the Scribe; `CPK_ZOOM`).
 - Fixed 16-bit buffer offsets that overflowed on the larger panels.
 
-**Touch and buttons**
+### Touch and buttons
+
 - Reads the touchscreen directly and takes it over, so the paused Kindle UI
   never sees CrossPoint's touches. Touch zones stand in for the buttons
   other CrossPoint readers have (see the [manual](manual.md#getting-around)).
@@ -45,13 +48,17 @@ A summary of everything changed on top of CrossPoint and its simulator.
   the nearest target within 1.5 mm; a tapped control flashes before it acts.
 - Page-turn buttons are found by capability, not by model.
 
-**Look and reading** (much of it from dyad.ink, MIT)
+### Look and reading
+
+Much of this comes from dyad.ink (MIT).
+
 - The Dyadell theme and its Home, the grouped reader menu, Search in the
   book, Back to previous place, footnote sheets, time left in the chapter,
   the chapter edge mark, extra sleep screens and the "If found" footer.
   The manual describes them; CLAUDE.md lists the files and patches.
 
-**Power**
+### Power
+
 - Sleep with the power button or the cover; the sleep screen stays up while
   the Kindle is in real suspend (`mem` to `/sys/power/state`, as powerd
   can't while its UI is paused).
@@ -59,7 +66,8 @@ A summary of everything changed on top of CrossPoint and its simulator.
 - An idle wait instead of the firmware's 100 Hz loop, and a once-a-minute
   power log.
 
-**Build**
+### Build
+
 - No PlatformIO: `tools/build.py` compiles the firmware, its SDK libraries
   and this HAL with Zig's clang, applying a documented list of edits to the
   firmware source (`SOURCE_PATCHES`). Every dependency is pinned.
@@ -97,35 +105,48 @@ CrossPoint notices the missing `lipc` (or `CPK_BARE=1`) and then does
 itself what Amazon's software would. Settings marked "environment only" are
 refused from `crosspoint.conf`: whatever starts the launcher must set them.
 
-**Light:** written to sysfs. Oasis 3: brightness = white `max77796-bl`,
+### Light
+
+CrossPoint writes the light to sysfs. On the Oasis 3, brightness = white `max77796-bl`,
 warmth = a cross-fade to amber `lm3697-bl1`. `CPK_LIGHT_SYSFS` and
 `CPK_LIGHT_WARM_SYSFS` override them (each a `/sys/class/backlight/<name>`
 folder).
 
-**Sleep:** keeps the sleep screen up with the CPU idle unless told to
+### Sleep
+
+CrossPoint keeps the sleep screen up with the CPU idle unless told to
 suspend. `CPK_SUSPEND_CMD=/abs/path` (environment only) runs a root-owned
 program that takes Wi-Fi down, suspends and brings Wi-Fi back (exit 0 =
 slept and woke); `CPK_SUSPEND=1` writes `mem` to `/sys/power/state` itself.
 
-**Cover:** on the Oasis 3, the hall sensor's GPIO line
-(`/sys/class/gpio/gpio54/value`): closing the cover (held 1 s) sleeps. The
+### Cover
+
+On the Oasis 3, CrossPoint reads the hall sensor's GPIO line
+(`/sys/class/gpio/gpio54/value`). Closing the cover for 1 s puts it to sleep. The
 Oasis 3 wakes through the power key for both the button and the cover, so
 an unexplained wake suspends again (at most once every 10 s).
 `CPK_COVER_GPIO=<n>|off` and `CPK_COVER_GPIO_CLOSED` (environment only)
 change that. Elsewhere an input device with a lid switch is used, in edge
 mode (`CPK_COVER_LEVEL=1` for level mode, `CPK_COVER_INVERT=1`).
 
-**Auto flip:** turning the Kindle round (buttons on the left) turns the
-screen, touch and page buttons, as on the stock reader. The `bma2x2`
+### Auto flip
+
+When the Kindle is turned round (buttons on the left), the screen, touch
+and page buttons turn with it, as on the stock reader. The `bma2x2`
 accelerometer decides; a change needs two readings in a row.
 `CPK_AUTO_FLIP=0` turns it off (environment only).
 
-**Battery:** every 30 s, after every wake and on the sleep screen. At 10%
-or less with no charger: "Battery low" once. Empty (below 4% or at most
-3460 mV, unless charging; two readings 5 s apart): "Battery empty", then a
-clean power-off.
+### Battery
 
-**Leaving** (Home → Power, each asks first):
+With no powerd, CrossPoint reads the battery itself: every 30 s, after
+every wake and on the sleep screen. At 10% or less with no charger it shows
+"Battery low" once. When the battery is empty (below 4% or at most
+3460 mV, unless charging, in two readings 5 s apart) it shows "Battery
+empty" and powers the Kindle off cleanly.
+
+### Leaving
+
+Home → Power; each row asks first:
 
 | Row | Exit status | |
 | --- | --- | --- |
@@ -137,7 +158,9 @@ clean power-off.
 CrossPoint never reboots or powers the device itself, except for the
 empty-battery power-off.
 
-**Networking:** through a root-owned helper named by `CPK_WIFI_CMD`
+### Networking
+
+Wi-Fi goes through a root-owned helper named by `CPK_WIFI_CMD`
 (environment only; `crosspoint-bare.sh` uses `bin/wifi.sh` when it is owned
 by root and writable by nobody else). Without a trusted helper there is no
 network at all.
@@ -190,11 +213,15 @@ only the patched files are edited copies, so the firmware checkout stays
 untouched. English labels get Kindle wording from
 `i18n/english-overrides.yaml`.
 
-**Newer firmware:** if an edit in `SOURCE_PATCHES` no longer matches, the
+### Newer firmware
+
+If an edit in `SOURCE_PATCHES` no longer matches, the
 build stops and names the file; update that edit. If the firmware adds HAL
 methods, add matching no-ops in `src/Hal*.h`.
 
-**Deploying to a test Kindle:** copy `build/pkg/extensions/crosspoint` to
+### Deploying to a test Kindle
+
+Copy `build/pkg/extensions/crosspoint` to
 the Kindle's `extensions/` and `build/pkg/documents/*.sh` to its
 `documents/`. With a shell on the Kindle, `sh
 /mnt/us/extensions/crosspoint/bin/crosspoint.sh` runs it; if a run hangs,
@@ -210,7 +237,9 @@ helpers, KOReader sync and OPDS storage, settings rows, the reader menu,
 the Dyadell Home and the touch fallback. The web installer has its own
 (`node --test tests/installer/core.test.mjs`).
 
-**The whole app without a Kindle**, under `qemu-arm` (or Docker's ARM
+### The whole app without a Kindle
+
+Run it under `qemu-arm` (or Docker's ARM
 emulation). `CPK_FAKE_FB=<dir>` writes every screen refresh to
 `<dir>/frame-NNNN.pgm` instead of `/dev/fb0` (`CPK_FAKE_PANEL=1860x2480`
 for a Scribe-sized panel; default PW3), and `CROSSPOINT_SIM_SD=<dir>` is the

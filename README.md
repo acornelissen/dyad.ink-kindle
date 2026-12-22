@@ -16,7 +16,7 @@ It runs as an app: tap **CrossPoint Reader** in the Kindle's Library, read,
 and choose **Exit to Kindle** to be back in the normal Kindle UI. Your books
 and the Kindle's own reader are left as they are.
 
-**Current version: v0.4.0.** Tested on the Paperwhite 3, the Scribe (1st
+Current version: v0.4.0. Tested on the Paperwhite 3, the Scribe (1st
 gen), the Kindle (8th gen) and the Oasis 3; others may work. If you try one,
 please [report how it went](#reporting-a-test).
 
@@ -24,7 +24,7 @@ please [report how it went](#reporting-a-test).
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/images/screen-home.png" alt="Home: today's date, the book being read with its cover, progress and the last sentence read, a daily reading goal, and the rows Library, Browse files, Get books, Settings and Power"><br><b>Home</b><br>Your book, where you stopped, and today's reading</td>
+    <td align="center" width="33%"><img src="docs/images/screen-home.png" alt="Home: today's date, the book being read with its cover, progress and the last sentence read, a daily reading goal, and the rows Library, Browse files, Get books, Settings and Power"><br><b>Home</b><br>The book you are reading and where you stopped</td>
     <td align="center" width="33%"><img src="docs/images/screen-reading.png" alt="A page of Pride and Prejudice, Chapter I, with the status bar at the foot"><br><b>Reading</b><br>Tap or swipe to turn the page</td>
     <td align="center" width="33%"><img src="docs/images/screen-contents.png" alt="The reader toolbar with the Contents sheet open over the page, listing chapters"><br><b>Reader menu</b><br>Contents, text and more, over the page</td>
   </tr>
@@ -88,13 +88,13 @@ issue form). It asks for your model, firmware version and how you start
 CrossPoint, a checklist of what worked, and these two files from the
 `crosspoint` folder on the Kindle's USB drive:
 
-1. **`crosspoint.log`**: written each time CrossPoint runs. Run one session
+1. `crosspoint.log`, written each time CrossPoint runs. Run one session
    first: open a book, turn a few pages, try the light, sleep and the cover,
    then Home → Power → Exit to Kindle.
-2. **`probe.txt`**: in KUAL, **CrossPoint Reader → Probe this Kindle**.
+2. `probe.txt`: in KUAL, choose CrossPoint Reader → Probe this Kindle.
    Without KUAL, copy `CrossPoint Probe.sh` from
    `extensions/crosspoint/extras` (on the Kindle once installed, or in the
-   zip) into the Kindle's `documents` folder and tap **Device Probe** in the
+   zip) into the Kindle's `documents` folder and tap Device Probe in the
    Library (delete it again afterwards if you like). It only reads facts
    about the device and changes nothing. It keeps only the model part of
    the serial number.

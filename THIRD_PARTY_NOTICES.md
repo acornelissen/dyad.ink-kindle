@@ -2,8 +2,8 @@
 
 ## Short version
 
-- **The source code in this repository** is MIT-licensed (see `LICENSE`).
-- **The release binary** (`bin/crosspoint` in the release zip) statically links
+- The source code in this repository is MIT-licensed (see `LICENSE`).
+- The release binary (`bin/crosspoint` in the release zip) statically links
   [FBInk](https://github.com/NiLuJe/FBInk), which is GPL-3.0-or-later. The
   binary as a whole is therefore distributed under the **GNU GPL, version 3**
   (`licenses/GPL-3.0.txt`). The upstream CrossPoint firmware ships its own
@@ -17,9 +17,9 @@
 GPLv3 requires that whoever distributes the binary also makes its complete
 source available. For each release, that source is:
 
-- **This repository** at the release tag (GitHub also offers it as a
+- This repository at the release tag (GitHub also offers it as a
   source archive on the release page).
-- **The upstream projects at the exact revisions in the table below**, all
+- The upstream projects at the exact revisions in the table below, all
   public on GitHub. `tools/setup.sh` fetches exactly these revisions, and
   `tools/build.py` rebuilds the binary from them (see "Building" in
   `README.md`).
