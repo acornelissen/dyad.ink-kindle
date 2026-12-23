@@ -22,7 +22,7 @@ source available. For each release, that source is:
 - The upstream projects at the exact revisions in the table below, all
   public on GitHub. `tools/setup.sh` fetches exactly these revisions, and
   `tools/build.py` rebuilds the binary from them (see "Building" in
-  `README.md`).
+  `docs/development.md`).
 
 GPLv3 section 6(d) allows the source to be offered this way, from a network
 server, including one run by a third party, as long as these directions stay
@@ -34,8 +34,8 @@ that source.
 
 | Component | Revision | License | Source |
 | --- | --- | --- | --- |
-| This port (Kindle HAL, launcher, build tools) | release tag | MIT | this repository |
-| [crosspoint-kindle](https://github.com/chamnit/crosspoint-kindle) (the original Kindle port, continued here) | [`a19dcf8`](https://github.com/chamnit/crosspoint-kindle/tree/a19dcf8) | MIT, © Sungeun Jeon | this repository |
+| This port, dyad.ink for Kindle (Kindle HAL, launcher, build tools, web installer) | release tag | MIT | this repository |
+| [crosspoint-kindle](https://github.com/chamnit/crosspoint-kindle) (the original Kindle port, continued here) | [`a19dcf8`](https://github.com/chamnit/crosspoint-kindle/tree/a19dcf8) (v0.3.2), plus changes adapted from `be4b0c6`, `ceb7360`, `0f48ffa` and `73e2a09` (v0.3.3) | MIT, © Sungeun Jeon | this repository |
 | [crosspoint-simulator](https://github.com/crosspoint-reader/crosspoint-simulator) (base of that port) | `84c3421` | MIT, © Julia Nguyen | this repository |
 | [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) firmware and FreeInk SDK | release [`2.1.0`](https://github.com/crosspoint-reader/crosspoint-reader/tree/67cd59b8ee37008f0d766fd36ee4be4cebf0fb50) (`67cd59b`; SDK submodule `f588436`) | MIT, © CrossPoint Reader organization, plus the third-party code, fonts and data listed in its `licenses/` folder | upstream |
 | dyad.ink firmware code, copied unchanged (`src/dyadink/`, `dyadink/`, `tests/dyadink/`) and the FreeInk SDK's Bar selection style (a patch in `tools/build.py`) | dyad.ink `04994b31`; SDK `ba964271` | MIT, © CrossPoint Reader organization | this repository (the copies are the source) |
@@ -66,11 +66,13 @@ In the release zip, under `extensions/crosspoint/licenses/`:
 | `THIRD_PARTY_NOTICES.md` | This file |
 | `GPL-3.0.txt` | GNU GPL v3 (FBInk; the combined binary) |
 | `Apache-2.0.txt` | Apache License 2.0 (OpenSSL, AnimatedGIF) |
+| `Archivo-OFL.txt` | SIL Open Font License 1.1 (the Archivo UI faces) |
 | `firmware/` | The firmware's `LICENSE` and its `licenses/` folder (fonts, data, borrowed code, other license texts) |
 | `libraries/` | ArduinoJson, QRCode and AnimatedGIF license files |
 
-In this repository: `LICENSE`, this file, and `licenses/` (GPL-3.0 and
-Apache-2.0 texts).
+In this repository: `LICENSE`, this file, and `licenses/` (GPL-3.0,
+Apache-2.0 and Archivo OFL texts). The reading fonts' `OFL.txt` files are
+in the zip's `fonts/<family>/` folders.
 
 ## Trademarks
 

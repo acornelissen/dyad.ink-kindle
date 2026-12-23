@@ -85,6 +85,7 @@ jobs:
           F="$WORK/crosspoint-reader"; g++ -std=c++17 -O1 -Idyadink/src -I$F/src -I$F/src/util -I$F/lib/Epub -I$F/lib/Utf8 tests/kindle_note_test.cpp dyadink/src/dyadink/NoteText.cpp $F/src/util/HtmlToPlainText.cpp $F/lib/Epub/Epub/htmlEntities.cpp -o kno && ./kno
           g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o kst2 && ./kst2
           sh tests/dyadink/run.sh "$WORK/crosspoint-reader"
+          dash tests/launcher_conf_test.sh  # crosspoint.conf allow lists of both launchers
 
       - name: File write test (no empty writev segments, CVE-2015-8785)
         # Built with the Kindle toolchain: it replaces a function in musl.

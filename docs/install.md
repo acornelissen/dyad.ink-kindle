@@ -36,11 +36,14 @@ itself changes nothing outside its own files.
 
 The easiest way is the [web installer](https://cornelissen.me/dyad.ink-kindle/): with Chrome or Edge on a
 computer, plug the Kindle in, open the page and follow its steps. It
-copies the latest release onto the Kindle and checks every file. In other
-browsers, or if you prefer to do it by hand, use the steps below.
+copies the latest release onto the Kindle and checks every file. It only
+adds or replaces dyad.ink's own files and the fonts, and never deletes
+anything. Other browsers can't write to a drive, so there, or if you
+prefer to do it by hand, use the steps below.
 
-1. Download `dyad.ink-kindle-v<version>.zip` from this repository's
-   Releases page and extract it. Inside are three folders:
+1. Download `dyad.ink-kindle-v<version>.zip` from the
+   [Releases page](https://github.com/acornelissen/dyad.ink-kindle/releases/latest)
+   and extract it. Inside are three folders:
 
    | Folder | What it holds |
    | --- | --- |
@@ -69,8 +72,8 @@ browsers, or if you prefer to do it by hand, use the steps below.
      Kindle.
 
 3. Copy some books anywhere on the Kindle, for example into `documents`.
-   EPUB works best; TXT, MD and XTC also open. Amazon's own formats (AZW,
-   KFX, MOBI) do not.
+   EPUB works best; TXT, Markdown and XTC also open. Amazon's own formats
+   (AZW, KFX, MOBI) and PDF do not.
 4. Eject the Kindle and unplug it.
 
 You should now have these on the Kindle's drive:
@@ -107,10 +110,13 @@ Delete these from the Kindle's drive:
 To remove everything dyad.ink kept as well, also delete:
 
 - `crosspoint/` (log files)
-- `.crosspoint/` (settings, reading positions, the Library index and book
-  caches; a hidden folder, so turn on hidden files on the computer to see
-  it)
+- `.crosspoint/` (settings, reading positions, the Library index, book
+  caches and logins; a hidden folder, so turn on hidden files on the
+  computer to see it)
 - `fonts/`, if you added nothing of your own there
+
+The manual lists the [other files](manual.md#files-dyadink-keeps-on-the-kindle)
+dyad.ink can write, such as `My Clippings.txt`.
 
 ## If something goes wrong
 

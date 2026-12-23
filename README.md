@@ -43,8 +43,9 @@ called CrossPoint for Kindle up to v0.4.1.
 
 ## What you get
 
-- CrossPoint's reader on a 300 ppi screen: footnotes open over the page,
-  search in the book, time left in the chapter, a dictionary.
+- CrossPoint's reader on a Kindle screen: footnotes open over the page,
+  search in the book, time left in the chapter, a dictionary (bring your
+  own StarDict files).
 - Controls sized for fingers (at least 9 mm). A two-finger tap goes Home
   from anywhere. The [manual](docs/manual.md#getting-around) has the touch
   map.
@@ -82,10 +83,10 @@ Kept up to date from test reports.
 | Paperwhite 3 (7th gen, 2015) | ✅ Works | Firmware 5.x, KUAL |
 | Scribe (1st gen, 2022) | ✅ Works | Firmware 5.19.4, Library scriptlet. The pen is not used yet |
 | Kindle (8th gen, 2016) | ✅ Works | Firmware 5.16.2.1.1, KUAL or Library scriptlet. Reading, touch, images, Wi-Fi transfer (`crosspoint.local` too) and the power button with dyad.ink's own sleep screen work. No front light on this model |
-| Oasis 3 (10th gen, 2019) | ✅ Works, bare system | Runs without Amazon's software (an Alpine chroot, `crosspoint-bare.sh`): touch, page buttons, auto flip, white and amber light, power-button sleep and Wi-Fi. Not yet tried from the normal Kindle UI. See [Development](docs/development.md#the-bare-system-oasis-3) |
-| Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while dyad.ink ran; later versions share the Kindle's light. Sleep, cover and Wi-Fi not yet reported |
+| Oasis 3 (10th gen, 2019) | ✅ Works, bare system | Runs without Amazon's software (an Alpine chroot, `crosspoint-bare.sh`): touch, page buttons, power-button sleep and wake, and Wi-Fi. Auto flip and the white and amber light are not yet confirmed on the device. Not yet tried from the normal Kindle UI. See [Development](docs/development.md#the-bare-system-oasis-3) |
+| Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. In v0.3.0 the light went off while the app ran; later versions share the Kindle's light (not yet reported). Sleep, cover and Wi-Fi not yet reported |
 | Kindle (7th gen, 2014) | ⚠️ Mostly works | Firmware 5.12.2.2, Library scriptlet. Reading, touch, images, power button sleep and Wi-Fi transfer work. No front light, but the light controls still showed. Renaming a file in the Wi-Fi page failed. Both causes were confirmed from its logs and fixed in v0.3.2 |
-| Paperwhite 4 (10th gen, 2018) | ❌ Froze at start | Firmware 5.18.1, KUAL. Froze during input setup when started from the stock UI (works under another Linux on the same Kindle). The cause was later found to be a kernel bug when writing the log; the next version works around it. Not yet confirmed on this Kindle |
+| Paperwhite 4 (10th gen, 2018) | ❌ Froze at start (v0.3.1) | Firmware 5.18.1, KUAL. Froze at start-up when started from the stock UI (it ran under another Linux on the same Kindle). The cause is a kernel bug when writing the log, found by the original port; v0.4.2 works around it. Not yet confirmed on this Kindle |
 | Any other Kindle | ❔ Untested | May work: screen size, touch and paths are detected at startup |
 
 ### Reporting a test
@@ -102,7 +103,8 @@ dyad.ink, a checklist of what worked, and these two files from the
    Without KUAL, copy `CrossPoint Probe.sh` from
    `extensions/crosspoint/extras` (on the Kindle once installed, or in the
    zip) into the Kindle's `documents` folder and tap Device Probe in the
-   Library (delete it again afterwards if you like). It only reads facts
+   Library (delete it again afterwards if you like). It writes
+   `crosspoint/probe.txt`. It only reads facts
    about the device and changes nothing. It keeps only the model part of
    the serial number.
 
@@ -125,6 +127,8 @@ the power button for about 40 seconds to restart the Kindle.
 - On a Kindle with its normal software, dyad.ink uses the Kindle's own
   Wi-Fi connection: join networks in the Kindle's settings.
   Hotspot mode is not available.
+- With the Kindle's normal software, sync and catalogue logins are kept
+  unencrypted in `.crosspoint/` on the USB drive.
 - Firmware updates over the air (OTA) are not available: they update an
   ESP32 reader, not a Kindle. Update dyad.ink with a new release zip.
 - Bluetooth page turners are not supported.

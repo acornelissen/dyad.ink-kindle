@@ -1,5 +1,5 @@
 #pragma once
-// Kindle, bare system: "Maintenance access" (Settings > System > Maintenance)
+// Kindle, bare system: "Maintenance access" (Settings > Connectivity)
 // switches Wi-Fi and an SSH server on and off through an outside helper.
 //
 // The helper is a root-owned program named by CPK_MAINT_CMD (environment

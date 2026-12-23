@@ -1,5 +1,5 @@
 #!/bin/sh
-# One-time setup for building CrossPoint for the Kindle Paperwhite 3.
+# One-time setup for building dyad.ink for Kindle (CrossPoint for jailbroken Kindles).
 #
 # Creates, under $WORK (default: the folder above this repo):
 #   kindle-tc/       compiler wrappers around Zig's clang (arm-linux-musleabihf, Cortex-A9)

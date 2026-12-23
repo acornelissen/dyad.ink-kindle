@@ -7,6 +7,12 @@ Benchmark: 7 mm, the size Dyadell already gives list rows (Apple's 44 pt is
 about 7 mm, Material's 48 dp 7.6 mm). Gaps between targets are dead: a tap
 there does nothing (`findTouch` needs exact containment).
 
+Status (2026-12-23): all five options were applied (see "Done" below), with
+the target raised from 7 mm to 9 mm for every theme (`src/KindleTouch.h`,
+`kTargetMm`). The tables below record the sizes before the change and use
+the 7 mm benchmark.
+The "Done" list does not cover the top-strip conflict (a header tap opens the light panel).
+
 ## Under 7 mm
 
 Height of the hit area (the smaller dimension) in mm, PW3 / Oasis 3 / Scribe:

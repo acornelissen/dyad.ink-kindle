@@ -5,11 +5,11 @@
 # iptables, and restores nothing: there is no Kindle UI to give back.
 #
 # Run it from a shell, in the foreground:  sh crosspoint-bare.sh
-# Home > Power > Restart CrossPoint starts CrossPoint again through this script
+# Home > Power > Restart dyad.ink starts CrossPoint again through this script
 # (exit status 11, see the loop below). Leave it with
 # Home > Power > "Exit to Kindle" (exit status 10,
 # passed on as this script's own: the caller decides what to boot) or Ctrl-C.
-# With CPK_USB_TRANSFER=1, Home > "USB transfer" exits with status 12, also
+# With CPK_USB_TRANSFER=1, Home > Get books > "USB transfer" exits with status 12, also
 # passed on as this script's own. With CPK_KINDLE_RESTART=1, Home > Power >
 # "Restart Kindle" exits with status 13, passed on the same way.
 # With no Amazon power daemon, CrossPoint itself powers the Kindle off when
@@ -46,8 +46,8 @@
 #                      any other exit it keeps the sleep screen up instead.
 #                      Unset (default): see CPK_SUSPEND.
 #   CPK_MAINT_CMD      absolute path of a root-owned helper that turns Wi-Fi
-#                      and an SSH server on and off (Settings > System >
-#                      Maintenance > "Maintenance access"). CrossPoint runs it
+#                      and an SSH server on and off (Settings > Connectivity >
+#                      "Maintenance access"). CrossPoint runs it
 #                      without a shell as `<cmd> on|off|status` and turns it
 #                      off before every sleep, restart and exit. Unset: this
 #                      script sets it to bin/maint.sh when that file is a
@@ -56,7 +56,7 @@
 #                      checks the same before every run. Unset and no
 #                      trusted bin/maint.sh: the row is not shown.
 #   CPK_WIFI_CMD       absolute path of a root-owned helper that keeps the
-#                      saved Wi-Fi networks (Settings > "Wi-Fi": list, scan,
+#                      saved Wi-Fi networks (Settings > Connectivity > "Wi-Fi": list, scan,
 #                      add, forget) and brings the link up and down for the
 #                      reader's network features (`up`, `down`, `status`).
 #                      CrossPoint runs it without a shell as `<cmd> <op>`; a
@@ -73,8 +73,8 @@
 #                      offering the storage over USB and restarting the
 #                      Kindle when the computer ejects it; CrossPoint does
 #                      nothing with USB itself. Anything but 1 = not shown.
-#   CPK_KINDLE_RESTART 1 = Settings > System shows "Restart Kindle" (below
-#                      Restart): after a confirmation CrossPoint draws a last
+#   CPK_KINDLE_RESTART 1 = Home > Power shows "Restart Kindle" (below
+#                      Restart dyad.ink): after a confirmation CrossPoint draws a last
 #                      screen and exits with status 13. The caller handles
 #                      that status by shutting the Kindle down cleanly and
 #                      rebooting it into CrossPoint; CrossPoint reboots
@@ -106,7 +106,7 @@
 #                      and max_brightness, and only writes brightness.
 #   CPK_LOG            - = log to this terminal instead of crosspoint.log
 
-# Home > Power > Restart CrossPoint: CrossPoint exits with status 11 and this
+# Home > Power > Restart dyad.ink: CrossPoint exits with status 11 and this
 # script runs again from the top, read from disk again and with the
 # environment it was first given. So an updated launcher, helper or default
 # takes effect, not only an updated binary. The loop below is all that an

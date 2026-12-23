@@ -1,8 +1,44 @@
 # Navigation rework and dyad.ink improvements: agreed plan
 
-Decided 2026-12-21. Nothing here is implemented yet. It starts after the
-work in progress on `tools/build.py`, `src/HalGPIO.cpp` and the launchers
-has landed.
+Decided 2026-12-21. Kept as a record: the plan below is as written, with
+a status on each step.
+
+## Status (2026-12-23)
+
+Landed: steps A and 1 to 12, all on main, in these commits.
+
+- A: `0ee649f` (bare File transfer and Calibre, with the guard), `3c5eec8`
+  (framework cross-site guard), `574a047` (fetch time limit), `6a92ab2`
+  (keep-awake holds), `03d10e4` (atomic saves), `fe0383c` (busy loop),
+  `ef6baf1` (chapter-edge turns).
+- 1: `62ed179`. 2: `a865fb6`. 3: `2bd79b1`. 4: `f658efc`. 5: `be3ede9`.
+- 6: `ede3884` (groups), `eab28bf` (Back to previous place), `60086f2`
+  (Search). 7: `8aaaf77`. 8: `3cafdd5`, `4287b0e` (help lines).
+- 9: `de798aa`. 10: `0ad832f`. 11: `daa5cf9`.
+- 12: `e0907ee` (part 1), `859d0f2` (part 2).
+
+Changed from the plan:
+
+- Archivo is dyad.ink's compiled faces at first, then port-generated faces
+  (`tools/make_dyadell_faces.py`), not a vector TTF.
+- Dyadell's Home (dyad.ink's Open book home, "Bookplate" layout, with the
+  pet and a daily goal) was later taken after all: `19d82a1`, `013a18e`.
+  The plan listed it as not taken. Later rounds also moved the touch
+  target to 9 mm in every theme (`05a8a6a`) and added a flash on release
+  (`32ade38`); see `dyadell-touch-audit.md`.
+- No touch page-turn long press (step 8). Sleep screen: dyad.ink's other
+  layouts (Last line, Literary clock, Word, colophon, finish forecast) not
+  ported (step 11). One note per footnote sheet (step 9).
+- The firmware pin moved from `d227038` to release 2.1.0 (`85ec21d`).
+
+Still open:
+
+- On-device checks listed under "Not yet verified" (not re-run since).
+- Upstream reports and the "Send upstream from dyad.ink" list: not sent.
+- "At the next upstream release": no `KindleCacheMigration.cpp` exists in
+  the tree. Whether 2.1.0 needed the cache rename (#4766) was not checked
+  for this note.
+- The chapter-edge page turns upstream report.
 
 Sources: a read-only audit of every menu in both modes (64 findings) and a
 diff of dyad.ink (`../dyadink-firmware`, revision `04994b31`) against the
@@ -135,18 +171,21 @@ Each step ships alone and updates README and CLAUDE.md for what it moves.
 | A | Security and data safety | S each | Port files only; see below. First. |
 | 1 | Back strip off on Home; confirm Maintenance access; hide haptics and tilt; lock two-finger tap | S | Done. The lock needed patches (`MappedInputManager.cpp`, `HomeButtonSettingsActivity`) |
 | 2 | English overrides file and build check | S | Done: `i18n/english-overrides.yaml`, `tools/i18n_overrides.py`; fails on an unknown key or a changed printf specifier |
-| 3 | Power screen, Home "Power" row, Maintenance submenu dissolved, Sleep row | M | Done: `src/KindlePowerActivity`, Lucide power icon (`BaseTheme.h` enum patch). Sleep takes the power-button sleep path (`kindleTakeSleepRequest` in the main loop); still needs a device test on powerd-owned models. Maintenance stays in System (access row only, shown only with a trusted helper) until step 4. USB transfer stays above Power until step 5. `build.py` now refuses a file listed twice in SOURCE_PATCHES |
+| 3 | Power screen, Home "Power" row, Maintenance submenu dissolved, Sleep row | M | Done. `src/KindlePowerActivity`, Lucide power icon (`BaseTheme.h` enum patch). Sleep takes the power-button sleep path (`kindleTakeSleepRequest` in the main loop); still needs a device test on powerd-owned models. Maintenance stays in System (access row only, shown only with a trusted helper) until step 4. USB transfer stays above Power until step 5. `build.py` now refuses a file listed twice in SOURCE_PATCHES |
 | 4 | Wi-Fi and Maintenance access into Connectivity; hide dead rows by capability | M | Done: `src/KindleSettingsRows.h` (tested) behind `addAction` and `isHiddenOnDevice()`; both `SettingsListActivity` patches gone. Hidden: firmware Wi-Fi networks (bare, offline), Sync, OPDS, Manage fonts (offline), update rows (always), power button settings (powerd owns sleep). The Maintenance access screen keeps one row, "Allow maintenance logins", for its state and address. Side buttons (step 8) and Sync clock now (inside Clock) not touched |
-| 5 | Get books hub; five fixed Home rows from one tested table; Cover Grid removed | L | Done: `src/KindleGetBooks.h` (Home rows and hub rules, tested), `src/KindleGetBooksActivity.*`; Wi-Fi transfer and Calibre open their mode directly; leaving them goes Home, not back to Get books (they replace the screen stack, as upstream's File transfer does) |
-| 6 | Reader menu: Go home first, headings, Search, Back row, Delete book cache confirm | L | Part 1 done: groups (`src/KindleReaderMenu.h`, tested), headings, "›", Delete book cache confirm; the toolbar More panel takes the order but not headings or "›". Part 2 done: Back to previous place (dyad.ink `JumpBack.h` copied unchanged to `src/dyadink/`, its test through `tests/gtest/gtest.h`). Part 3 done: Search (`src/KindleBookSearchActivity.cpp`, adapted from dyad.ink `BookSearchActivity`; `BookSearch.h`, `PhraseMatcher`, `VisibleTextScanner` copied unchanged, tests in `tests/dyadink/run.sh`) |
-| 7 | Back strip on screens over the reader | S | Done: `kindleSetActivity` gets `isForegroundReader()` (ActivityManager patch). qemu: a left-edge tap in the reader menu closes it (it used to pick the row); on the page it still turns back. Needs an on-device check |
-| 8 | Settings headings, refile, Controls cleanup, chevrons, path trail, help lines | M | Part 1 done: refile (Library gains Show hidden files, Show file extensions, Clear reading cache), Display headings (`kindle_rows::displayGroup`, tested), Page buttons only with page keys (`kindle_input::hasPageKeys()`), "›" on action rows, no Sync clock now. Part 2 done (2026-12-22): help lines under every Settings row (`src/KindleSettingHelp.cpp`). Decided: no touch page-turn long press (a long press on the page selects text); the page keys' long-press row stays inside Page buttons, hidden without keys. The path trail is step 12's breadcrumb; the sleep content is step 11's Sleep screen values |
+| 5 | Get books hub; five fixed Home rows from one tested table; Cover Grid removed | L | Done. `src/KindleGetBooks.h` (Home rows and hub rules, tested), `src/KindleGetBooksActivity.*`; Wi-Fi transfer and Calibre open their mode directly; leaving them goes Home, not back to Get books (they replace the screen stack, as upstream's File transfer does) |
+| 6 | Reader menu: Go home first, headings, Search, Back row, Delete book cache confirm | L | Done in three parts. Part 1 done: groups (`src/KindleReaderMenu.h`, tested), headings, "›", Delete book cache confirm; the toolbar More panel takes the order but not headings or "›". Part 2 done: Back to previous place (dyad.ink `JumpBack.h` copied unchanged to `src/dyadink/`, its test through `tests/gtest/gtest.h`). Part 3 done: Search (`src/KindleBookSearchActivity.cpp`, adapted from dyad.ink `BookSearchActivity`; `BookSearch.h`, `PhraseMatcher`, `VisibleTextScanner` copied unchanged, tests in `tests/dyadink/run.sh`) |
+| 7 | Back strip on screens over the reader | S | Done, needs an on-device check. `kindleSetActivity` gets `isForegroundReader()` (ActivityManager patch). qemu: a left-edge tap in the reader menu closes it (it used to pick the row); on the page it still turns back. Needs an on-device check |
+| 8 | Settings headings, refile, Controls cleanup, chevrons, path trail, help lines | M | Done, changed (no long-press row). Part 1 done: refile (Library gains Show hidden files, Show file extensions, Clear reading cache), Display headings (`kindle_rows::displayGroup`, tested), Page buttons only with page keys (`kindle_input::hasPageKeys()`), "›" on action rows, no Sync clock now. Part 2 done (2026-12-22): help lines under every Settings row (`src/KindleSettingHelp.cpp`). Decided: no touch page-turn long press (a long press on the page selects text); the page keys' long-press row stays inside Page buttons, hidden without keys. The path trail is step 12's breadcrumb; the sleep content is step 11's Sleep screen values |
 | 9 | Footnote popup | L | Done: sheet over the page with "Go to note" and "Close" (`src/KindleReaderNote.cpp`); dyad.ink `NoteText` copied unchanged, its 27 tests in `tests/dyadink/run.sh`; hostile-chapter test `tests/kindle_note_test.cpp` (decoys, unclosed quotes, deep nesting, endless notes, past 2 MB: buffer and text stay bounded). Only one note per sheet; dyad.ink's next/previous between notes on a page not ported |
 | 10 | Time left in chapter and chapter edge mark | M | Done: time left after the chapter page count once the pace is known (no setting); edge mark a Customise status bar row, off by default; both in `/.crosspoint/kindle-reader.txt` (`src/KindleReaderExtras.*`) |
-| 11 | Sleep screen layouts: book info, highlight, if-found footer, jacket, rotation | M | Done: three Sleep screen values (Book info, Highlight, Rotate: cover, Book info, highlight in turn), If found footer on every fresh sleep screen, jacket for a book with no cover (`src/KindleSleepScreen.*`, rules tested). Port-owned English keys now possible (`i18n/english-additions.yaml`). Not ported: dyad.ink's Last line, Literary clock, Word, colophon and finish forecast layouts |
-| 12 | Dyadell theme | L | Part 1 done: theme class (`src/KindleDyadellTheme.*`), value 4 in Cover Grid's place and the default for new settings files, mm sizes and crisp rules, breadcrumb header (the crumb is the Back tap target), Bar focus (SDK patch), Home rows, popups with a hard shadow. Left (part 2): Archivo font, calm message pages, catalogue header, the option popup's breadcrumb overlay, per-screen consistency (dyad.ink 776ab55d). Part 2 done (2026-12-22): Archivo (dyad.ink's compiled faces, not a TTF: the UI is drawn at logical size and scaled, so a TTF draws no sharper), tracked capitals, full stops with name titles exempt, message pages, catalogue header, black option-popup focus, underlined tabs, path footer. Not taken: dyad.ink's full-screen option lists (they would break touch in the popup), Library's header (keeps its Refresh and Search buttons) |
+| 11 | Sleep screen layouts: book info, highlight, if-found footer, jacket, rotation | M | Done, changed (fewer layouts than dyad.ink). Three Sleep screen values (Book info, Highlight, Rotate: cover, Book info, highlight in turn), If found footer on every fresh sleep screen, jacket for a book with no cover (`src/KindleSleepScreen.*`, rules tested). Port-owned English keys now possible (`i18n/english-additions.yaml`). Not ported: dyad.ink's Last line, Literary clock, Word, colophon and finish forecast layouts |
+| 12 | Dyadell theme | L | Done, changed (compiled faces, not a TTF; Home added later). Part 1 done: theme class (`src/KindleDyadellTheme.*`), value 4 in Cover Grid's place and the default for new settings files, mm sizes and crisp rules, breadcrumb header (the crumb is the Back tap target), Bar focus (SDK patch), Home rows, popups with a hard shadow. Left (part 2): Archivo font, calm message pages, catalogue header, the option popup's breadcrumb overlay, per-screen consistency (dyad.ink 776ab55d). Part 2 done (2026-12-22): Archivo (dyad.ink's compiled faces, not a TTF: the UI is drawn at logical size and scaled, so a TTF draws no sharper), tracked capitals, full stops with name titles exempt, message pages, catalogue header, black option-popup focus, underlined tabs, path footer. Not taken: dyad.ink's full-screen option lists (they would break touch in the popup), Library's header (keeps its Refresh and Search buttons) |
 
 ### Step 12: Dyadell theme
+
+Status: done, changed (see the status block above). The bullets below are
+the plan as written.
 
 Source: dyad.ink `src/components/themes/dyadell/` (225 lines over
 `LyraTheme`), its commits `839c8e77` to `d77688e9`, `7748a9ba` (message
@@ -220,6 +259,8 @@ Tracked as a separate spike; Dyadell does not depend on it.
 
 ### Step A: security and data safety
 
+Status: all six items done.
+
 | Item | Where | Fix |
 |---|---|---|
 | Cross-site guard | `src/WebServer.cpp` (`Access-Control-Allow-Origin: *`, no login) | Done. Bare: the rules of `0ee649f`. Framework: `checkFrameworkHead`/`checkFrameworkWsHandshake` (`KindleServeRules.h`): Host must be an IPv4 address, `crosspoint.local` or `localhost` (421), Origin if sent the same host (403); no Origin still works. `Access-Control-Allow-Origin` dropped in both modes |
@@ -230,6 +271,9 @@ Tracked as a separate spike; Dyadell does not depend on it.
 | Chapter-edge page turns | `EpubReaderActivity.cpp` | Done: two patches through dyad.ink `PageTurn.h` (copied unchanged to `src/dyadink/util/`, its test in `tests/dyadink/`). Neither case can be made in qemu on this pin (the parser always emits a page; a partial cache needs heap pressure); normal turns checked unchanged. Upstream report still to send |
 
 ## At the next upstream release
+
+Status: the firmware is on 2.1.0 now; these items are open unless noted in
+the status block at the top.
 
 - Upstream #4766 renames every book cache. Ship a one-time rename
   (`src/KindleCacheMigration.cpp`, modelled on dyad.ink's
@@ -243,6 +287,8 @@ Tracked as a separate spike; Dyadell does not depend on it.
   truncated-feed notice, KOReader sync fixes, cover-grid repaint fixes.
 
 ## Send upstream from dyad.ink
+
+Status: open, nothing sent.
 
 Dated closing bookmarks, vocabulary sentence, real-page text preview,
 cover-cache integrity, build-ahead, glyph-cache lifetime, web file manager
@@ -260,6 +306,8 @@ order, printf check in `gen_i18n.py`.
   companion panel, the Dyadell theme.
 
 ## Not yet verified
+
+Status: open.
 
 - Removing `FREEINK_CAP_HAPTIC` still compiles.
 - The sleep request path from a row on powerd-owned models.

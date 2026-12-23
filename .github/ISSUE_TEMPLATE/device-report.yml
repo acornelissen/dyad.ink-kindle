@@ -1,5 +1,5 @@
 name: Device report
-description: How CrossPoint runs on your Kindle, especially a model that is not tested yet. Two files from the Kindle let us fix things without owning the device.
+description: How dyad.ink for Kindle runs on your Kindle, especially a model that is not tested yet. Two files from the Kindle let us fix things without owning the device.
 title: "[Device] "
 labels: ["device report"]
 body:
@@ -8,12 +8,12 @@ body:
       value: |
         Thanks for testing! The two files below are what we need most. Both are on the Kindle's USB drive, in the `crosspoint` folder.
 
-        - **`crosspoint.log`**: written every time CrossPoint runs. Run one session first (open a book, turn a few pages, try sleep and the cover if you have one, then Home → Exit CrossPoint…).
-        - **`probe.txt`**: in KUAL, **CrossPoint Reader → Probe this Kindle**. Without KUAL, copy `CrossPoint Probe.sh` from the zip's `extensions/crosspoint/extras` folder into the Kindle's `documents` folder and tap **Device Probe** in the Library. It only reads facts about the device (screen, touch, battery, light, cover, sleep) and changes nothing. It keeps only the model part of the serial number and reads no Wi-Fi names or account details.
+        - `crosspoint.log`: written every time dyad.ink runs. Run one session first (open a book, turn a few pages, try the light, sleep and the cover if you have one, then Home → Power → Exit to Kindle).
+        - `probe.txt`: in KUAL, choose dyad.ink for Kindle → Probe this Kindle. Without KUAL, copy `CrossPoint Probe.sh` from `extensions/crosspoint/extras` (on the Kindle, or in the zip) into the Kindle's `documents` folder and tap Device Probe in the Library. It only reads facts about the device (screen, touch, battery, light, cover, sleep) and changes nothing. It keeps only the model part of the serial number and reads no Wi-Fi names or account details.
 
-        **Privacy:** from v0.3.1 on, neither file records Wi-Fi network names, IP or MAC addresses, host names, user names or login tokens. Please still look them over before attaching: this issue is public. Don't post anything else personal here, such as names, email addresses or passwords.
+        Neither file records Wi-Fi network names, IP or MAC addresses, host names, user names or login tokens (from v0.3.1), or book file names, folders, titles and authors (from v0.4.0). Please still look them over before attaching: this issue is public. Don't post anything else personal here, such as names, email addresses or passwords.
 
-        If CrossPoint gets stuck, hold the power button for about 40 seconds to restart the Kindle.
+        If dyad.ink gets stuck, hold the power button for about 40 seconds to restart the Kindle.
   - type: dropdown
     id: model
     attributes:
@@ -44,19 +44,20 @@ body:
   - type: dropdown
     id: launch
     attributes:
-      label: How you start CrossPoint
+      label: How you start dyad.ink
       options:
         - KUAL
         - Scriptlet in the Library (modern jailbreak, no KUAL)
         - Shell / SSH
+        - Bare system (crosspoint-bare.sh, no Amazon software)
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: dyad.ink for Kindle version
-      description: The version in the zip's name, or "build from Actions" with the date.
-      placeholder: "0.2.0"
+      description: The version in Settings → System → About or in the zip's name, or "build from Actions" with the date.
+      placeholder: "0.4.2"
     validations:
       required: true
   - type: checkboxes
@@ -65,16 +66,16 @@ body:
       label: What works
       description: Tick what you tried and saw working. Leave the rest blank and describe problems below.
       options:
-        - label: CrossPoint starts and draws its home screen
+        - label: dyad.ink starts and draws its Home screen
         - label: Taps land where I touch (menus, file browser)
-        - label: Back (tap the left edge in menus, or the ← in headers)
+        - label: Back (tap the left edge in menus, or the ‹ in headers)
         - label: Opening a book and turning pages (tap and swipe)
         - label: Images in books
         - label: Front light (tap the top centre)
         - label: Sleep and wake with the power button
         - label: Sleep and wake with the cover
         - label: Wi-Fi file transfer
-        - label: Exit returns to the normal Kindle screen
+        - label: Home → Power → Exit to Kindle returns to the normal Kindle screen
   - type: textarea
     id: problems
     attributes:

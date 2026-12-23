@@ -7,6 +7,13 @@ PW3 panel. Physical size = logical pixels x zoom / 300 ppi. Angles assume a
 35 cm reading distance. Benchmark: ISO 9241's screen guidance, a capital
 height of at least 16 arcminutes, 20-22 preferred.
 
+Status (2026-12-23): options A, C, D and E were applied (see "Done" below):
+port-generated Archivo faces in `src/fonts/` (`tools/make_dyadell_faces.py`),
+two size sets chosen by zoom in `src/KindleDyadellFonts.cpp`, heavier
+weights, a drawn Back chevron. Option B (zoom 136%) was not applied; the
+default zoom is still 125% on the PW3. The tables under "Sizes on each
+panel" and "Findings" describe the faces before the change.
+
 ## Sizes on each panel
 
 Capital height (mm / arcmin) and stroke width in panel pixels:
