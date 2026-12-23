@@ -409,8 +409,8 @@ deletes anything.
 `manifest.json` and the zip). `.github/workflows/pages.yml` publishes it to
 GitHub Pages; the release workflow calls it after each release while the
 repository variable `PAGES_ENABLED` is `true` (it is), and it can be run by
-hand for any release. The page is at https://cornelissen.me/dyad.ink-kindle/
-(planned to move to kindle.dyad.ink). `tests/installer/e2e.py` runs the page
+hand for any release. The page is at https://kindle.dyad.ink/.
+`tests/installer/e2e.py` runs the page
 end to end in Chromium (local only; its header has the commands).
 
 ## The original Kindle port

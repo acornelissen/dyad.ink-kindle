@@ -42,9 +42,8 @@ build, tests, releases).
 - GitHub: `acornelissen/dyad.ink-kindle`, public. Pass
   `-R acornelissen/dyad.ink-kindle` to `gh` (some `gh` commands resolve to
   the upstream remote otherwise). Pages is on (`PAGES_ENABLED=true`, deploy
-  from Actions): the web installer is at
-  https://cornelissen.me/dyad.ink-kindle/ ; `kindle.dyad.ink` is planned but
-  not set up, so link the cornelissen.me address for now.
+  from Actions): the web installer is at https://kindle.dyad.ink/ (the old
+  cornelissen.me/dyad.ink-kindle/ address redirects there).
 
 ## Build and test
 
@@ -949,7 +948,7 @@ Dyadell's Home (dyad.ink's Open book home, `04994b31`;
 - Release steps are in `docs/development.md` ("Releases"); version in
   `VERSION`, history in `CHANGELOG.md` (the tag's section becomes the
   release notes). The web installer updates itself from the release (see
-  "Web installer"); check https://cornelissen.me/dyad.ink-kindle/ after a
+  "Web installer"); check https://kindle.dyad.ink/ after a
   release.
 - Fonts: one built in (Noto Sans). The zip's `fonts/` carries six OFL TTF
   families from google/fonts (pinned in `tools/setup.sh`, listed in

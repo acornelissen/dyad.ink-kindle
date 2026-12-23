@@ -34,7 +34,7 @@ itself changes nothing outside its own files.
 
 ## Install
 
-The easiest way is the [web installer](https://cornelissen.me/dyad.ink-kindle/): with Chrome or Edge on a
+The easiest way is the [web installer](https://kindle.dyad.ink/): with Chrome or Edge on a
 computer, plug the Kindle in, open the page and follow its steps. It
 copies the latest release onto the Kindle and checks every file. It only
 adds or replaces dyad.ink's own files and the fonts, and never deletes
@@ -93,7 +93,7 @@ Kindle's own reader, choose **Home → Power → Exit to Kindle**.
 
 ## Update
 
-Open the [web installer](https://cornelissen.me/dyad.ink-kindle/) again, or download the new release zip and
+Open the [web installer](https://kindle.dyad.ink/) again, or download the new release zip and
 copy its three folders onto the Kindle the same way as when you installed it. Your settings, reading positions and
 Library are kept: they live in `crosspoint/` and `.crosspoint/` on the
 drive, which the zip does not touch.

@@ -17,7 +17,7 @@ It runs as an app: tap **dyad.ink for Kindle** in the Kindle's Library, read,
 and choose **Exit to Kindle** to be back in the normal Kindle UI. Your books
 and the Kindle's own reader are left as they are.
 
-Install it from your browser with the [web installer](https://cornelissen.me/dyad.ink-kindle/)
+Install it from your browser with the [web installer](https://kindle.dyad.ink/)
 (Chrome or Edge on a computer), or by hand with the
 [install guide](docs/install.md).
 
