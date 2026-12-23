@@ -75,7 +75,8 @@ mode is not tested on this model. i.MX7D, Cortex-A7, 494 MB RAM. On the
 device: touch, the page keys and the power key work; sleep is a soft sleep
 (sleep screen, CPU idle) unless suspend is turned on (below). Power-key
 sleep and wake through `CPK_SUSPEND_CMD` work (a 17 s sleep, woken by one
-press). The auto flip has run only under emulation so far.
+press). The auto flip and the white and amber light work on the device
+(confirmed 2026-12-23).
 
 - Display: `mxc_epdc_v2_fb`, 1264 x 1680 portrait, 8 bpp, stride 1280,
   rota 0. FBInk: "Oasis 3", platform Zelda (from `/proc/usid`). Default zoom
@@ -97,8 +98,8 @@ press). The auto flip has run only under emulation so far.
   round, else no change; two readings in a row, twice a second while awake.
   Turned round, the frame is sent turned by 180 degrees, touches are turned
   back before the panel mapping, and KEY_PAGEUP becomes next (the lower
-  button). CrossPoint never writes the sensor's files. The values may be
-  dead in bare mode; not yet checked.
+  button). CrossPoint never writes the sensor's files. Works on the device
+  in bare mode.
 - Cover GPIO (the default on a bare system): the hall sensor's line is
   GPIO 54 (bank 2 at 30210000, line 22; device tree
   `int-gpios = <&gpio2 22 0>`). The driver does not request it, so it
@@ -132,6 +133,7 @@ press). The auto flip has run only under emulation so far.
   channel. `CPK_LIGHT_SYSFS` overrides the white folder(s),
   `CPK_LIGHT_WARM_SYSFS` the amber one(s); each must be
   `/sys/class/backlight/<name>` with `brightness` and `max_brightness`.
+  Brightness and warmth work on the device.
 - Battery: `/sys/class/power_supply/max77796-battery/capacity` (already in
   the battery search); with no powerd, CrossPoint watches it itself.
 - Sleep: `/sys/power/state` mem works, RTC wake works. Wi-Fi must be down
