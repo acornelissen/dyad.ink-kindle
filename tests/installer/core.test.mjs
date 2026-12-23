@@ -90,7 +90,7 @@ async function manifestFor(content = CONTENT) {
     const b = enc.encode(text);
     files.push({ path, size: b.length, sha256: await sha256(b) });
   }
-  return { version: "0.4.0", files, zip: { name: "crosspoint-kindle-v0.4.0.zip", size: 10 } };
+  return { version: "0.4.0", files, zip: { name: "dyad.ink-kindle-v0.4.0.zip", size: 10 } };
 }
 const BASE = "https://example.test/installer/";
 function siteFetch(content = CONTENT, log = []) {
@@ -136,7 +136,7 @@ test("parseManifest accepts a good list", async () => {
   const m = parseManifest(JSON.stringify(await manifestFor()));
   assert.equal(m.version, "0.4.0");
   assert.equal(m.files.length, 4);
-  assert.equal(m.zip.name, "crosspoint-kindle-v0.4.0.zip");
+  assert.equal(m.zip.name, "dyad.ink-kindle-v0.4.0.zip");
 });
 
 test("parseManifest refuses bad lists", async () => {

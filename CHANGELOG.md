@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+The app is now called dyad.ink for Kindle (was CrossPoint for Kindle): in
+the Library, the KUAL menu, Power (Restart dyad.ink), the guides and the
+zip (`dyad.ink-kindle-v<version>.zip`). Folders and files on the Kindle keep
+their names, so an update merges onto the old install as before.
+
 Fixes from the original Kindle port ([chamnit/crosspoint-kindle](https://github.com/chamnit/crosspoint-kindle)),
 adapted to this one.
 

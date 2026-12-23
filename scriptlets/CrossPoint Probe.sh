@@ -1,6 +1,6 @@
 #!/bin/sh
 # Name: Device Probe
-# Author: CrossPoint for Kindle
+# Author: dyad.ink for Kindle
 # Icon: icons/probe.png
 #
 # Scriptlet for modern jailbreaks (no KUAL): collects read-only facts about

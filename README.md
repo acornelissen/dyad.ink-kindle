@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/header.png" alt="CrossPoint Reader for Kindle: two Kindles, one showing CrossPoint's Home with the book being read, one showing a page of Pride and Prejudice" width="100%">
+  <img src="docs/images/header.png" alt="dyad.ink for Kindle: two Kindles, one showing Home with the book being read, one showing a page of Pride and Prejudice" width="100%">
 </p>
 
 <p align="center">
@@ -10,15 +10,17 @@
   <a href="docs/development.md"><b>Development</b></a>
 </p>
 
-An unofficial port of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader),
-the open-source firmware for small ESP32 e-readers, to jailbroken Kindles.
-It runs as an app: tap **CrossPoint Reader** in the Kindle's Library, read,
+dyad.ink for Kindle is an unofficial e-reader for jailbroken Kindles, built on
+[CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader),
+the open-source firmware for small ESP32 e-readers.
+It runs as an app: tap **dyad.ink for Kindle** in the Kindle's Library, read,
 and choose **Exit to Kindle** to be back in the normal Kindle UI. Your books
 and the Kindle's own reader are left as they are.
 
 Current version: v0.4.1. Tested on the Paperwhite 3, the Scribe (1st
 gen), the Kindle (8th gen) and the Oasis 3; others may work. If you try one,
-please [report how it went](#reporting-a-test).
+please [report how it went](#reporting-a-test). dyad.ink for Kindle was
+called CrossPoint for Kindle up to v0.4.1.
 
 ## A look around
 
@@ -44,7 +46,7 @@ please [report how it went](#reporting-a-test).
   map.
 - Books from the USB drive (EPUB, TXT, Markdown, XTC), from a browser over
   Wi-Fi, from Calibre or OPDS catalogues. KOReader sync keeps your place.
-- The Kindle's own software is left alone. If CrossPoint fails to start,
+- The Kindle's own software is left alone. If dyad.ink fails to start,
   the Kindle UI comes back.
 
 ## How it works, in short
@@ -62,7 +64,7 @@ details.
 
 | | |
 | --- | --- |
-| [Install guide](docs/install.md) | What you need (a jailbroken Kindle with the Universal Hotfix), installing, updating and removing CrossPoint |
+| [Install guide](docs/install.md) | What you need (a jailbroken Kindle with the Universal Hotfix), installing, updating and removing dyad.ink |
 | [User manual](docs/manual.md) | Getting around by touch, Home, reading, the reader menu, getting books, fonts, settings, sleep and battery, troubleshooting |
 | [Development](docs/development.md) | How the port works, the bare system (Oasis 3), building, testing and releases |
 | [Kindle models](docs/models.md) | Facts per model and what each test found |
@@ -75,9 +77,9 @@ Kept up to date from test reports.
 | --- | --- | --- |
 | Paperwhite 3 (7th gen, 2015) | ✅ Works | Firmware 5.x, KUAL |
 | Scribe (1st gen, 2022) | ✅ Works | Firmware 5.19.4, Library scriptlet. The pen is not used yet |
-| Kindle (8th gen, 2016) | ✅ Works | Firmware 5.16.2.1.1, KUAL or Library scriptlet. Reading, touch, images, Wi-Fi transfer (`crosspoint.local` too) and the power button with CrossPoint's own sleep screen work. No front light on this model |
+| Kindle (8th gen, 2016) | ✅ Works | Firmware 5.16.2.1.1, KUAL or Library scriptlet. Reading, touch, images, Wi-Fi transfer (`crosspoint.local` too) and the power button with dyad.ink's own sleep screen work. No front light on this model |
 | Oasis 3 (10th gen, 2019) | ✅ Works, bare system | Runs without Amazon's software (an Alpine chroot, `crosspoint-bare.sh`): touch, page buttons, auto flip, white and amber light, power-button sleep and Wi-Fi. Not yet tried from the normal Kindle UI. See [Development](docs/development.md#the-bare-system-oasis-3) |
-| Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while CrossPoint ran; later versions share the Kindle's light. Sleep, cover and Wi-Fi not yet reported |
+| Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. The light went off while dyad.ink ran; later versions share the Kindle's light. Sleep, cover and Wi-Fi not yet reported |
 | Kindle (7th gen, 2014) | ⚠️ Mostly works | Firmware 5.12.2.2, Library scriptlet. Reading, touch, images, power button sleep and Wi-Fi transfer work. No front light, but the light controls still showed. Renaming a file in the Wi-Fi page failed. Both causes were confirmed from its logs and fixed in v0.3.2 |
 | Paperwhite 4 (10th gen, 2018) | ❌ Froze at start | Firmware 5.18.1, KUAL. Froze during input setup when started from the stock UI (works under another Linux on the same Kindle). The cause was later found to be a kernel bug when writing the log; the next version works around it. Not yet confirmed on this Kindle |
 | Any other Kindle | ❔ Untested | May work: screen size, touch and paths are detected at startup |
@@ -86,13 +88,13 @@ Kept up to date from test reports.
 
 Open a [device report](../../issues/new?template=device-report.yml) (an
 issue form). It asks for your model, firmware version and how you start
-CrossPoint, a checklist of what worked, and these two files from the
+dyad.ink, a checklist of what worked, and these two files from the
 `crosspoint` folder on the Kindle's USB drive:
 
-1. `crosspoint.log`, written each time CrossPoint runs. Run one session
+1. `crosspoint.log`, written each time dyad.ink runs. Run one session
    first: open a book, turn a few pages, try the light, sleep and the cover,
    then Home → Power → Exit to Kindle.
-2. `probe.txt`: in KUAL, choose CrossPoint Reader → Probe this Kindle.
+2. `probe.txt`: in KUAL, choose dyad.ink for Kindle → Probe this Kindle.
    Without KUAL, copy `CrossPoint Probe.sh` from
    `extensions/crosspoint/extras` (on the Kindle once installed, or in the
    zip) into the Kindle's `documents` folder and tap Device Probe in the
@@ -100,14 +102,14 @@ CrossPoint, a checklist of what worked, and these two files from the
    about the device and changes nothing. It keeps only the model part of
    the serial number.
 
-Neither file records personal data: CrossPoint leaves Wi-Fi network names,
+Neither file records personal data: dyad.ink leaves Wi-Fi network names,
 IP and MAC addresses, host names, user names and login tokens out of its log
 (you see `<network>`, `<ip>`, `<user>` and so on in their place), and the
 probe does not collect them. Book file names, folders, titles and authors
 stay out too (`<path>.epub`, `<book>`). Issues are public, so look the files
 over before attaching them anyway.
 
-Photos of anything that looks wrong help too. If CrossPoint gets stuck, hold
+Photos of anything that looks wrong help too. If dyad.ink gets stuck, hold
 the power button for about 40 seconds to restart the Kindle.
 
 ## Known limitations
@@ -116,11 +118,11 @@ the power button for about 40 seconds to restart the Kindle.
   Kindles may work (FBInk and the input code are generic) but need trying:
   the probe report helps add them.
 - The Scribe's pen is not used.
-- On a Kindle with its normal software, CrossPoint uses the Kindle's own
-  Wi-Fi connection: join networks in the Kindle's settings. CrossPoint's
-  hotspot mode is not available.
+- On a Kindle with its normal software, dyad.ink uses the Kindle's own
+  Wi-Fi connection: join networks in the Kindle's settings.
+  Hotspot mode is not available.
 - Firmware updates over the air (OTA) are not available: they update an
-  ESP32 reader, not a Kindle. Update CrossPoint with a new release zip.
+  ESP32 reader, not a Kindle. Update dyad.ink with a new release zip.
 - Bluetooth page turners are not supported.
 
 ## Credits

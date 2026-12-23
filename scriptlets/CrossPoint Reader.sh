@@ -1,6 +1,6 @@
 #!/bin/sh
-# Name: CrossPoint Reader
-# Author: CrossPoint for Kindle
+# Name: dyad.ink for Kindle
+# Author: dyad.ink for Kindle
 # Icon: icons/reader.png
 # DontUseFBInk
 #

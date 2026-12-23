@@ -36,7 +36,7 @@ void KindlePowerActivity::onEnter() {
     ++rowCount;
   };
   add(Row::Sleep, "Sleep", nullptr);
-  if (bare) add(Row::Restart, "Restart CrossPoint", "Your reading position is saved");
+  if (bare) add(Row::Restart, "Restart dyad.ink", "Your reading position is saved");
   if (bare && kindleRestartKindle()) add(Row::RestartKindle, "Restart Kindle", "Takes about a minute");
   add(Row::Exit, "Exit to Kindle",
       bare ? "The Kindle restarts into Amazon's software" : "Back to the Kindle home screen");
@@ -64,8 +64,8 @@ void KindlePowerActivity::activateIndex(const int index) {
 
 void KindlePowerActivity::confirmRestart() {
   auto confirm = makeUniqueNoThrow<ConfirmationActivity>(
-      renderer, mappedInput, "Restart CrossPoint?",
-      "CrossPoint closes and starts again. Your reading position is saved.", "Cancel", "Restart");
+      renderer, mappedInput, "Restart dyad.ink?",
+      "dyad.ink closes and starts again. Your reading position is saved.", "Cancel", "Restart");
   if (!confirm) return;
   startActivityForResult(std::move(confirm), [](const ActivityResult& result) {
     if (result.isCancelled) return;
@@ -77,7 +77,7 @@ void KindlePowerActivity::confirmRestartKindle() {
   // The caller handles exit status 13.
   auto confirm = makeUniqueNoThrow<ConfirmationActivity>(
       renderer, mappedInput, "Restart the Kindle?",
-      "The Kindle restarts and comes back to CrossPoint. This takes about a minute.", "Cancel", "Restart");
+      "The Kindle restarts and comes back to dyad.ink. This takes about a minute.", "Cancel", "Restart");
   if (!confirm) return;
   startActivityForResult(std::move(confirm), [this](const ActivityResult& result) {
     if (result.isCancelled) return;

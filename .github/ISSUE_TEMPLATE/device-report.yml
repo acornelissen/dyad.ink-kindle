@@ -54,7 +54,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: CrossPoint for Kindle version
+      label: dyad.ink for Kindle version
       description: The version in the zip's name, or "build from Actions" with the date.
       placeholder: "0.2.0"
     validations:

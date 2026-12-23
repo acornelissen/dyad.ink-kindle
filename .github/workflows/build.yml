@@ -138,12 +138,12 @@ jobs:
       - name: Web installer (unit tests, site from the zip)
         run: |
           node --test tests/installer/core.test.mjs
-          python3 tools/site.py --zip build/crosspoint-kindle-v*.zip --out build/site
+          python3 tools/site.py --zip build/dyad.ink-kindle-v*.zip --out build/site
 
       - uses: actions/upload-artifact@v4
         with:
-          name: crosspoint-kindle-${{ github.sha }}
-          path: build/crosspoint-kindle-*.zip
+          name: dyad.ink-kindle-${{ github.sha }}
+          path: build/dyad.ink-kindle-*.zip
           if-no-files-found: error
 
   release:
@@ -163,7 +163,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: crosspoint-kindle-${{ github.sha }}
+          name: dyad.ink-kindle-${{ github.sha }}
           path: dist
 
       - name: Release notes from CHANGELOG.md

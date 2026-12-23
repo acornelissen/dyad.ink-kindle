@@ -1,6 +1,6 @@
 # Development
 
-How the port works, how to build and test it, and how releases are made.
+How the dyad.ink for Kindle port works, how to build and test it, and how releases are made.
 Contributors and coding agents should also read [CLAUDE.md](../CLAUDE.md),
 which lists every patch, invariant and test command in detail.
 
@@ -150,7 +150,7 @@ Home → Power; each row asks first:
 
 | Row | Exit status | |
 | --- | --- | --- |
-| Restart CrossPoint | 11 | The launcher starts CrossPoint again from disk |
+| Restart dyad.ink | 11 | The launcher starts CrossPoint again from disk |
 | Restart Kindle | 13 | Only with `CPK_KINDLE_RESTART=1` (environment only); the caller restarts the Kindle |
 | Exit to Kindle | 10 | The caller starts Amazon's software |
 | Get books → USB transfer | 12 | Only with `CPK_USB_TRANSFER=1` (environment only); the caller offers the storage over USB |
@@ -191,7 +191,7 @@ tools/setup.sh   # once: Zig, FBInk, OpenSSL, Arduino libraries, firmware, fonts
 tools/build.py --firmware ../crosspoint-reader --deps ../deps \
                --sysroot ../kindle-sysroot --tc ../kindle-tc/kindle- -j8
                  # -> build/crosspoint (static ARM binary, about 10 MB)
-tools/package.sh # -> build/crosspoint-kindle-v<version>.zip
+tools/package.sh # -> build/dyad.ink-kindle-v<version>.zip
 ```
 
 `tools/setup.sh` puts everything next to this repository and pins every
@@ -280,7 +280,7 @@ To release:
 
 ## The web installer
 
-`installer/` is a page that installs CrossPoint from Chrome or Edge on a
+`installer/` is a page that installs dyad.ink from Chrome or Edge on a
 computer, through the browser's File System Access API (other browsers get
 the manual steps). `installer/core.js` checks everything it reads: file
 paths are limited to the Library entry, `extensions/crosspoint/` and

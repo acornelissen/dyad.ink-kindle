@@ -7,6 +7,15 @@ here) working in this repository. Read `README.md` first, then `docs/install.md`
 
 ## What this repo is
 
+Name: "dyad.ink for Kindle" (was "CrossPoint for Kindle" up to v0.4.1) in
+everything users read: docs, the installer page, the zip
+(`dyad.ink-kindle-v<VERSION>.zip`), the KUAL menu, the Library entry and
+the port's own screens. Paths, file names and variables keep `crosspoint`
+(`extensions/crosspoint`, `/mnt/us/crosspoint`, `documents/CrossPoint
+Reader.sh`, `CPK_*`) so updates land on existing installs. Upstream names
+stay where they name upstream: CrossPoint Reader (the firmware), CrossPoint
+Sync, the Calibre plugin.
+
 A port of CrossPoint Reader (ESP32 e-reader firmware) to jailbroken Kindles:
 first the Paperwhite 3 (7th gen, i.MX6SL, 1072x1448 portrait, 300 ppi, touch
 only), now also the Scribe (1st gen) and, untested, the Paperwhite 2; one
@@ -32,7 +41,7 @@ port file that uses them names the dyad.ink revision.
 tools/setup.sh   # once; pins every dependency
 tools/build.py --firmware ../crosspoint-reader --deps ../deps \
                --sysroot ../kindle-sysroot --tc ../kindle-tc/kindle- -j8
-tools/package.sh # build/crosspoint-kindle-v<VERSION>.zip (+ fonts/ from ../fonts-src)
+tools/package.sh # build/dyad.ink-kindle-v<VERSION>.zip (+ fonts/ from ../fonts-src)
 g++ -std=c++17 -Isrc tests/kindle_input_test.cpp -o /tmp/kit && /tmp/kit
 g++ -std=c++17 -Isrc tests/kindle_privacy_test.cpp src/KindlePrivacy.cpp -o /tmp/kpt && /tmp/kpt
 g++ -std=c++17 -pthread -Isrc tests/kindle_mdns_test.cpp src/KindleMdns.cpp src/KindleServe.cpp src/KindleLink.cpp -o /tmp/kmt && /tmp/kmt
@@ -67,7 +76,7 @@ sh tests/dyadink/run.sh ../crosspoint-reader
 dash tests/launcher_conf_test.sh
 ../kindle-tc/kindle-cc -O2 -static -Dwritev=checked_writev tests/kindle_stdio_test.c src/KindleStdioWrite.c -o /tmp/kstd && qemu-arm /tmp/kstd /tmp/kstd.txt
 node --test tests/installer/core.test.mjs
-python3 tools/site.py --zip build/crosspoint-kindle-v$(cat VERSION).zip --out build/site
+python3 tools/site.py --zip build/dyad.ink-kindle-v$(cat VERSION).zip --out build/site
 ```
 
 Web installer (`installer/`, plain HTML/CSS/ES modules, no build step):
@@ -333,7 +342,7 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   pass never happens. `KindleScreen` refreshes only the changed rectangle;
   FULL_REFRESH sends the whole panel with a flash.
 - Exit statuses: 3 = no display, 4 = no touch, 11 = Home > Power >
-  Restart CrossPoint when the launcher restarts CrossPoint (bare, `CPK_RESTART_EXIT=1`
+  Restart dyad.ink when the launcher restarts CrossPoint (bare, `CPK_RESTART_EXIT=1`
   set by `crosspoint-bare.sh`, environment only; `kRestartExitStatus`: the
   launcher's outer loop runs the script again from disk with its first
   environment, so a new launcher, helper or default takes effect; without
@@ -473,8 +482,8 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   BOOTTIME - MONOTONIC under-counts); log only, the gap uses CLOCK_BOOTTIME.
 - Leaving when bare (nothing else draws on the panel): Home > "Power"
   (`src/KindlePowerActivity.cpp`, built on the firmware's `UiListActivity`;
-  rows Sleep, Restart CrossPoint, Restart Kindle, Exit to Kindle; every row
-  but Sleep confirms). "Restart CrossPoint" ("Restart CrossPoint?"):
+  rows Sleep, Restart dyad.ink, Restart Kindle, Exit to Kindle; every row
+  but Sleep confirms). "Restart dyad.ink" ("Restart dyad.ink?"):
   `kindleRequestRestart()` ends the frame loop as Exit does, then
   `simulator_main.cpp` closes the input devices and
   `SimulatorLifecycle::restartProcess()` re-executes the binary (same pid,
@@ -494,7 +503,7 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   (`KindleUsbTransfer.cpp`), freezes it and exits 12 the same way;
   `offBeforeLeaving("usb transfer")` (and `kindle_link::downBeforeLeaving`)
   runs at the end of `simulator_main.cpp`. Power > "Restart Kindle" (below
-  Restart CrossPoint; only with `CPK_KINDLE_RESTART=1` in the environment,
+  Restart dyad.ink; only with `CPK_KINDLE_RESTART=1` in the environment,
   refused from crosspoint.conf by both launchers; `kindleRestartKindle()`)
   confirms ("Restart the Kindle?"), draws "Restarting the Kindle…"
   (`KindleRestartKindle.cpp`), freezes it and exits 13 the same way, with

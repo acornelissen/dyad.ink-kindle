@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the web installer's site from a release zip.
 
-    tools/site.py --zip build/crosspoint-kindle-v0.4.0.zip --out build/site
+    tools/site.py --zip build/dyad.ink-kindle-v0.4.0.zip --out build/site
 
 The site is installer/ (the page) plus:
   files/<path>     every file the installer writes, unpacked from the zip
@@ -92,7 +92,7 @@ def main() -> int:
     if not VERSION.match(version):
         sys.exit(f"site.py: bad VERSION {version!r}")
 
-    zip_name = f"crosspoint-kindle-v{version}.zip"
+    zip_name = f"dyad.ink-kindle-v{version}.zip"
     shutil.copyfile(args.zip, out / zip_name)
     manifest = {
         "version": version,

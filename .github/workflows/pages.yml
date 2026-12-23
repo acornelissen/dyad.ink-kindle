@@ -37,9 +37,9 @@ jobs:
         run: |
           mkdir dist
           if [ -n "$TAG" ]; then
-            gh release download "$TAG" --pattern 'crosspoint-kindle-v*.zip' --dir dist
+            gh release download "$TAG" --pattern 'dyad.ink-kindle-v*.zip' --dir dist
           else
-            gh release download --pattern 'crosspoint-kindle-v*.zip' --dir dist
+            gh release download --pattern 'dyad.ink-kindle-v*.zip' --dir dist
           fi
           ls -l dist
 
@@ -47,7 +47,7 @@ jobs:
         run: node --test tests/installer/core.test.mjs
 
       - name: Build the site
-        run: python3 tools/site.py --zip dist/crosspoint-kindle-v*.zip --out site
+        run: python3 tools/site.py --zip dist/dyad.ink-kindle-v*.zip --out site
 
       - uses: actions/upload-pages-artifact@v3
         with:

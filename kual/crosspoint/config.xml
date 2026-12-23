@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <extension>
   <information>
-    <name>CrossPoint Reader</name>
+    <name>dyad.ink for Kindle</name>
     <version>0.1.0</version>
-    <author>Kindle port of CrossPoint Reader</author>
+    <author>dyad.ink for Kindle, built on CrossPoint Reader</author>
     <id>crosspoint</id>
   </information>
   <menus>

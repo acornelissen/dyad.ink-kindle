@@ -1,6 +1,6 @@
 # User manual
 
-How to use CrossPoint for Kindle. To install it, see the
+How to use dyad.ink for Kindle. To install it, see the
 [install guide](install.md).
 
 - [Getting around](#getting-around)
@@ -12,9 +12,9 @@ How to use CrossPoint for Kindle. To install it, see the
 - [Fonts](#fonts)
 - [Settings](#settings)
 - [Sleep, light and battery](#sleep-light-and-battery)
-- [Leaving CrossPoint](#leaving-crosspoint)
+- [Leaving dyad.ink](#leaving-dyadink)
 - [Kindle-side settings (crosspoint.conf)](#kindle-side-settings-crosspointconf)
-- [Files CrossPoint keeps on the Kindle](#files-crosspoint-keeps-on-the-kindle)
+- [Files dyad.ink keeps on the Kindle](#files-dyadink-keeps-on-the-kindle)
 - [Troubleshooting](#troubleshooting)
 
 ## Getting around
@@ -56,7 +56,7 @@ is still the next page.
 
 ### If it stops responding
 
-If CrossPoint ever stops responding, hold the power button for 20 to 40
+If dyad.ink ever stops responding, hold the power button for 20 to 40
 seconds to restart the Kindle.
 
 ## Home
@@ -186,7 +186,7 @@ place in step with KOReader and other apps through a KOReader sync server.
 
 ## Fonts
 
-CrossPoint has one built-in font (Noto Sans). The release zip adds six
+dyad.ink has one built-in font (Noto Sans). The release zip adds six
 reading fonts in its `fonts` folder, all under the SIL Open Font License:
 
 | Font | |
@@ -212,7 +212,7 @@ also work; see CrossPoint's
 
 ## Settings
 
-Home → Settings has CrossPoint's own settings, as on any CrossPoint
+Home → Settings has dyad.ink's own settings, as on any CrossPoint
 reader, arranged for a Kindle:
 
 - Each row has a line of help under it, rows that open another screen end
@@ -255,15 +255,15 @@ For bigger or smaller text and menus overall, use `CPK_ZOOM` (below).
 ## Sleep, light and battery
 
 - Press the power button or close the cover to sleep; press again or open
-  the cover to wake. CrossPoint shows its own sleep screen and puts the
+  the cover to wake. dyad.ink shows its own sleep screen and puts the
   Kindle into real suspend. For 3 seconds after waking, extra power presses
   are ignored, so a double press doesn't send it straight back to sleep.
-- CrossPoint shares the Kindle's front light: it starts at the
+- dyad.ink shares the Kindle's front light: it starts at the
   Kindle's level, and the level you set stays when you leave.
-- Wi-Fi is off while CrossPoint runs, except during Wi-Fi transfer,
+- Wi-Fi is off while dyad.ink runs, except during Wi-Fi transfer,
   Calibre, catalogues and sync. When you leave, Wi-Fi goes back to how it
   was.
-- When you're not touching it, CrossPoint waits for input instead
+- When you're not touching it, dyad.ink waits for input instead
   of running all the time, which saves battery.
 - Once a minute, `crosspoint/crosspoint.log` gets a line
   with the battery level, current and CPU use. To compare with the Kindle's
@@ -271,7 +271,7 @@ For bigger or smaller text and menus overall, use `CPK_ZOOM` (below).
   read for the same time at the same light level; it writes
   `crosspoint/power-stock.log`.
 
-## Leaving CrossPoint
+## Leaving dyad.ink
 
 Home → Power has:
 
@@ -279,18 +279,18 @@ Home → Power has:
 - Exit to Kindle (asks first): back to the Kindle's home screen.
 
 On a Kindle without Amazon's software (the Oasis 3 bare system), Power also
-has Restart CrossPoint and, when set up, Restart Kindle; Exit to Kindle
+has Restart dyad.ink and, when set up, Restart Kindle; Exit to Kindle
 starts the Kindle's own software. See
 [Development](development.md#the-bare-system-oasis-3).
 
 ### KUAL menu
 
-If your Kindle has KUAL, its CrossPoint Reader menu has:
+If your Kindle has KUAL, its dyad.ink for Kindle menu has:
 
 | Item | |
 | --- | --- |
-| Start CrossPoint | Normal start |
-| Start CrossPoint (verbose log) | Also logs every touch |
+| Start | Normal start |
+| Start (verbose log) | Also logs every touch |
 | Show last log | Prints the end of the last log on screen |
 | Power log for the stock reader (60 min) | Logs battery use while you read in the Kindle's own reader |
 | Stop the power log | Ends that log early |
@@ -307,18 +307,18 @@ front of one to turn it on. Most people never need them.
 | `CPK_ZOOM` | grows with the screen: `125` on the PW3, `200` on the Scribe | Interface size in percent (100 to 200): text, menus and tap targets. `136` on the PW3 matches the Xteink X4's physical size. `100` draws on the panel's own pixels: book text is sharper (choose a font one size up to keep its size), but menus and icons are smaller |
 | `CPK_FAST_WAVEFORM` | `GL16` | E-ink waveform for page turns and menus: `GL16`, `REAGL` (less flashing), `DU` or `A2` (faster, no grays), `GC16`, `AUTO` |
 | `CPK_PAGE_KEYS_SWAP` | `0` | `1` swaps the two page buttons |
-| `CROSSPOINT_SIM_SD` | `/mnt/us` | The folder CrossPoint treats as its storage (the whole USB drive) |
-| `CPK_KEEP_WIFI` | `0` | `1` leaves Wi-Fi on while CrossPoint runs |
+| `CROSSPOINT_SIM_SD` | `/mnt/us` | The folder dyad.ink treats as its storage (the whole USB drive) |
+| `CPK_KEEP_WIFI` | `0` | `1` leaves Wi-Fi on while dyad.ink runs |
 | `CPK_NETWORK` | on | `0` turns every network feature off |
-| `CPK_KINDLE_MODE` | `classic` | `koreader` shares the Kindle as KOReader does: only the window manager is paused, and the Kindle handles the power button, cover, idle timeout and sleep (CrossPoint still shows its own sleep screen; its sleep timeout and power button settings are hidden). Not on the bare Oasis 3 |
+| `CPK_KINDLE_MODE` | `classic` | `koreader` shares the Kindle as KOReader does: only the window manager is paused, and the Kindle handles the power button, cover, idle timeout and sleep (dyad.ink still shows its own sleep screen; its sleep timeout and power button settings are hidden). Not on the bare Oasis 3 |
 | `CPK_POWER_LOG` | `1` | `0` turns the once-a-minute power log off |
 | `CPK_DEBUG_TOUCH` | off | `1` logs every touch, page button and cover move |
-| `CPK_START_TIMEOUT` | `45` | Seconds to wait for CrossPoint's first screen before giving the Kindle back. `0` waits forever |
+| `CPK_START_TIMEOUT` | `45` | Seconds to wait for dyad.ink's first screen before giving the Kindle back. `0` waits forever |
 | `CPK_TOUCH_SWAP_XY`, `CPK_TOUCH_MIRROR_X`, `CPK_TOUCH_MIRROR_Y` | from FBInk | Manual touch fixes for a model whose touch comes out wrong |
 | `CPK_TOUCH_DEVICE` | automatic | Force a touchscreen device, for example `/dev/input/event1` |
 | `CROSSPOINT_SIM_HTTP_PORT` | `80` | Wi-Fi transfer port (the next one is used too) |
 
-## Files CrossPoint keeps on the Kindle
+## Files dyad.ink keeps on the Kindle
 
 | Path | |
 | --- | --- |
@@ -335,8 +335,8 @@ bare system; there, they are kept in the system image instead.
 
 | Problem | What to do |
 | --- | --- |
-| CrossPoint doesn't appear in the Library | See the [install guide](install.md#if-something-goes-wrong) |
-| CrossPoint won't start | Look at `crosspoint/crosspoint.log` on the drive. The Kindle UI comes back after a failed start |
+| dyad.ink doesn't appear in the Library | See the [install guide](install.md#if-something-goes-wrong) |
+| dyad.ink won't start | Look at `crosspoint/crosspoint.log` on the drive. The Kindle UI comes back after a failed start |
 | Taps land on the wrong thing | Check `CPK_TOUCH_SWAP_XY` and the mirror settings above, and send a [device report](../README.md#reporting-a-test) |
 | Sleep or wake misbehaves | The log records every power-button press, each suspend and what woke it. If presses are not logged at all, the Kindle isn't delivering them; restarting it (hold power 20 to 40 seconds) has fixed that before |
 | The Kindle UI looks stuck after leaving | Restart the Kindle (hold power 20 to 40 seconds) |

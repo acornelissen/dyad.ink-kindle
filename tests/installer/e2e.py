@@ -3,7 +3,7 @@ private file system (OPFS) standing in for the Kindle drive: pick, install
 with fonts, compare every file with manifest.json, check a book on the drive
 is kept and that a second pick sees the installed version.
 
-    python3 tools/site.py --zip build/crosspoint-kindle-v<V>.zip --out build/site
+    python3 tools/site.py --zip build/dyad.ink-kindle-v<V>.zip --out build/site
     python3 -m http.server 8799 --bind 127.0.0.1 --directory build/site &
     uv run --no-project --with playwright python -I tests/installer/e2e.py \
         http://127.0.0.1:8799/ <chromium executable> /tmp/installer.png

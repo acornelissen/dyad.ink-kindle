@@ -181,7 +181,7 @@ if [ "${CPK_LOG:-}" != "-" ]; then
     echo "CrossPoint log: $LOG"
     exec >"$LOG" 2>&1
 fi
-echo "== CrossPoint for Kindle (bare system), $(date)"
+echo "== dyad.ink for Kindle (bare system), $(date)"
 cat /proc/version 2>/dev/null
 
 [ -x "$BIN" ] || chmod +x "$BIN" 2>/dev/null

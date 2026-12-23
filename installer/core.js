@@ -1,4 +1,4 @@
-// CrossPoint for Kindle web installer: the parts that touch data, kept free
+// dyad.ink for Kindle web installer: the parts that touch data, kept free
 // of the page so Node can test them (tests/installer/core.test.mjs).
 //
 // What it trusts: nothing it reads. The manifest and every file are fetched
@@ -82,7 +82,7 @@ export function parseManifest(text) {
   let zip = null;
   if (m.zip != null) {
     const z = m.zip;
-    if (!z || typeof z.name !== "string" || !/^crosspoint-kindle-v[0-9A-Za-z.-]{1,40}\.zip$/.test(z.name))
+    if (!z || typeof z.name !== "string" || !/^dyad\.ink-kindle-v[0-9A-Za-z.-]{1,40}\.zip$/.test(z.name))
       throw bad("zip name");
     if (!Number.isSafeInteger(z.size) || z.size <= 0) throw bad("zip size");
     zip = { name: z.name, size: z.size };

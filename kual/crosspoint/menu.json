@@ -1,18 +1,18 @@
 {
   "items": [
     {
-      "name": "CrossPoint Reader",
+      "name": "dyad.ink for Kindle",
       "priority": 0,
       "items": [
         {
-          "name": "Start CrossPoint",
+          "name": "Start",
           "priority": 1,
           "action": "bin/crosspoint.sh",
           "params": "",
           "exitmenu": true
         },
         {
-          "name": "Start CrossPoint (verbose log)",
+          "name": "Start (verbose log)",
           "priority": 2,
           "action": "bin/crosspoint.sh",
           "params": "--verbose",

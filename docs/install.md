@@ -1,12 +1,12 @@
 # Install guide
 
-CrossPoint for Kindle installs like a book: you copy a few files onto the
-Kindle over USB, and **CrossPoint Reader** shows up in the Library. Your
+dyad.ink for Kindle installs like a book: you copy a few files onto the
+Kindle over USB, and **dyad.ink for Kindle** shows up in the Library. Your
 books, and the Kindle's own reader, are left as they are.
 
 - [What you need](#what-you-need)
 - [Install](#install)
-- [Start CrossPoint](#start-crosspoint)
+- [Start dyad.ink](#start-dyadink)
 - [Update](#update)
 - [Remove](#remove)
 - [If something goes wrong](#if-something-goes-wrong)
@@ -16,7 +16,7 @@ books, and the Kindle's own reader, are left as they are.
 1. A supported Kindle. See the [test status](../README.md#test-status).
    An untested model may well work; if it doesn't, nothing is changed and
    the Kindle goes back to normal.
-2. A jailbreak and the Universal Hotfix. CrossPoint runs on a
+2. A jailbreak and the Universal Hotfix. dyad.ink runs on a
    jailbroken Kindle with KindleModding's Universal Hotfix, which makes
    `.sh` files in the `documents` folder show up in the Library. The guide
    at [kindlemodding.org](https://kindlemodding.org/jailbreaking/) does
@@ -27,19 +27,19 @@ books, and the Kindle's own reader, are left as they are.
    drive, usually named Kindle.
 
 You do not need KUAL or KOReader. If your Kindle has KUAL from an older
-jailbreak, CrossPoint also appears in its menu.
+jailbreak, dyad.ink also appears in its menu.
 
-Jailbreaking is at your own risk and may void your warranty. CrossPoint
+Jailbreaking is at your own risk and may void your warranty. dyad.ink
 itself changes nothing outside its own files.
 
 ## Install
 
-1. Download `crosspoint-kindle-v<version>.zip` from this repository's
+1. Download `dyad.ink-kindle-v<version>.zip` from this repository's
    Releases page and extract it. Inside are three folders:
 
    | Folder | What it holds |
    | --- | --- |
-   | `documents` | `CrossPoint Reader.sh`, the Library entry that starts CrossPoint |
+   | `documents` | `CrossPoint Reader.sh`, the Library entry that starts dyad.ink |
    | `extensions` | `crosspoint`, the app itself |
    | `fonts` | Six reading fonts (optional, 18 MB; see the [manual](manual.md#fonts)) |
 
@@ -57,7 +57,7 @@ itself changes nothing outside its own files.
      name:
 
      ```sh
-     ditto --norsrc --noextattr --noacl ~/Downloads/crosspoint-kindle-v0.4.1 /Volumes/Kindle
+     ditto --norsrc --noextattr --noacl ~/Downloads/dyad.ink-kindle-v0.4.1 /Volumes/Kindle
      ```
 
      `ditto` merges, and the options keep macOS's hidden `._` files off the
@@ -74,12 +74,12 @@ You should now have these on the Kindle's drive:
 - `extensions/crosspoint/bin/crosspoint`
 - `fonts/` with six font folders, if you copied them
 
-## Start CrossPoint
+## Start dyad.ink
 
-Tap **CrossPoint Reader** in the Kindle's Library. With KUAL, you can also
-choose **CrossPoint Reader → Start CrossPoint** in its menu.
+Tap **dyad.ink for Kindle** in the Kindle's Library. With KUAL, you can also
+choose **dyad.ink for Kindle → Start** in its menu.
 
-The first start takes a few seconds while CrossPoint indexes your books.
+The first start takes a few seconds while dyad.ink indexes your books.
 The [user manual](manual.md) explains how to get around. To go back to the
 Kindle's own reader, choose **Home → Power → Exit to Kindle**.
 
@@ -99,7 +99,7 @@ Delete these from the Kindle's drive:
 - `documents/CrossPoint Reader.sh`
 - `extensions/crosspoint`
 
-To remove everything CrossPoint kept as well, also delete:
+To remove everything dyad.ink kept as well, also delete:
 
 - `crosspoint/` (log files)
 - `.crosspoint/` (settings, reading positions, the Library index and book
@@ -111,8 +111,8 @@ To remove everything CrossPoint kept as well, also delete:
 
 | Problem | What to do |
 | --- | --- |
-| No **CrossPoint Reader** in the Library | The Universal Hotfix is missing or was undone (a firmware update can do that). Install it from the [kindlemodding.org](https://kindlemodding.org/jailbreaking/) guide. Also check that `documents/CrossPoint Reader.sh` is on the Kindle |
+| No **dyad.ink for Kindle** in the Library | The Universal Hotfix is missing or was undone (a firmware update can do that). Install it from the [kindlemodding.org](https://kindlemodding.org/jailbreaking/) guide. Also check that `documents/CrossPoint Reader.sh` is on the Kindle |
 | Tapping it shows an error or nothing happens | Check that `extensions/crosspoint/bin/crosspoint` is on the Kindle. Then look at `crosspoint/crosspoint.log` on the drive |
 | The books in `documents` are gone after installing on a Mac | Finder replaced the folder. Copy your books back from the computer or Amazon, and use `ditto` next time (above) |
-| The screen stays blank or frozen | Wait 45 seconds: if CrossPoint has not shown a screen by then, it is stopped and the Kindle comes back. Otherwise hold the power button for about 40 seconds to restart the Kindle |
+| The screen stays blank or frozen | Wait 45 seconds: if dyad.ink has not shown a screen by then, it is stopped and the Kindle comes back. Otherwise hold the power button for about 40 seconds to restart the Kindle |
 | It runs but something misbehaves | See [Troubleshooting](manual.md#troubleshooting) in the manual, and please [report it](../README.md#reporting-a-test) |

@@ -19,7 +19,7 @@ const state = { manifest: null, root: null, installed: "", busy: false };
 const STATUS_TEXT = {
   works: "Tested: works on this model.",
   mostly: "Tested: mostly works on this model. Some features are not confirmed yet.",
-  problem: "Tested: CrossPoint froze at start on this model. The latest version may fix it; please report how it goes.",
+  problem: "Tested: dyad.ink froze at start on this model. The latest version may fix it; please report how it goes.",
   untested: "Not tested on this model yet. It may well work; if it doesn’t, the Kindle goes back to normal when you restart it.",
 };
 
@@ -43,9 +43,9 @@ function setDriveStatus(text, kind = "") {
 function refreshInstallButton() {
   const v = state.manifest ? state.manifest.version : "";
   const b = $("install");
-  if (!state.installed) b.textContent = `Install CrossPoint ${v}`.trim();
-  else if (state.installed === v) b.textContent = `Reinstall CrossPoint ${v}`;
-  else b.textContent = `Update to CrossPoint ${v}`;
+  if (!state.installed) b.textContent = `Install dyad.ink ${v}`.trim();
+  else if (state.installed === v) b.textContent = `Reinstall dyad.ink ${v}`;
+  else b.textContent = `Update to dyad.ink ${v}`;
   if (state.manifest) {
     const fonts = state.manifest.files.filter((f) => f.part === "fonts");
     $("fonts-size").textContent = `(${mb(totalBytes(fonts))})`;
@@ -109,9 +109,9 @@ async function pickDrive() {
   state.installed = await installedVersion(root);
   const v = state.manifest.version;
   let msg = `Found the Kindle drive “${root.name}”.`;
-  if (state.installed === "unknown") msg += " An older CrossPoint is on it; this replaces it.";
-  else if (state.installed === v) msg += ` CrossPoint ${v} is already on it.`;
-  else if (state.installed) msg += ` CrossPoint ${state.installed} is on it; this updates it to ${v}.`;
+  if (state.installed === "unknown") msg += " An older dyad.ink is on it; this replaces it.";
+  else if (state.installed === v) msg += ` dyad.ink ${v} is already on it.`;
+  else if (state.installed) msg += ` dyad.ink ${state.installed} is on it; this updates it to ${v}.`;
   setDriveStatus(msg, "ok");
   refreshInstallButton();
   refreshLocks();
@@ -148,7 +148,7 @@ async function runInstall() {
       },
     });
     state.installed = state.manifest.version;
-    status.textContent = `CrossPoint ${state.installed} is on the Kindle.`;
+    status.textContent = `dyad.ink ${state.installed} is on the Kindle.`;
     unlock("step-done", true);
     showOnScreen();
     $("step-done").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "nearest" });

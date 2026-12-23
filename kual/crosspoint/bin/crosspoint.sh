@@ -56,7 +56,7 @@ fi
 mkdir -p "$DATA_DIR"
 [ -f "$LOG" ] && mv -f "$LOG" "$LOG.old"
 exec >"$LOG" 2>&1
-echo "== CrossPoint for Kindle, $(date)"
+echo "== dyad.ink for Kindle, $(date)"
 cat /proc/version 2>/dev/null
 
 if [ ! -x "$BIN" ]; then
