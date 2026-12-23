@@ -52,6 +52,8 @@ CPK_START_TIMEOUT=10
 CROSSPOINT_SIM_HTTP_PORT=8080
 CPK_PAUSE_KINDLE_UI=0
 CPK_NETWORK=1
+CPK_KINDLE_MODE=koreader
+CPK_POWERD_SLEEP=1
 CPK_DATA_DIR=/
 LD_PRELOAD=/mnt/us/evil.so
 PATH=/mnt/us
@@ -83,7 +85,7 @@ check "bare: only documented settings" \
 # Framework: also its own launcher settings and the upstream ones.
 check "framework: only documented settings" \
     "$(filtered kual/crosspoint/bin/crosspoint.sh)" \
-    "$(echo "$shared CPK_ZOOM CROSSPOINT_SIM_SD CPK_TOUCH_DEVICE CPK_START_TIMEOUT CROSSPOINT_SIM_HTTP_PORT CPK_PAUSE_KINDLE_UI CPK_NETWORK" | tr ' ' '\n' | sort | tr '\n' ' ')"
+    "$(echo "$shared CPK_ZOOM CROSSPOINT_SIM_SD CPK_TOUCH_DEVICE CPK_START_TIMEOUT CROSSPOINT_SIM_HTTP_PORT CPK_PAUSE_KINDLE_UI CPK_NETWORK CPK_KINDLE_MODE" | tr ' ' '\n' | sort | tr '\n' ' ')"
 
 # The environment wins over the file.
 zoom() {

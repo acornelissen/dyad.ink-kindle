@@ -74,7 +74,7 @@ if [ -f "$CONF_FILE" ]; then
         case "$line" in *=*) ;; *) continue ;; esac
         name="${line%%=*}"
         case "$name" in
-            CPK_COVER_INVERT|CPK_COVER_LEVEL|CPK_DEBUG_TOUCH|CPK_FAST_WAVEFORM|CPK_KEEP_WIFI|CPK_LIGHT_SYSFS|CPK_LIGHT_WARM_SYSFS|CPK_PAGE_KEYS_SWAP|CPK_POWER_LOG|CPK_SUSPEND|CPK_TOUCH_MIRROR_X|CPK_TOUCH_MIRROR_Y|CPK_TOUCH_SWAP_XY|CPK_ZOOM|CROSSPOINT_SIM_SD|CPK_TOUCH_DEVICE|CPK_START_TIMEOUT|CROSSPOINT_SIM_HTTP_PORT|CPK_PAUSE_KINDLE_UI|CPK_NETWORK) ;;
+            CPK_COVER_INVERT|CPK_COVER_LEVEL|CPK_DEBUG_TOUCH|CPK_FAST_WAVEFORM|CPK_KEEP_WIFI|CPK_LIGHT_SYSFS|CPK_LIGHT_WARM_SYSFS|CPK_PAGE_KEYS_SWAP|CPK_POWER_LOG|CPK_SUSPEND|CPK_TOUCH_MIRROR_X|CPK_TOUCH_MIRROR_Y|CPK_TOUCH_SWAP_XY|CPK_ZOOM|CROSSPOINT_SIM_SD|CPK_TOUCH_DEVICE|CPK_START_TIMEOUT|CROSSPOINT_SIM_HTTP_PORT|CPK_PAUSE_KINDLE_UI|CPK_NETWORK|CPK_KINDLE_MODE) ;;
             *) continue ;;
         esac
         eval "[ -n \"\${$name+set}\" ]" || export "$line"
@@ -167,6 +167,36 @@ has_power_key() {
         END { exit found ? 0 : 1 }
     ' /proc/bus/input/devices 2>/dev/null
 }
+# How CrossPoint shares the Kindle (CPK_KINDLE_MODE in crosspoint.conf; from
+# chamnit/crosspoint-kindle 73e2a09, here an option, not the default):
+#  classic   The default: pause the window manager and cvm, keep powerd's
+#            screensaver off, read the power key and the cover, and suspend
+#            the Kindle from CrossPoint.
+#  koreader  As KOReader runs on 5.x Kindles: pause only the window manager,
+#            leave cvm running and let powerd own the power button, the
+#            cover, the idle timeout and sleep. CrossPoint opens no power key
+#            device (CPK_POWERD_SLEEP=1) and shows its own sleep screen on
+#            powerd's goingToScreenSaver. Needs lipc-wait-event.
+# Any other value is ignored (classic).
+KINDLE_MODE=classic
+case "${CPK_KINDLE_MODE:-}" in
+    koreader)
+        if command -v lipc-wait-event >/dev/null 2>&1; then
+            KINDLE_MODE=koreader
+        else
+            echo "mode: koreader needs lipc-wait-event; using classic"
+        fi
+        ;;
+    ""|classic) ;;
+    *) echo "mode: unknown CPK_KINDLE_MODE ignored; using classic" ;;
+esac
+echo "mode: $KINDLE_MODE"
+if [ "$KINDLE_MODE" = "koreader" ]; then
+    export CPK_POWERD_SLEEP=1
+    [ -z "$CPK_PAUSE_KINDLE_UI" ] && CPK_PAUSE_KINDLE_UI=wm
+else
+    unset CPK_POWERD_SLEEP
+fi
 # Kindle 8th gen: no input device has the power key, and its presses reach
 # powerd only through the framework. Leave cvm running there, so the button
 # and the cover work (CrossPoint then shows its own sleep screen).
@@ -206,7 +236,9 @@ else
         echo "no cvm (newer firmware); the paused window manager keeps the UI off the screen"
     fi
 fi
-lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
+# Classic mode keeps powerd's screensaver off while CrossPoint runs (it
+# sleeps the Kindle itself); in koreader mode powerd keeps it.
+[ "$KINDLE_MODE" = "classic" ] && lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 
 # Wi-Fi draws power even when idle. Turn the radio off while CrossPoint runs;
 # CrossPoint turns it on for its network screens (file transfer) and the

@@ -1,5 +1,7 @@
 #include "WebSocketsServer.h"
 
+#include "KindleWake.h"
+
 #include "KindleNet.h"
 #include "KindleServe.h"
 #include "KindleServeRules.h"
@@ -322,9 +324,12 @@ struct WebSocketsServer::Impl {
   }
 
   void pushEvent(Event event) {
-    std::lock_guard<std::mutex> lock(eventsMutex);
-    pendingBytes += event.payload.size();
-    pendingEvents.push_back(std::move(event));
+    {
+      std::lock_guard<std::mutex> lock(eventsMutex);
+      pendingBytes += event.payload.size();
+      pendingEvents.push_back(std::move(event));
+    }
+    kindle_wake::notify();  // Kindle: wake the main loop (KindleWake.h)
   }
 
   std::vector<Event> drainEvents() {

@@ -185,6 +185,33 @@ int main() {
     out.clear();
     key(KEY_POWER, 1); key(KEY_POWER, 0); key(KEY_VOLUMEUP, 1);
     assert(out.size() == 2 && out[0].type == T::PowerDown && out[1].type == T::PowerUp);
+    // One press reported by two devices (Oasis 3: snvs-powerkey and
+    // max77796-key; PW4: snvs-powerkey and bd71827-power) counts once.
+    out.clear();
+    key(KEY_POWER, 1); key(KEY_POWER, 1); key(KEY_POWER, 0); key(KEY_POWER, 0);
+    assert(out.size() == 2 && out[0].type == T::PowerDown && out[1].type == T::PowerUp);
+    // A release with no press first is dropped; the next press still counts.
+    out.clear();
+    key(KEY_POWER, 0); key(KEY_POWER, 1); key(KEY_POWER, 0);
+    assert(out.size() == 2 && out[0].type == T::PowerDown && out[1].type == T::PowerUp);
+    // A lost release (across a sleep) does not swallow a later press: a
+    // second press 500 ms or more after the first counts again.
+    auto powerAt = [](int value, long sec, long usec) {
+      input_event e{};
+      e.type = EV_KEY;
+      e.code = KEY_POWER;
+      e.value = value;
+      e.input_event_sec = sec;
+      e.input_event_usec = usec;
+      handleKey(e, out);
+    };
+    out.clear();
+    powerAt(1, 100, 0);       // press, release never seen
+    powerAt(1, 100, 499999);  // the other device, same press
+    powerAt(1, 100, 500000);  // a new press
+    powerAt(0, 100, 600000);
+    assert(out.size() == 3 && out[0].type == T::PowerDown && out[1].type == T::PowerDown &&
+           out[2].type == T::PowerUp);
   }
   std::puts("page keys ok");
 

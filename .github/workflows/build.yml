@@ -86,6 +86,18 @@ jobs:
           g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o kst2 && ./kst2
           sh tests/dyadink/run.sh "$WORK/crosspoint-reader"
 
+      - name: File write test (no empty writev segments, CVE-2015-8785)
+        # Built with the Kindle toolchain: it replaces a function in musl.
+        run: |
+          "$WORK/kindle-tc/kindle-cc" -O2 -static -Dwritev=checked_writev \
+            tests/kindle_stdio_test.c src/KindleStdioWrite.c -o kstd
+          qemu-arm ./kstd kstd.txt
+          # And the app itself must use it (plain write() for log lines).
+          mkdir -p strace/fb strace/sd
+          CPK_FAKE_FB=strace/fb CROSSPOINT_SIM_SD=strace/sd timeout 10 \
+            qemu-arm -strace build/crosspoint > /dev/null 2> strace/log || true
+          grep -q ' write(2,' strace/log
+
       # libFuzzer harnesses for the servers and rules that read network
       # input (tests/fuzz/README.md), 30 s each; long runs stay manual.
       # clang 19 image pinned by digest.

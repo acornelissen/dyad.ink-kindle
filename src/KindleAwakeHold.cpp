@@ -27,6 +27,8 @@ long window() {
 
 }  // namespace
 
+void kindlePowerdHoldAwake();  // HalGPIO.cpp
+
 // True when the firmware's hold (activityManager.preventAutoSleep()) still
 // counts. `userInput`: the main loop saw a touch or key this frame.
 bool kindleHoldAwake(bool userInput, bool hold) {
@@ -38,5 +40,6 @@ bool kindleHoldAwake(bool userInput, bool hold) {
   if (hold && !counts && !lapsed)
     std::fprintf(stderr, "[kindle] keep-awake hold lapsed: no touch or request within the window\n");
   lapsed = hold && !counts;
+  if (counts) kindlePowerdHoldAwake();
   return counts;
 }

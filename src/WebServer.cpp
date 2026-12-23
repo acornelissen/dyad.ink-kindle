@@ -1,5 +1,7 @@
 #include "WebServer.h"
 
+#include "KindleWake.h"
+
 #include "KindleNet.h"
 #include "KindleServe.h"
 #include "KindleServeRules.h"
@@ -735,6 +737,7 @@ void WebServer::begin() {
       readClient(client);
     }
   });
+  kindle_wake::serverStarted();  // Kindle: the main loop waits for work (KindleWake.h)
   if (impl_->bare &&
       !kindle_serve::listenerUp(kindle_serve::Listener::Http,
                                 [this] { stopListening(); })) {
@@ -766,8 +769,11 @@ void WebServer::readClient(int client) {
     ::close(client);
     return;
   }
-  std::lock_guard<std::mutex> lock(impl_->queueMutex);
-  impl_->queue.push_back(std::move(request));
+  {
+    std::lock_guard<std::mutex> lock(impl_->queueMutex);
+    impl_->queue.push_back(std::move(request));
+  }
+  kindle_wake::notify();  // Kindle: wake the main loop (KindleWake.h)
 }
 
 // Handlers run here, on the caller's thread, as on the device. The worker
@@ -1028,8 +1034,10 @@ void WebServer::stopListening() {
     ::close(impl_->fd);
     impl_->fd = -1;
   }
-  if (impl_->worker.joinable())
+  if (impl_->worker.joinable()) {
     impl_->worker.join();
+    kindle_wake::serverStopped();
+  }
   std::lock_guard<std::mutex> lock(impl_->queueMutex);
   for (const auto &request : impl_->queue) {
     ::close(request.client);

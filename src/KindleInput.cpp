@@ -353,6 +353,17 @@ KeyRoles classifyKeys(const unsigned long* keyBits) {
 // capability (Oasis 3: gpio-keys has the page keys; snvs-powerkey and
 // max77796-key both report KEY_POWER, so both are read). CPK_POWER_DEVICE
 // forces the power key to one path.
+// CPK_POWERD_SLEEP=1 from the framework launcher (never on a bare system).
+bool powerdSleep() {
+  static const bool on = [] {
+    const char* v = std::getenv("CPK_POWERD_SLEEP");
+    const bool set = v && std::strcmp(v, "1") == 0 && !kindle_system::bare();
+    if (set) std::fprintf(stderr, "[kindle] power key left to powerd (CPK_POWERD_SLEEP=1)\n");
+    return set;
+  }();
+  return on;
+}
+
 void openKeyDevices() {
   const char* forced = std::getenv("CPK_POWER_DEVICE");
   const bool isForced = forced && *forced;
@@ -366,6 +377,12 @@ void openKeyDevices() {
     KeyRoles roles;
     if (ioctl(f, EVIOCGBIT(EV_KEY, sizeof(keyBits)), keyBits) >= 0) roles = classifyKeys(keyBits);
     if (isForced && i >= 0) roles.power = false;
+    // KOReader-style mode (CPK_KINDLE_MODE=koreader, the launcher sets
+    // CPK_POWERD_SLEEP=1): powerd owns the power button, so its devices are
+    // not read; page keys still are. With no power key, powerdOwnsSleep()
+    // (HalGPIO.cpp) is true and CrossPoint sleeps through powerd's events.
+    const bool hasPower = roles.power;
+    if (powerdSleep()) roles.power = false;
     if (!roles.power && !roles.pageKeys) {
       close(f);
       continue;
@@ -377,7 +394,7 @@ void openKeyDevices() {
     if (roles.pageKeys) {
       // Held so the paused Kindle UI does not act on them, unless the device
       // also has the power key and powerd may be reading it.
-      const bool grab = !roles.power || kindle_system::bare();
+      const bool grab = !hasPower || kindle_system::bare();
       std::fprintf(stderr, "[kindle] page keys: %s (%s)%s%s\n", path.c_str(), name,
                    grab ? ", held" : "", pageKeysSwapped ? ", swapped" : "");
       held = grab && ioctl(f, EVIOCGRAB, 1) == 0;
@@ -394,14 +411,37 @@ void openKeyDevices() {
 // One key event: the power key, or a page-turn button (KEY_PAGEDOWN = next
 // page unless CPK_PAGE_KEYS_SWAP=1; the Kindle turned round swaps them
 // again). Auto-repeat of page keys is ignored.
+// One press seen on several devices counts once: a second "down" within
+// kDuplicatePressUs (event time) of the first, with no release between, is
+// the same press. Later than that it counts again, so a release lost across
+// a sleep cannot swallow the next press.
+bool powerDown = false;
+long long powerDownUs = 0;
+constexpr long long kDuplicatePressUs = 500000;
+
+long long eventUs(const input_event& e) {
+  return static_cast<long long>(e.input_event_sec) * 1000000 + e.input_event_usec;
+}
+
 void handleKey(const input_event& e, std::vector<Event>& out) {
   if (e.type != EV_KEY) return;
   if (e.code == KEY_POWER) {
     // Logged so a missed press shows up in crosspoint.log.
     std::fprintf(stderr, "[kindle] power key %s\n",
                  e.value == 1 ? "down" : e.value == 0 ? "up" : "repeat");
-    if (e.value == 1) out.push_back({Event::Type::PowerDown});
-    if (e.value == 0) out.push_back({Event::Type::PowerUp});
+    // Every KEY_POWER device is read, and some Kindles report one press on
+    // two (Oasis 3: snvs-powerkey and max77796-key; PW4: snvs-powerkey and
+    // bd71827-power): pass it on once (from chamnit/crosspoint-kindle 0f48ffa).
+    if (e.value == 1) {
+      const long long at = eventUs(e);
+      if (powerDown && at >= powerDownUs && at - powerDownUs < kDuplicatePressUs) return;
+      powerDown = true;
+      powerDownUs = at;
+      out.push_back({Event::Type::PowerDown});
+    } else if (e.value == 0 && powerDown) {
+      powerDown = false;
+      out.push_back({Event::Type::PowerUp});
+    }
     return;
   }
   if ((e.code != KEY_PAGEUP && e.code != KEY_PAGEDOWN) || e.value == 2) return;
@@ -700,9 +740,12 @@ bool waitForPowerPress(int timeoutMs) {
   return false;
 }
 
-void waitForInput(int timeoutMs) {
+void waitForInput(int timeoutMs) { waitForInputOr(-1, timeoutMs); }
+
+void waitForInputOr(int extraFd, int timeoutMs) {
   std::vector<pollfd> fds;
   if (fd >= 0) fds.push_back({fd, POLLIN, 0});
+  if (extraFd >= 0) fds.push_back({extraFd, POLLIN, 0});
   for (const KeyDevice& d : keyDevices) fds.push_back({d.fd, POLLIN, 0});
   if (coverFd >= 0) fds.push_back({coverFd, POLLIN, 0});
   if (fds.empty()) {

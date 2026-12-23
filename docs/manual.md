@@ -310,6 +310,7 @@ front of one to turn it on. Most people never need them.
 | `CROSSPOINT_SIM_SD` | `/mnt/us` | The folder CrossPoint treats as its storage (the whole USB drive) |
 | `CPK_KEEP_WIFI` | `0` | `1` leaves Wi-Fi on while CrossPoint runs |
 | `CPK_NETWORK` | on | `0` turns every network feature off |
+| `CPK_KINDLE_MODE` | `classic` | `koreader` shares the Kindle as KOReader does: only the window manager is paused, and the Kindle handles the power button, cover, idle timeout and sleep (CrossPoint still shows its own sleep screen; its sleep timeout and power button settings are hidden). Not on the bare Oasis 3 |
 | `CPK_POWER_LOG` | `1` | `0` turns the once-a-minute power log off |
 | `CPK_DEBUG_TOUCH` | off | `1` logs every touch, page button and cover move |
 | `CPK_START_TIMEOUT` | `45` | Seconds to wait for CrossPoint's first screen before giving the Kindle back. `0` waits forever |

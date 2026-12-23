@@ -65,6 +65,7 @@ F=../crosspoint-reader; g++ -std=c++17 -O1 -Idyadink/src -I$F/src -I$F/src/util 
 g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o /tmp/kst2 && /tmp/kst2
 sh tests/dyadink/run.sh ../crosspoint-reader
 dash tests/launcher_conf_test.sh
+../kindle-tc/kindle-cc -O2 -static -Dwritev=checked_writev tests/kindle_stdio_test.c src/KindleStdioWrite.c -o /tmp/kstd && qemu-arm /tmp/kstd /tmp/kstd.txt
 node --test tests/installer/core.test.mjs
 python3 tools/site.py --zip build/crosspoint-kindle-v$(cat VERSION).zip --out build/site
 ```
@@ -350,10 +351,23 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   kernel. The cleanup ignores INT/TERM/HUP (not default) so that signal
   cannot cut it short. Keep that line's text in step with
   `KindleScreen.cpp present()` (CI checks it).
-- Do not grab or test-grab the power-key device: powerd reads it, and on the
-  PW4 (5.18.1, stock UI) start-up froze right after finding it (issue #10).
+- Do not grab or test-grab the power-key device: powerd reads it.
   Page-key devices are grabbed, unless one also has the power key under the
-  Kindle framework.
+  Kindle framework. Every KEY_POWER device is read; one press seen on two
+  (Oasis 3, PW4) is passed on once: a second "down" within 500 ms of event
+  time with no release between is dropped (`handleKey`, `powerDown`;
+  later presses count again, so a lost release cannot swallow one).
+- Never `writev()` with an empty first segment to `/mnt/us`: it is FUSE
+  (`fuse.fsp`), and before Linux 4.4 `fuse_fill_write_pages()` then loops in
+  the kernel if the next segment's page is not mapped (CVE-2015-8785: state
+  R, survives SIGKILL, holds the file's lock). musl's stdio did that for
+  every unbuffered write (every log line). `src/KindleStdioWrite.c` (from
+  upstream `be4b0c6`) replaces musl's `__stdio_write()`; it copies the start
+  of musl's `struct _IO_FILE`, so recheck it when the Zig version in
+  `tools/setup.sh` changes (CI: `kindle_stdio_test.c` and a `qemu-arm
+  -strace` check for `write(2,`). Upstream found this to be the cause of
+  every PW4 hang (kernel 4.1.15); the PW3's 3.0.35 and the Oasis 3's 4.1.15
+  have the bug, the Scribe's 4.9 does not.
 - HAL stub rule (from the simulator): when newer firmware calls a new HAL
   method, add a matching no-op in `src/Hal*.h`, mirroring its signature.
 - `simulator_main.cpp` ends with `_exit()`: the render task never returns, so
@@ -413,7 +427,12 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
   Clear cache, Clock sync, font download) call `kindleBusyWait()`
   instead of the firmware's `yield()`, which returned at once (a 1 kHz
   spin): up to 5 ms in the same `poll()`; the reader's background build
-  keeps a plain yield.
+  keeps a plain yield. While an HTTP server runs (`kindle_wake`,
+  `src/KindleWake.h`, from upstream `ceb7360`: counted from `begin()` to
+  `stop()`) the wait is up to 50 ms and also ends when a server thread
+  queues a request or WebSocket event (a non-blocking pipe; `notify()`
+  after the push, `drain()` after the wait). Idle File transfer page under
+  qemu: about 20% of a core down to 3-4%; a 20 MB upload as fast.
 
 ## Bare system (Oasis 3)
 
@@ -659,12 +678,23 @@ build, unit test, 30 s fuzz smoke, 20 s qemu start-up runs at PW3, PW2 and Scrib
 
 ## Sleep, power, Wi-Fi
 
-- No power button device (Kindle 8th gen): powerd owns all sleep
+- Framework launcher mode (`CPK_KINDLE_MODE`, crosspoint.conf, only
+  `classic` or `koreader`; anything else = classic; from upstream
+  `73e2a09`, there the default, here an option): `classic` is everything
+  below. `koreader` (needs `lipc-wait-event`) pauses only awesome
+  (`CPK_PAUSE_KINDLE_UI=wm` unless set), leaves preventScreenSaver alone and
+  exports `CPK_POWERD_SLEEP=1`: `openKeyDevices` then reads no power key
+  (page keys still, and a device with both keeps its no-grab rule), so
+  `powerdOwnsSleep()` is true, the 8th gen path below. `CPK_POWERD_SLEEP`
+  itself is not taken from crosspoint.conf and is ignored on bare.
+- No power button device (Kindle 8th gen) or `CPK_KINDLE_MODE=koreader`:
+  powerd owns all sleep
   (`powerdOwnsSleep()` in HalGPIO.cpp). CrossPoint sets preventScreenSaver
   back to 0, leaves the cover to powerd (no hall polling), sends its own
   sleep requests to powerd (`powerButton 1`, then waits for the screensaver
   to come and go), resets powerd's idle timer (`touchScreenSaverTimeout`,
-  once a minute while touched; it grabs the touchscreen) and drops touches
+  once a minute while touched or while a keep-awake hold counts:
+  `kindlePowerdHoldAwake()` from `kindleHoldAwake`; it grabs the touchscreen) and drops touches
   while the screensaver shows. The launcher's powerd watcher (explicit event
   list, never '*': the Kindle may run its own '*' watcher, and cleanup pkills
   ours by command line) logs `[powerd]` events and sends SIGUSR2 on

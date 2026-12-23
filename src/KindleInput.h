@@ -49,6 +49,8 @@ bool hasPageKeys();
 // Blocks until the touchscreen, a key device or the cover switch has an event to read, or
 // timeoutMs pass (a signal also ends the wait). Events are left queued.
 void waitForInput(int timeoutMs);
+// The same, also ending when extraFd (if >= 0) becomes readable.
+void waitForInputOr(int extraFd, int timeoutMs);
 // The Kindle is held turned round (bare Oasis 3 auto flip): the page-turn
 // buttons swap, on top of CPK_PAGE_KEYS_SWAP. Applies to the next key event.
 void setPageKeysFlipped(bool flipped);

@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+Fixes from the original Kindle port ([chamnit/crosspoint-kindle](https://github.com/chamnit/crosspoint-kindle)),
+adapted to this one.
+
+- Log writes no longer risk freezing the Kindle. Before Linux 4.4 a write
+  to the Kindle's storage could loop in the kernel when it started with an
+  empty segment, which the C library did for every log line
+  (CVE-2015-8785). The upstream port found this to be the Paperwhite 4
+  freeze; the Paperwhite 3 and Oasis 3 kernels have the same bug.
+- The Wi-Fi transfer page uses far less CPU when idle: the main loop waits
+  for the web server's threads instead of spinning (about 20% of a core
+  down to 3-4% under emulation). Uploads are as fast as before.
+- One power button press reported by two input devices (Oasis 3,
+  Paperwhite 4) counts once.
+- New option `CPK_KINDLE_MODE=koreader` in `crosspoint.conf`: share the
+  Kindle as KOReader does, with the Kindle handling the power button, cover
+  and sleep. The default stays as before. Keep-awake screens (File
+  transfer, Calibre) now also hold off the Kindle's own sleep timer when
+  the Kindle handles sleep (also the Kindle 8th gen).
+- Kindle 7th gen notes: its logs confirm the light and rename causes fixed
+  in v0.3.2.
+
 ## v0.4.1 (2026-12-22)
 
 A fix for swiping in menus, a simpler install, and new guides.

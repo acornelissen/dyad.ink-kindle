@@ -29,6 +29,7 @@
 #include "KindleBatteryWatch.h"
 #include "KindleCoverGpio.h"
 #include "KindleFlip.h"
+#include "KindleWake.h"
 #include "KindleInput.h"
 #include "KindleLink.h"
 #include "KindleServe.h"
@@ -984,6 +985,13 @@ static void keepPowerdAwake() {
     std::fprintf(stderr, "[kindle] could not reset powerd's idle timer\n");
 }
 
+// A keep-awake hold that still counts (KindleAwakeHold.cpp) must also reach
+// powerd where powerd owns sleep (Kindle 8th gen, CPK_KINDLE_MODE=koreader):
+// otherwise a long upload with no touches is cut by powerd's idle timeout.
+void kindlePowerdHoldAwake() {
+  if (powerdOwnsSleep()) keepPowerdAwake();
+}
+
 // powerd's state ("active", "screenSaver", "suspended", ...); empty if
 // lipc-get-prop is not there (PC test runs).
 static std::string powerdState() {
@@ -1264,9 +1272,20 @@ void kindleIdleWait() {
 // not slowed. Servers run on their own threads and queue requests.
 void kindleBusyWait(bool readerBuilding) {
   constexpr int kBusyWaitMs = 5;
+  // While a web server runs (File transfer, Calibre) its threads queue the
+  // work and wake us (KindleWake.h), so wait longer: an idle transfer page
+  // otherwise makes 100-200 passes a second, each calling handleClient()
+  // 80-500 times. Timers polled from update() (serve idle close, link
+  // status) still run at least every 50 ms.
+  constexpr int kServerWaitMs = 50;
   if (readerBuilding || gpio.rawInputActive() || powerReleasePending ||
       coverPressPending || backPending || pageKeyReleasesPending()) {
     sched_yield();
+    return;
+  }
+  if (kindle_wake::serverRunning()) {
+    kindle_input::waitForInputOr(kindle_wake::fd(), kServerWaitMs);
+    kindle_wake::drain();
     return;
   }
   kindle_input::waitForInput(kBusyWaitMs);

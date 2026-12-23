@@ -232,6 +232,14 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
 - Changes: no grab test on the power key; each input device is logged before
   it is opened; the launcher's start-up watchdog restores the Kindle UI if no
   first frame shows within 45 s. Not yet retested on the device.
+- Cause, as found by the upstream port
+  ([`be4b0c6`](https://github.com/chamnit/crosspoint-kindle/commit/be4b0c6)): the kernel's FUSE write bug
+  (CVE-2015-8785, fixed in Linux 4.4). An unbuffered log line written to
+  `/mnt/us` with an empty first `writev()` segment can loop in the kernel,
+  and all five PW4 stops came right before such a line. This port now
+  writes log lines without empty segments (`src/KindleStdioWrite.c`). The
+  earlier theories (power key grab test, touchscreen release, freezer
+  group) are not the cause. Not yet confirmed on a Paperwhite 4.
 
 ## Kindle (7th gen, 2014, "Basic", KT2): first report ([issue #9](https://github.com/chamnit/crosspoint-kindle/issues/9))
 
@@ -245,11 +253,25 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   sends rename, new folder and move as multipart form data, and the port's
   web server read multipart text fields only on the upload route (400
   "Missing path or new name"). Fixed for all models.
-- The attached probe.txt and logs could not be read from the session
-  (GitHub attachments); the facts above come from the issue text. Not yet
-  confirmed: that this Kindle has a `/sys/class/backlight` entry (the
-  assumed cause of the light controls), and that the reported "crash" was
-  the failed rename and not CrossPoint stopping (`crosspoint_log2.txt`).
+- Probe and logs (uploaded later) confirm both causes:
+  - `/sys/class/backlight/max77696-bl` exists (max_brightness 4095), while
+    powerd answers `lipcErrNoSuchProperty` for flIntensity and
+    flMaxIntensity. The launcher's check sets `CPK_KINDLE_NO_LIGHT=1`.
+  - The "crash" was the failed rename: `POST /rename` logged no result
+    (the missing-argument 400 is not logged), and CrossPoint kept running;
+    the user left the transfer page 16 s later.
+- Device: Freescale i.MX6SoloLite (Wario board, Bourbon), firmware 5.12.2.2,
+  kernel 3.0.35, 600x800 at 167 dpi, 8 bpp, rota 3; 254 MB RAM. Power key
+  `event0` (`max77696-onkey`), touch `event1` (`zforce2`, multitouch
+  0..599 x 0..799). Battery `max77696-battery`. A `wario_hall0/hall_detect`
+  file exists (reads 0) though the reporter says there is no cover sensor.
+  cvm and awesome both run; the launcher pauses both (power key found).
+- Also seen: a 3300x2550 PNG did not open (firmware limit of 8 megapixels per
+  image, the same on the ESP32); the CPU ran at 50-65% while the Wi-Fi page
+  was open (2% when idle). The main loop now waits for the web server's
+  threads on that page instead of spinning (from upstream `ceb7360`).
+- These facts come from the upstream port's issue
+  ([`075a5ab`](https://github.com/chamnit/crosspoint-kindle/commit/075a5ab)).
 
 ## Regression check on the PW3 and Scribe (build 097536b)
 
