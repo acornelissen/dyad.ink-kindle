@@ -17,6 +17,10 @@ It runs as an app: tap **dyad.ink for Kindle** in the Kindle's Library, read,
 and choose **Exit to Kindle** to be back in the normal Kindle UI. Your books
 and the Kindle's own reader are left as they are.
 
+Install it from your browser with the [web installer](https://cornelissen.me/dyad.ink-kindle/)
+(Chrome or Edge on a computer), or by hand with the
+[install guide](docs/install.md).
+
 Current version: v0.4.2. Tested on the Paperwhite 3, the Scribe (1st
 gen), the Kindle (8th gen) and the Oasis 3; others may work. If you try one,
 please [report how it went](#reporting-a-test). dyad.ink for Kindle was

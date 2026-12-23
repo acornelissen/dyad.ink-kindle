@@ -290,5 +290,5 @@ before it is written and read back after. It never deletes anything.
 `tools/site.py` builds the site from a release zip;
 `.github/workflows/pages.yml` publishes it to GitHub Pages. The release
 workflow calls it only while the repository variable `PAGES_ENABLED` is
-`true`, so nothing is published until Pages is turned on.
+`true` (it is). The page is at https://cornelissen.me/dyad.ink-kindle/.
 `tests/installer/e2e.py` runs the page end to end in Chromium.
