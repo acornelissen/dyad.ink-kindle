@@ -151,7 +151,7 @@ CPK_KINDLE_LIGHT_MAX) and the launcher no longer restores the old level.
 
 ## Kindle (8th gen, 2016, "Basic 2", Eanab/Heisenberg): first report
 
-From issue #5 (firmware 5.16.2.1.1, KUAL, v0.3.0): starts, touch, Back,
+From [issue #5](https://github.com/chamnit/crosspoint-kindle/issues/5) (firmware 5.16.2.1.1, KUAL, v0.3.0): starts, touch, Back,
 reading, images and Wi-Fi transfer by IP work. FBInk: "Basic 2", 600 x 800,
 167 ppi, i.MX6 SoloLite, `mxc_epdc_fb`, stride 608, rota 3; default zoom 100%.
 
@@ -218,7 +218,7 @@ Confirmed on the device since: light, sleep and wake (power button and
 cover; 1 = closed, as on the PW3), Wi-Fi, battery level. Not done: the pen
 as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
 
-## Paperwhite 4 (10th gen, 2018, Moonshine): first report (issue #10)
+## Paperwhite 4 (10th gen, 2018, Moonshine): first report ([issue #10](https://github.com/chamnit/crosspoint-kindle/issues/10))
 
 - Firmware 5.18.1, KUAL, i.MX6SLL, kernel 4.1.15-lab126. FBInk: 1072x1448,
   stride 1088, 8 bpp, rota 3.
@@ -233,7 +233,7 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
   it is opened; the launcher's start-up watchdog restores the Kindle UI if no
   first frame shows within 45 s. Not yet retested on the device.
 
-## Kindle (7th gen, 2014, "Basic", KT2): first report (issue #9)
+## Kindle (7th gen, 2014, "Basic", KT2): first report ([issue #9](https://github.com/chamnit/crosspoint-kindle/issues/9))
 
 - Firmware 5.12.2.2, Library scriptlet. No front light, no cover sensor.
 - Works: start, taps, Back, reading (tap and swipe), images, power button
@@ -253,7 +253,7 @@ as input, palm rejection (`ABS_MT_TOOL_TYPE` is not read).
 
 ## Regression check on the PW3 and Scribe (build 097536b)
 
-After the 8th gen sleep work (PR #8) and the #9/#10 fixes, both owned
+After the 8th gen sleep work ([PR #8](https://github.com/chamnit/crosspoint-kindle/pull/8)) and the [#9](https://github.com/chamnit/crosspoint-kindle/issues/9)/[#10](https://github.com/chamnit/crosspoint-kindle/issues/10) fixes, both owned
 devices were checked with the CI build of `097536b`: start (KUAL on the
 PW3, Library scriptlet on the Scribe), the "first frame shown" log line, the
 light slider, sleep and wake with the power button and the cover, Wi-Fi

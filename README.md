@@ -50,7 +50,8 @@ please [report how it went](#reporting-a-test).
 ## How it works, in short
 
 CrossPoint is firmware for ESP32 readers, so it cannot be flashed onto a
-Kindle. This port starts from the project's desktop simulator, which already
+Kindle. This port, which continues
+[Sonny Jeon's Kindle port](https://github.com/chamnit/crosspoint-kindle), starts from the project's desktop simulator, which already
 compiles the firmware as a Linux program. It replaces the simulator's window,
 mouse and keyboard with the Kindle's e-ink screen, touchscreen, buttons and
 cover sensor, then cross-compiles everything into one static ARM binary, the
@@ -126,8 +127,11 @@ the power button for about 40 seconds to restart the Kindle.
 
 - [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader)
   and its contributors: the firmware this runs.
+- [crosspoint-kindle](https://github.com/chamnit/crosspoint-kindle) by Sungeun (Sonny) Jeon: the original
+  Kindle port (Paperwhite 3 and Scribe). This repository continues it from
+  its v0.3.2; the releases up to then are its work.
 - [crosspoint-simulator](https://github.com/crosspoint-reader/crosspoint-simulator)
-  by Julia Nguyen: the base of this repository.
+  by Julia Nguyen: the base of that port.
 - dyad.ink: the Dyadell theme's design, its Home and
   several reading features (MIT, same origin as CrossPoint).
 - [FBInk](https://github.com/NiLuJe/FBInk) by NiLuJe: e-ink output.
