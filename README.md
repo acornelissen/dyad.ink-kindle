@@ -12,7 +12,9 @@
 
 dyad.ink for Kindle is an unofficial e-reader for jailbroken Kindles, built on
 [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader),
-the open-source firmware for small ESP32 e-readers.
+the open-source firmware for small ESP32 e-readers. It is the Kindle
+edition of [dyad.ink](https://dyad.ink), an open-hardware dual-panel e-ink
+reader.
 It runs as an app: tap **dyad.ink for Kindle** in the Kindle's Library, read,
 and choose **Exit to Kindle** to be back in the normal Kindle UI. Your books
 and the Kindle's own reader are left as they are.
