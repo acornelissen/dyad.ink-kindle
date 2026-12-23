@@ -17,7 +17,7 @@ It runs as an app: tap **dyad.ink for Kindle** in the Kindle's Library, read,
 and choose **Exit to Kindle** to be back in the normal Kindle UI. Your books
 and the Kindle's own reader are left as they are.
 
-Current version: v0.4.1. Tested on the Paperwhite 3, the Scribe (1st
+Current version: v0.4.2. Tested on the Paperwhite 3, the Scribe (1st
 gen), the Kindle (8th gen) and the Oasis 3; others may work. If you try one,
 please [report how it went](#reporting-a-test). dyad.ink for Kindle was
 called CrossPoint for Kindle up to v0.4.1.

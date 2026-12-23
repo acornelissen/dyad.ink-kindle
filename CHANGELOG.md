@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.4.2 (2026-12-23)
+
+A new name, and fixes from the original Kindle port.
 
 The app is now called dyad.ink for Kindle (was CrossPoint for Kindle): in
 the Library, the KUAL menu, Power (Restart dyad.ink), the guides and the
