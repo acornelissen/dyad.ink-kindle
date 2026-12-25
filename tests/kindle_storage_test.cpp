@@ -49,6 +49,20 @@ int main() {
   const std::string dir = root + "/.crosspoint";
   const std::string file = dir + "/settings.json";
 
+  const auto legacy = root + "/Vocabulary.txt";
+  const auto current = root + "/vocabulary.jsonl";
+  const std::string history = R"({"v":1,"id":"0123456789abcdef0123456789abcdef","timestamp":null,"word":"sun"})" "\n";
+  std::ofstream(legacy) << "My vocabulary list";
+  Storage.begin();
+  expect(slurp(legacy) == "My vocabulary list" && access(current.c_str(), F_OK) != 0, "leave ordinary text alone");
+  std::ofstream(legacy) << history;
+  std::ofstream(current) << "existing";
+  Storage.begin();
+  expect(slurp(legacy) == history && slurp(current) == "existing", "keep both vocabulary files when both exist");
+  unlink(current.c_str());
+  Storage.begin();
+  expect(slurp(current) == history && access(legacy.c_str(), F_OK) != 0, "adopt legacy vocabulary at startup");
+
   expect(Storage.writeFile("/.crosspoint/settings.json", String("{\"a\":1}")), "first write");
   expect(slurp(file) == "{\"a\":1}", "first write: content");
   struct stat before{};

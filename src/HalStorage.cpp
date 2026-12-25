@@ -94,6 +94,35 @@ bool ensureParentDirectories(const std::string &full) {
 }
 } // namespace
 
+// Kindle: dyad.ink 0ce668fc, before any transfer server runs. A Kindle
+// can also have a plain text book called Vocabulary.txt. Only move the
+// old writer's JSON Lines header, and never follow a link or replace a file.
+static void adoptLegacyVocabulary() {
+  const auto oldPath = resolveStoragePath("/Vocabulary.txt");
+  const auto newPath = resolveStoragePath("/vocabulary.jsonl");
+  struct stat st{};
+  if (::lstat(newPath.c_str(), &st) == 0 || errno != ENOENT ||
+      ::lstat(oldPath.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) return;
+
+  constexpr char prefix[] = "{\"v\":1,\"id\":\"";
+  constexpr char suffix[] = "\",\"timestamp\":";
+  constexpr size_t idStart = sizeof(prefix) - 1;
+  constexpr size_t idEnd = idStart + 32;
+  char header[idEnd + sizeof(suffix) - 1];
+  const int fd = ::open(oldPath.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  if (fd < 0) return;
+  const auto n = ::read(fd, header, sizeof(header));
+  ::close(fd);
+  if (n != sizeof(header) || std::memcmp(header, prefix, idStart) ||
+      std::memcmp(header + idEnd, suffix, sizeof(suffix) - 1)) return;
+  for (size_t i = idStart; i < idEnd; ++i) {
+    const char c = header[i];
+    if (!(c >= '0' && c <= '9') && !(c >= 'a' && c <= 'f')) return;
+  }
+  if (::rename(oldPath.c_str(), newPath.c_str()) != 0)
+    std::fprintf(stderr, "[kindle] could not move old vocabulary history\n");
+}
+
 bool HalStorage::begin() {
   const std::string root = storageRoot();
   for (size_t i = 1; i < root.size(); ++i) {
@@ -101,7 +130,9 @@ bool HalStorage::begin() {
       ::mkdir(root.substr(0, i).c_str(), 0777);
     }
   }
-  return ::mkdir(root.c_str(), 0777) == 0 || errno == EEXIST;
+  if (::mkdir(root.c_str(), 0777) != 0 && errno != EEXIST) return false;
+  adoptLegacyVocabulary();
+  return true;
 }
 bool HalStorage::ready() const { return true; }
 bool HalStorage::beginUsbDrive() { return false; }
