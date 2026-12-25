@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Two-finger taps now open Home on the 10th-generation Kindle Basic.
+  Thanks to Samuele Ceol for the fix in the original Kindle port.
+
 ## v0.4.2 (2026-12-23)
 
 A new name, and fixes from the original Kindle port.

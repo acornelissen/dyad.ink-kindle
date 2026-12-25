@@ -88,6 +88,7 @@ Kept up to date from test reports.
 | Oasis 3 (10th gen, 2019) | ✅ Works, bare system | Runs without Amazon's software (an Alpine chroot, `crosspoint-bare.sh`): touch, page buttons, auto flip, white and amber light, power-button sleep and wake, and Wi-Fi. Not yet tried from the normal Kindle UI. See [Development](docs/development.md#the-bare-system-oasis-3) |
 | Paperwhite 2 (6th gen, 2013) | ⚠️ Mostly works | Firmware 5.x, KUAL or Library scriptlet. Starts, reads and exits cleanly. In v0.3.0 the light went off while the app ran; later versions share the Kindle's light (not yet reported). Sleep, cover and Wi-Fi not yet reported |
 | Kindle (7th gen, 2014) | ⚠️ Mostly works | Firmware 5.12.2.2, Library scriptlet. Reading, touch, images, power button sleep and Wi-Fi transfer work. No front light, but the light controls still showed. Renaming a file in the Wi-Fi page failed. Both causes were confirmed from its logs and fixed in v0.3.2 |
+| Kindle (10th gen, 2019) | Works in the original port | Firmware 5.18.1, Library scriptlet. The two-finger Home fix from upstream v0.3.4 is on main. This build still needs a device test |
 | Paperwhite 4 (10th gen, 2018) | ❌ Froze at start (v0.3.1) | Firmware 5.18.1, KUAL. Froze at start-up when started from the stock UI (it ran under another Linux on the same Kindle). The cause is a kernel bug when writing the log, found by the original port; v0.4.2 works around it. Not yet confirmed on this Kindle |
 | Any other Kindle | ❔ Untested | May work: screen size, touch and paths are detected at startup |
 

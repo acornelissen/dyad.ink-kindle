@@ -432,6 +432,10 @@ Commits brought over are adapted rather than cherry-picked, so `git cherry`
 still lists them with `+`. The commit that brings them over names each
 upstream commit and says what was taken, changed or skipped.
 
+From upstream through `9559ab7` (v0.3.4 and the device report), we took
+Samuele Ceol's `276852d` with its captured touch frames and adapted the
+[Kindle 10th-generation notes](models.md#kindle-10th-gen-2019-jaeger).
+
 From upstream v0.3.3 (`02179e7`):
 
 - Taken: `be4b0c6` (the `writev()` fix, with its test and CI check),

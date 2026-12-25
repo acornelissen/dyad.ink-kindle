@@ -9,6 +9,7 @@ table. Issue and PR numbers (#5, #8, #9, #10) are in the original port,
 
 - [Paperwhite 3 and Scribe](#paperwhite-3-and-scribe)
 - [Oasis 3 (10th gen, Stinger): bare system](#oasis-3-10th-gen-stinger-bare-system)
+- [Kindle (10th gen, 2019, Jaeger)](#kindle-10th-gen-2019-jaeger)
 - [Paperwhite 4 (10th gen, 2018, Moonshine)](#paperwhite-4-10th-gen-2018-moonshine)
 - [Kindle (8th gen, 2016, "Basic 2", Eanab/Heisenberg)](#kindle-8th-gen-2016-basic-2-eanabheisenberg)
 - [Kindle (7th gen, 2014, "Basic", KT2)](#kindle-7th-gen-2014-basic-kt2)
@@ -152,6 +153,19 @@ press). The auto flip and the white and amber light work on the device
   `CLOCK_MONOTONIC`) read 2-3 s for a 17 s sleep timed by the suspend
   script, so the log reports the wall clock across the program and prints
   all clocks on one line (`CPK_SUSPEND_CMD took ...`); only the log uses it.
+
+## Kindle (10th gen, 2019, Jaeger)
+
+The [original port's report](https://github.com/chamnit/crosspoint-kindle/issues/16)
+covers firmware 5.18.1 and the Library scriptlet. Reading, images, light,
+power-button sleep, Wi-Fi transfer and exit worked on upstream v0.3.4.
+The panel is 600 × 800 at 167 ppi. The probe found two power-key devices
+and no hall sensor.
+
+The cyttsp5 touchscreen sends a list of contacts each frame, separated
+by `SYN_MT_REPORT`. Earlier builds treated both fingers as one, so a
+two-finger tap could not open Home. The fix passed on the original port.
+In a book you can also open the reader menu and choose Go home.
 
 ## Paperwhite 4 (10th gen, 2018, Moonshine)
 
