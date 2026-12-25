@@ -4,6 +4,21 @@
 
 - Two-finger taps now open Home on the 10th-generation Kindle Basic.
   Thanks to Samuele Ceol for the fix in the original Kindle port.
+- Tap a highlighted link in Links and footnotes. More notes now open on
+  the right page, including ones marked inside a paragraph.
+- Auto turn keeps the Kindle awake while reading. Power shortcuts no
+  longer act on the book behind the end-of-book menu.
+- Reading progress reaches 100% on the last page. Long titles fit the
+  remaining space in the status bar.
+- Fixed a read past the edge of enlarged JPEGs, sharpened drop caps and
+  corrected how Arabic AE joins the preceding letter.
+- The Library and next-book suggestions skip the Kindle's clippings and
+  crash report. Books with those names inside folders still appear.
+- Older vocabulary history moves to `vocabulary.jsonl` if that file
+  doesn't exist yet.
+- Plugin bundles show one progress bar across all files. Wi-Fi transfer
+  retries over HTTP if the browser blocks the WebSocket.
+- Manage fonts no longer offers bitmap updates for local TTF or OTF families.
 
 ## v0.4.2 (2026-12-23)
 

@@ -72,6 +72,581 @@ SRC_EXCLUDE = {
 # string no longer matches, the build stops and names the file (pinned
 # firmware revision: see tools/setup.sh). Injected code is marked "Kindle".
 SOURCE_PATCHES = {
+    # dyad.ink 771a1ee1: remove per-glyph clock reads. Keep 2.1.0's cache counters.
+    "lib/EpdFont/FontDecompressor.cpp": [
+        ('  const uint32_t tDecomp = millis();\n', ''),
+        ('    stats.decompressTimeMs += millis() - tDecomp;\n', ''),
+        ('  stats.decompressTimeMs += millis() - tDecomp;\n', ''),
+        ('  const uint32_t tStart = micros();\n  stats.getBitmapCalls++;\n', ''),
+        ('    stats.getBitmapTimeUs += micros() - tStart;\n', ''),
+        ('          stats.getBitmapTimeUs += micros() - tStart;\n', ''),
+        ('    stats.getBitmapTimeUs += micros() - tStart;\n', ''),
+        ('      stats.getBitmapTimeUs += micros() - tStart;\n', ''),
+        ('      stats.getBitmapTimeUs += micros() - tStart;\n', ''),
+        ('    stats.getBitmapTimeUs += micros() - tStart;\n', ''),
+        ('  stats.getBitmapTimeUs += micros() - tStart;\n', ''),
+        ('  LOG_DBG("FDC", "[%s] decompress=%lums groups_accessed=%u", label, stats.decompressTimeMs, stats.uniqueGroupsAccessed);\n', ''),
+        ('  if (stats.getBitmapCalls > 0) {\n    LOG_DBG("FDC", "[%s] getBitmap: %lu calls, %luus total, %luus/call avg", label, stats.getBitmapCalls,\n            stats.getBitmapTimeUs, stats.getBitmapTimeUs / stats.getBitmapCalls);\n  }\n', ''),
+    ],
+    "lib/EpdFont/FontDecompressor.h": [
+        ('    uint32_t decompressTimeMs = 0;\n', ''),
+        ('    uint32_t getBitmapTimeUs = 0;  // cumulative getBitmap time (micros)\n    uint32_t getBitmapCalls = 0;   // number of getBitmap calls\n', ''),
+    ],
+    # dyad.ink ab8c03ab: apply Library exclusions to suggestions and pinned books.
+    "src/util/NextBookFinder.cpp": [
+        ('#include <HalStorage.h>\n'
+         '#include <Logging.h>\n',
+         '#include <HalStorage.h>\n'
+         '#include <LibraryBuilder.h>\n'
+         '#include <Logging.h>\n'),
+        ('#include <algorithm>\n'
+         '#include <string_view>\n'
+         '\n'
+         '#include "CrossPointSettings.h"\n'
+         '\n',
+         '#include <algorithm>\n'
+         '#include <cstring>\n'
+         '\n'),
+        ('constexpr size_t NAME_BUFFER_SIZE = 500;\n'
+         '\n'
+         'bool isSupportedBookFile(const std::string_view name) {\n'
+         '  // Formats ReaderActivity can open (bmp is a viewer, not a book, so it is excluded)\n'
+         '  return FsHelpers::hasReflowableBookExtension(name) || FsHelpers::hasXtcExtension(name);\n'
+         '}\n'
+         '}  // namespace\n',
+         'constexpr size_t NAME_BUFFER_SIZE = 500;\n'
+         '}  // namespace\n'),
+        ('\n'
+         '  const auto nameBuffer = makeUniqueNoThrow<char[]>(NAME_BUFFER_SIZE);\n'
+         '  if (!nameBuffer) {\n'
+         '    LOG_ERR("NBF", "OOM: %d bytes", static_cast<int>(NAME_BUFFER_SIZE));\n'
+         '    dir.close();\n',
+         '\n'
+         '  const size_t prefixLength = folder.size() + (folder == "/" ? 0 : 1);\n'
+         '  const size_t pathBufferSize = prefixLength + NAME_BUFFER_SIZE;\n'
+         '  const auto pathBuffer = makeUniqueNoThrow<char[]>(pathBufferSize);\n'
+         '  if (!pathBuffer) {\n'
+         '    LOG_ERR("NBF", "OOM: %u bytes", static_cast<unsigned>(pathBufferSize));\n'
+         '    dir.close();\n'),
+        ('    dir.close();\n'
+         '    return result;\n'
+         '  }\n'
+         '\n',
+         '    dir.close();\n'
+         '    return result;\n'
+         '  }\n'
+         '  // Reuse the filename buffer with a fixed prefix for root-aware Library filtering.\n'
+         '  memcpy(pathBuffer.get(), folder.data(), folder.size());\n'
+         '  if (folder != "/") pathBuffer[folder.size()] = \'/\';\n'
+         '  char* const nameBuffer = pathBuffer.get() + prefixLength;\n'
+         '\n'),
+        ('    }\n'
+         '    file.getName(nameBuffer.get(), NAME_BUFFER_SIZE);\n'
+         "    if (!SETTINGS.showHiddenFiles && nameBuffer[0] == '.') {\n"
+         '      continue;\n'
+         '    }\n'
+         '    if (!isSupportedBookFile(nameBuffer.get())) {\n'
+         '      continue;\n'
+         '    }\n'
+         '    std::string name{nameBuffer.get()};\n'
+         '    // Keep only files ordering strictly after the current one; equal names (the book\n',
+         '    }\n'
+         '    file.getName(nameBuffer, NAME_BUFFER_SIZE);\n'
+         '    if (!library::isLibraryBookFile(pathBuffer.get())) {\n'
+         '      continue;\n'
+         '    }\n'
+         '    std::string name{nameBuffer};\n'
+         '    // Keep only files ordering strictly after the current one; equal names (the book\n'),
+    ],
+    "src/activities/library/LibraryListActivity.h": [
+        ('\n'
+         '  // Pinned overlay state: per store entry its RecentAsc row (0xFFFF when the\n'
+         '  // book is not in the index), and the current-direction rows to skip, sorted\n'
+         '  // ascending, so unpinned entries map to sort rows with a <=10-step walk.\n'
+         '  uint16_t pinnedAscRows[RecentBooksStore::MAX_RECENT_BOOKS] = {};\n'
+         '  uint16_t overlapRows[RecentBooksStore::MAX_RECENT_BOOKS] = {};\n',
+         '\n'
+         '  // Pinned overlay state: visible pins map to store entries and their RecentAsc\n'
+         '  // rows (0xFFFF when not indexed). Current-direction rows to skip are sorted\n'
+         '  // ascending, so unpinned entries map to sort rows with a <=10-step walk.\n'
+         '  uint16_t pinnedAscRows[RecentBooksStore::MAX_RECENT_BOOKS] = {};\n'
+         '  uint8_t pinnedStoreIndices[RecentBooksStore::MAX_RECENT_BOOKS] = {};\n'
+         '  uint16_t overlapRows[RecentBooksStore::MAX_RECENT_BOOKS] = {};\n'),
+    ],
+    "src/activities/library/LibraryListActivity.cpp": [
+        ('\n'
+         '// Store book behind a pinned entry; the ascending toggle reads the store backwards.\n'
+         'const RecentBook* LibraryListActivity::storeBook(const int entry) const {\n'
+         '  const auto& books = RECENT_BOOKS.getBooks();\n'
+         '  const int count = std::min(static_cast<int>(books.size()), static_cast<int>(pinnedTotal));\n'
+         '  if (entry < 0 || entry >= count) return nullptr;\n'
+         '  return &books[static_cast<size_t>(isDescending(sortOrder) ? entry : count - 1 - entry)];\n'
+         '}\n',
+         '\n'
+         '// Store book behind a visible pin; ascending reads the filtered pins backwards.\n'
+         'const RecentBook* LibraryListActivity::storeBook(const int entry) const {\n'
+         '  if (entry < 0 || entry >= pinnedTotal) return nullptr;\n'
+         '  const auto& books = RECENT_BOOKS.getBooks();\n'
+         '  const size_t pinIndex = static_cast<size_t>(isDescending(sortOrder) ? entry : pinnedTotal - 1 - entry);\n'
+         '  const size_t storeIndex = pinnedStoreIndices[pinIndex];\n'
+         '  return storeIndex < books.size() ? &books[storeIndex] : nullptr;\n'
+         '}\n'),
+        ('  const auto& books = RECENT_BOOKS.getBooks();\n'
+         '  pinnedTotal = static_cast<uint8_t>(std::min<size_t>(books.size(), RecentBooksStore::MAX_RECENT_BOOKS));\n'
+         '  for (int i = 0; i < pinnedTotal; i++) pinnedAscRows[i] = 0xFFFF;\n'
+         '  if (pinnedTotal > 0 && index.isOpen()) {\n',
+         '  const auto& books = RECENT_BOOKS.getBooks();\n'
+         '  pinnedTotal = 0;\n'
+         '  const size_t count = std::min<size_t>(books.size(), RecentBooksStore::MAX_RECENT_BOOKS);\n'
+         '  for (size_t i = 0; i < count; i++) {\n'
+         '    if (!library::isLibraryBookFile(books[i].path)) continue;\n'
+         '    pinnedStoreIndices[pinnedTotal] = static_cast<uint8_t>(i);\n'
+         '    pinnedAscRows[pinnedTotal++] = 0xFFFF;\n'
+         '  }\n'
+         '  if (pinnedTotal > 0 && index.isOpen()) {\n'),
+        ('    for (int i = 0; i < pinnedTotal; i++) {\n'
+         '      const std::string& path = books[static_cast<size_t>(i)].path;\n'
+         '      identities[i].pathHash = library::clixPathHash(path.data(), path.size());\n',
+         '    for (int i = 0; i < pinnedTotal; i++) {\n'
+         '      const std::string& path = books[pinnedStoreIndices[i]].path;\n'
+         '      identities[i].pathHash = library::clixPathHash(path.data(), path.size());\n'),
+    ],
+    "src/util/BookProgress.cpp": [
+        # dyad.ink Reserve 100% for a completed book (c2fd1bd7).
+        ('    if (!BookMetadataCache::readProgressSizes(cache, spine, before, through, bookSize, first)) return -1;\n',
+         '    uint16_t spineCount = 0;\n'
+         '    if (!BookMetadataCache::readProgressSizes(cache, spine, before, through, bookSize, first, &spineCount)) return -1;\n'),
+        ('    const float fraction = total > 0 && page != UINT16_MAX ? std::clamp(float(page) / total, 0.0f, 1.0f) : 0;\n',
+         '    // Measured at the page end, like the reader. Only the end-of-book position (spine == count) reads 100%.\n'
+         '    const float fraction = total > 0 && page != UINT16_MAX ? std::clamp(float(page + 1) / total, 0.0f, 1.0f) : 0;\n'),
+        ('    return std::clamp(static_cast<int>(progress * 100 + 0.5f), 0, 100);\n',
+         '    return spine == spineCount ? 100 : std::clamp(static_cast<int>(progress * 100 + 0.5f), 0, 99);\n'),
+    ],
+    "lib/Epub/Epub/BookMetadataCache.h": [
+        # dyad.ink Read the spine count for saved progress (c2fd1bd7).
+        ('  // Read only the spine sizes needed for saved progress; never open the source book.\n',
+         '  // Read only the spine sizes needed for saved progress; never open the source book.\n'
+         "  // spineCount, when given, receives the book's spine count.\n"),
+        ('                                uint32_t& total, uint32_t& first);\n',
+         '                                uint32_t& total, uint32_t& first, uint16_t* spineCount = nullptr);\n'),
+    ],
+    "lib/Epub/Epub/BookMetadataCache.cpp": [
+        # dyad.ink Read the spine count for saved progress (c2fd1bd7).
+        ('                                          uint32_t& through, uint32_t& total, uint32_t& first) {\n',
+         '                                          uint32_t& through, uint32_t& total, uint32_t& first, uint16_t* spineCount) {\n'),
+        ('  if (!readSize(0, first) || !readSize(count - 1, total) || !total || first > total) return false;\n',
+         '  if (!readSize(0, first) || !readSize(count - 1, total) || !total || first > total) return false;\n'
+         '  if (spineCount) *spineCount = count;\n'),
+    ],
+    "lib/MiniBidi/minibidi.c": [
+        # dyad.ink Join Arabic AE to the preceding letter (cdc92bae).
+        ('  return c;\n',
+         '  /* AE (U+06D5) has no Unicode presentation form; keep its base codepoint\n'
+         '    when isolated and borrow Heh final (U+FEEA) when right-joined. */\n'
+         '  if (c == 0x06D5 && form == SHAPE_FINAL) return 0xFEEA;\n'
+         '  return c;\n'),
+    ],
+    "lib/GfxRenderer/ScaledGlyph.h": [
+        # dyad.ink Sharpen enlarged drop caps (67afee9f).
+        ('}  // namespace scaledGlyph\n',
+         '// 2bpp level (0 white .. 3 black) of a pixel of a glyph enlarged by scale256/256 >= 1,\n'
+         '// from interpolated coverage in 16.16 (0 .. 3 << 16). Interpolation widens the one-pixel\n'
+         '// edge to about scale pixels; steepening the ramp by scale around half coverage keeps\n'
+         '// the outline in place and the edge about one pixel wide.\n'
+         'constexpr int upscaledLevel(const int32_t coverage, const int scale256) {\n'
+         '  constexpr int32_t half = 3 << 15;\n'
+         '  // Drop-cap layout clamps to this range; clamping here also bounds the product.\n'
+         '  const int32_t steep = half + (coverage - half) * std::clamp(scale256, 256, 4096) / 256;\n'
+         '  return (std::clamp(steep, int32_t{0}, int32_t{3 << 16}) + (1 << 15)) >> 16;\n'
+         '}\n'
+         '\n'
+         '}  // namespace scaledGlyph\n'),
+    ],
+    "lib/Epub/Epub/converters/JpegToFramebufferConverter.cpp": [
+        # dyad.ink Bound both JPEG samples after fixed-point rounding (c5af4bf1).
+        ('    // Pre-compute safe X range where lx0 and lx0+1 are both in [0, validW-1].\n'
+         '    // Only the left/right edge pixels (typically 0-2 and 1-8 respectively) need clamping.\n'
+         '    int safeXStart = (int)(((int64_t)blockX * fineScaleFPX + FP_MASK) >> FP_SHIFT);\n'
+         '    int safeXEnd = (int)((int64_t)(blockX + validW - 1) * fineScaleFPX >> FP_SHIFT);\n'
+         '    if (safeXStart < dstXStart) safeXStart = dstXStart;\n'
+         '    if (safeXEnd > dstXEnd) safeXEnd = dstXEnd;\n'
+         '    if (safeXStart > safeXEnd) safeXEnd = safeXStart;\n',
+         "    // The rounded forward and inverse scales aren't exact reciprocals. Use the\n"
+         "    // sampler's inverse scale to keep both interior taps inside this block.\n"
+         '    const auto sourceX = [&](int x) { return (int64_t{x} * invScaleFPX) >> FP_SHIFT; };\n'
+         '    int safeXStart = dstXStart;\n'
+         '    int safeXEnd = dstXEnd;\n'
+         '    while (safeXStart < safeXEnd && sourceX(safeXStart) < blockX) ++safeXStart;\n'
+         '    while (safeXEnd > safeXStart && sourceX(safeXEnd - 1) >= srcXEnd - 1) --safeXEnd;\n'),
+        ('      if (ly0 < 0) ly0 = 0;\n',
+         '      if (ly0 < 0) ly0 = 0;\n'
+         '      if (ly1 < 0) ly1 = 0;\n'),
+    ],
+    "lib/Epub/Epub/Section.h": [
+        # dyad.ink Resolve unindexed anchors in the cached HTML (54f68caf).
+        ('  std::string binTmpPath() const { return filePath + ".part"; }\n'
+         '  std::unique_ptr<Page> loadPageAt(int page) const;\n',
+         '  std::string binTmpPath() const { return filePath + ".part"; }\n'
+         '  std::string htmlCachePath() const;\n'
+         '  std::unique_ptr<Page> loadPageAt(int page) const;\n'),
+        ('  std::optional<uint16_t> findAnchor(const std::string& anchor) const;\n'
+         '  // Select a TOC boundary without reopening the anchor map for every story.\n',
+         '  std::optional<uint16_t> findAnchor(const std::string& anchor) const;\n'
+         '  // Find an anchor the map does not hold (a <span id>, or one past the cap) by scanning the cached HTML.\n'
+         '  std::optional<uint16_t> findUnindexedAnchor(const std::string& anchor) const;\n'
+         '  // Select a TOC boundary without reopening the anchor map for every story.\n'),
+    ],
+    "lib/Epub/Epub/Section.cpp": [
+        # dyad.ink Resolve unindexed anchors in the cached HTML (54f68caf).
+        ('#include "hyphenation/Hyphenator.h"\n'
+         '#include "parsers/ChapterHtmlSlimParser.h"\n',
+         '#include "hyphenation/Hyphenator.h"\n'
+         '#include "KindleAnchorTextOffset.h"\n'
+         '#include "parsers/ChapterHtmlSlimParser.h"\n'),
+        ('\n'
+         'bool Section::hasHtmlCache() const {\n'
+         '  const std::string htmlPath = epub->getCachePath() + "/html/" + std::to_string(spineIndex) + ".html";\n'
+         '  return Storage.exists(htmlPath.c_str());\n'
+         '}\n',
+         '\n'
+         'std::string Section::htmlCachePath() const {\n'
+         '  return epub->getCachePath() + "/html/" + std::to_string(spineIndex) + ".html";\n'
+         '}\n'
+         '\n'
+         'bool Section::hasHtmlCache() const { return Storage.exists(htmlCachePath().c_str()); }\n'
+         '\n'
+         'std::optional<uint16_t> Section::findUnindexedAnchor(const std::string& anchor) const {\n'
+         '  const auto offset = findAnchorTextOffset(htmlCachePath(), anchor);\n'
+         '  return offset ? getPageForVisibleTextOffset(*offset) : std::nullopt;\n'
+         '}\n'),
+        # dyad.ink Expire section layouts after Arabic shaping changed (cdc92bae).
+        ('constexpr uint8_t SECTION_FILE_VERSION = 80;',
+         '// Kindle v81: shape joined Arabic AE (U+06D5).\n'
+         'constexpr uint8_t SECTION_FILE_VERSION = 81;'),
+    ],
+    "src/activities/reader/EpubReaderFootnoteSelectActivity.h": [
+        # dyad.ink Highlight tappable links on touch screens (425a6e20).
+        ('// Direction buttons move between markers, Confirm jumps to that footnote,\n'
+         '// Back returns to the reader.\n'
+         'class EpubReaderFootnoteSelectActivity final : public Activity {\n',
+         '// Direction buttons move between markers, Confirm jumps to that footnote,\n'
+         '// Back returns to the reader. On touch boards, all links are highlighted and\n'
+         '// tapping one jumps to it immediately.\n'
+         'class EpubReaderFootnoteSelectActivity final : public Activity {\n'),
+        ('  void buildFootnoteLinks();\n'
+         '  void performJump();\n'
+         '  bool drawHighlightWithSnapshot();\n',
+         '  void buildFootnoteLinks();\n'
+         '  void performJump(const char* href);\n'
+         '  void drawLinkHighlight(const PageLink& link) const;\n'
+         '  bool drawHighlightWithSnapshot();\n'),
+        ('  int snapshotIdx = -1;\n'
+         '\n',
+         '  int snapshotIdx = -1;\n'
+         '  bool cursorActive = true;\n'
+         '\n'),
+    ],
+    "src/activities/reader/EpubReaderFootnoteSelectActivity.cpp": [
+        # dyad.ink Highlight tappable links on touch screens (425a6e20).
+        ('#include <I18n.h>\n'
+         '\n',
+         '#include <I18n.h>\n'
+         '#include <Logging.h>\n'
+         '\n'),
+        ('#include "CrossPointSettings.h"\n'
+         '#include "MappedInputManager.h"\n',
+         '#include "CrossPointSettings.h"\n'
+         '#include "EpubReaderUtils.h"\n'
+         '#include "HapticFeedback.h"\n'
+         '#include "MappedInputManager.h"\n'),
+        ('  snapshot = makeUniqueNoThrow<uint8_t[]>(SNAPSHOT_CAPACITY);\n'
+         '  buildFootnoteLinks();\n',
+         '  snapshot = makeUniqueNoThrow<uint8_t[]>(SNAPSHOT_CAPACITY);\n'
+         '  if (!snapshot) {\n'
+         '    LOG_ERR("FNS", "OOM: %zu byte highlight snapshot", SNAPSHOT_CAPACITY);\n'
+         '  }\n'
+         '  cursorActive = !mappedInput.hasTouch();\n'
+         '  buildFootnoteLinks();\n'),
+        ('\n'
+         'void EpubReaderFootnoteSelectActivity::performJump() {\n'
+         '  if (footnoteLinks.empty()) return;\n'
+         '  ActivityResult result;\n'
+         '  result.data = FootnoteResult{footnoteLinks[selected].footnote->href};\n'
+         '  setResult(std::move(result));\n',
+         '\n'
+         'void EpubReaderFootnoteSelectActivity::performJump(const char* href) {\n'
+         "  if (!href || href[0] == '\\0') return;\n"
+         '  ActivityResult result;\n'
+         '  result.data = FootnoteResult{href};\n'
+         '  setResult(std::move(result));\n'),
+        ('\n'
+         '  if ((mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasPowerSingleClick()) &&\n'
+         '      !footnoteLinks.empty()) {\n'
+         '    performJump();\n'
+         '    return;\n',
+         '\n'
+         '  if (mappedInput.hasTouch() && page && !page->links.empty()) {\n'
+         '    int touchX = 0;\n'
+         '    int touchY = 0;\n'
+         '    if (mappedInput.wasScreenTapped(touchX, touchY)) {\n'
+         '      const auto* link = EpubReaderUtils::linkAtPoint(page->links, touchX, touchY, marginLeft, marginTop);\n'
+         '      if (link) {\n'
+         '        haptic_feedback::touchAction();\n'
+         '        performJump(link->href);\n'
+         '        return;\n'
+         '      }\n'
+         '    }\n'
+         '  }\n'
+         '\n'
+         '  if ((mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasPowerSingleClick()) &&\n'
+         '      !footnoteLinks.empty()) {\n'
+         '    performJump(footnoteLinks[selected].footnote->href);\n'
+         '    return;\n'),
+        ('                         (repeat && mappedInput.isPressed(MappedInputManager::Button::ScreenRight));\n'
+         '  if ((moveLeft || mappedInput.wasPressed(MappedInputManager::Button::ScreenUp)) && selected > 0) {\n'
+         '    selected--;\n'
+         '    if (moveLeft) lastHorizontalMoveTime = now;\n'
+         '    requestUpdate();\n'
+         '  } else if ((moveRight || mappedInput.wasPressed(MappedInputManager::Button::ScreenDown)) && hasNext) {\n'
+         '    selected++;\n'
+         '    if (moveRight) lastHorizontalMoveTime = now;\n'
+         '    requestUpdate();\n'
+         '  }\n'
+         '}\n',
+         '                         (repeat && mappedInput.isPressed(MappedInputManager::Button::ScreenRight));\n'
+         '  const bool movePrev = moveLeft || mappedInput.wasPressed(MappedInputManager::Button::ScreenUp);\n'
+         '  const bool moveNext = moveRight || mappedInput.wasPressed(MappedInputManager::Button::ScreenDown);\n'
+         '  if (movePrev || moveNext) {\n'
+         '    bool needsUpdate = false;\n'
+         '    {\n'
+         '      RenderLock lock;\n'
+         '      if (!cursorActive) {\n'
+         '        cursorActive = true;\n'
+         '        if (moveLeft || moveRight) lastHorizontalMoveTime = now;\n'
+         '        needsUpdate = true;\n'
+         '      } else if (movePrev && selected > 0) {\n'
+         '        selected--;\n'
+         '        if (moveLeft) lastHorizontalMoveTime = now;\n'
+         '        needsUpdate = true;\n'
+         '      } else if (moveNext && hasNext) {\n'
+         '        selected++;\n'
+         '        if (moveRight) lastHorizontalMoveTime = now;\n'
+         '        needsUpdate = true;\n'
+         '      }\n'
+         '    }\n'
+         '    if (needsUpdate) requestUpdate();\n'
+         '  }\n'
+         '}\n'
+         '\n'
+         'void EpubReaderFootnoteSelectActivity::drawLinkHighlight(const PageLink& link) const {\n'
+         '  const int x = link.x + marginLeft;\n'
+         '  const int y = link.y + marginTop;\n'
+         '  renderer.fillRectDither(x, y, link.width, link.height, Color::LightGray, GfxRenderer::DitherMode::PreserveInk);\n'
+         '  renderer.drawRect(x - 2, y - 2, link.width + 4, link.height + 4, true);\n'
+         '}\n'),
+        ('\n'
+         '  renderer.fillRectDither(x, y, link->width, link->height, Color::LightGray, GfxRenderer::DitherMode::PreserveInk);\n'
+         '  renderer.drawRect(x - 2, y - 2, link->width + 4, link->height + 4, true);\n'
+         '  return saved;\n',
+         '\n'
+         '  drawLinkHighlight(*link);\n'
+         '  return saved;\n'),
+        ('  // holds a clean page.\n'
+         '  if (snapshotIdx >= 0 && !footnoteLinks.empty() && selected != snapshotIdx) {\n'
+         '    renderer.writeFramebufferRegion(snapshotX, snapshotY, snapshotW, snapshotH, snapshot.get());\n',
+         '  // holds a clean page.\n'
+         '  if (cursorActive && snapshotIdx >= 0 && !footnoteLinks.empty() && selected != snapshotIdx) {\n'
+         '    renderer.writeFramebufferRegion(snapshotX, snapshotY, snapshotW, snapshotH, snapshot.get());\n'),
+        ('\n'
+         '  if (!footnoteLinks.empty()) {\n'
+         '    drawHighlightWithSnapshot();\n'
+         '  }\n',
+         '\n'
+         '  if (cursorActive) {\n'
+         '    if (!footnoteLinks.empty()) {\n'
+         '      drawHighlightWithSnapshot();\n'
+         '    }\n'
+         '  } else if (page) {\n'
+         '    for (const auto& link : page->links) {\n'
+         '      drawLinkHighlight(link);\n'
+         '    }\n'
+         '  }\n'),
+    ],
+    "src/activities/settings/FontDownloadActivity.h": [
+        # dyad.ink Keep vector fonts out of bitmap font updates (cd0bd2a3).
+        ('    bool hasUpdate = false;\n'
+         '  };\n',
+         '    bool hasUpdate = false;\n'
+         '    // Loose TTF/OTF file with no family folder: deleteFamily() has nothing to remove.\n'
+         '    bool loose = false;\n'
+         '  };\n'),
+    ],
+    "src/activities/settings/FontDownloadActivity.cpp": [
+        # dyad.ink Keep vector fonts out of bitmap font updates (cd0bd2a3).
+        ('\n'
+         '    family.installed = fontInstaller_.isFamilyInstalled(str(family.name));\n'
+         '\n',
+         '\n'
+         '    const auto* localFamily = fontInstaller_.findFamily(str(family.name));\n'
+         '    family.installed = localFamily != nullptr;\n'
+         '    family.loose = localFamily && localFamily->loose && !SdCardFontRegistry::findFamilyRoot(str(family.name));\n'
+         '\n'),
+        ('    // Not a checksum, but a size mismatch reliably indicates a rebuild in practice.\n'
+         '    if (family.installed) {\n'
+         '      for (uint32_t i = 0; i < family.fileCount; i++) {\n',
+         '    // Not a checksum, but a size mismatch reliably indicates a rebuild in practice.\n'
+         "    // A TTF/OTF family only shares the name: the catalog's .cpfont files do not update it.\n"
+         '    if (localFamily && !localFamily->vector) {\n'
+         '      for (uint32_t i = 0; i < family.fileCount; i++) {\n'),
+        ('    errorMessage_ = "Failed to delete font";\n'
+         '  } else {\n'
+         '    sdFontSystem.refreshRegistry();\n'
+         '    family.installed = false;\n'
+         '    family.hasUpdate = false;\n',
+         '    errorMessage_ = "Failed to delete font";\n'
+         '    downloadingFamilyIndex_ = -1;  // Retry reloads the list instead of downloading\n'
+         '  } else {\n'
+         '    sdFontSystem.refreshRegistry();\n'
+         '    // A loose TTF/OTF file with the same name can remain after the folder is gone.\n'
+         '    const auto* remaining = fontInstaller_.findFamily(str(family.name));\n'
+         '    family.installed = remaining != nullptr;\n'
+         '    family.loose = remaining && remaining->loose;\n'
+         '    family.hasUpdate = false;\n'),
+        ('  const auto& family = families_[familyIndexFromList(nav.selected)];\n'
+         '  return family.installed && !family.hasUpdate;\n'
+         '}\n',
+         '  const auto& family = families_[familyIndexFromList(nav.selected)];\n'
+         '  return family.installed && !family.hasUpdate && !family.loose;\n'
+         '}\n'),
+        ('      downloadFamily(family);\n'
+         '    } else {\n'
+         '      promptDeleteSelectedFamily();\n',
+         '      downloadFamily(family);\n'
+         '    } else if (!family.loose) {\n'
+         '      promptDeleteSelectedFamily();\n'),
+        ('    const bool hasVisibleFamilies = !filteredIndices_.empty();\n'
+         '    const char* confirmLabel = !hasVisibleFamilies            ? ""\n'
+         '                               : isSelectedFamilyDeletable()  ? tr(STR_DELETE)\n'
+         '                               : isUpdateAllRow(nav.selected) ? tr(STR_UPDATE)\n'
+         '                                                              : tr(STR_DOWNLOAD);\n'
+         '    const auto labels = mappedInput.mapLabels(tr(STR_BACK), confirmLabel, hasVisibleFamilies ? tr(STR_DIR_UP) : "",\n',
+         '    const bool hasVisibleFamilies = !filteredIndices_.empty();\n'
+         '    const int familyIndex = familyIndexFromList(nav.selected);\n'
+         '    const bool looseRow = familyIndex >= 0 && families_[familyIndex].loose;\n'
+         '    const char* confirmLabel = !hasVisibleFamilies || looseRow ? ""\n'
+         '                               : isSelectedFamilyDeletable()   ? tr(STR_DELETE)\n'
+         '                               : isUpdateAllRow(nav.selected)  ? tr(STR_UPDATE)\n'
+         '                                                               : tr(STR_DOWNLOAD);\n'
+         '    const auto labels = mappedInput.mapLabels(tr(STR_BACK), confirmLabel, hasVisibleFamilies ? tr(STR_DIR_UP) : "",\n'),
+    ],
+    "src/FontInstaller.h": [
+        # dyad.ink Keep vector fonts out of bitmap font updates (cd0bd2a3).
+        ('\n'
+         '  /// Check whether a family name already exists in the registry.\n'
+         '  bool isFamilyInstalled(const char* familyName) const;\n'
+         '\n',
+         '\n'
+         '  /// The installed family with this name, or nullptr. A registry rescan invalidates the pointer.\n'
+         '  const SdCardFontFamilyInfo* findFamily(const char* familyName) const;\n'
+         '\n'),
+    ],
+    "src/FontInstaller.cpp": [
+        # dyad.ink Keep vector fonts out of bitmap font updates (cd0bd2a3).
+        ('\n'
+         'bool FontInstaller::isFamilyInstalled(const char* familyName) const {\n'
+         '  return registry_.findFamily(familyName) != nullptr;\n'
+         '}\n',
+         '\n'
+         'const SdCardFontFamilyInfo* FontInstaller::findFamily(const char* familyName) const {\n'
+         '  return registry_.findFamily(familyName);\n'
+         '}\n'),
+    ],
+    "src/network/html/FilesPage.html": [
+        # dyad.ink Retry refused WebSockets over same-origin HTTP (96b193d6).
+        ('  return new Promise((resolve, reject) => {\n'
+         '    const ws = new WebSocket(getWsUrl());\n'
+         '    currentUploadWs = ws;\n',
+         '  return new Promise((resolve, reject) => {\n'
+         '    let ws;\n'
+         '    try {\n'
+         '      ws = new WebSocket(getWsUrl());\n'
+         '    } catch (err) {\n'
+         '      // A browser refuses ws:// from an HTTPS page; the caller then uploads over HTTP.\n'
+         "      console.error('[WS] Could not open:', err);\n"
+         "      reject(new Error('WebSocket connection failed'));\n"
+         '      return;\n'
+         '    }\n'
+         '    currentUploadWs = ws;\n'),
+        ("      console.error('Upload error:', error);\n"
+         '      // Log upload error if conversion succeeded but upload failed\n'
+         '      if (conversionSucceeded) {\n'
+         '        logError(`Upload failed: ${error.message}`);\n'
+         '      }\n'
+         '\n'
+         "      if (useWebSocket && error.message === 'WebSocket connection failed') {\n",
+         "      console.error('Upload error:', error);\n"
+         "      if (useWebSocket && error.message === 'WebSocket connection failed') {\n"),
+        ('        } catch (httpError) {\n'
+         '          onError(httpError.message);\n',
+         '        } catch (httpError) {\n'
+         '          if (operationCancelled) { if (uploadGeneration === myGeneration) restoreAfterCancel(); return; }\n'
+         '          // Log upload error if conversion succeeded but upload failed\n'
+         '          if (conversionSucceeded) {\n'
+         '            logError(`Upload failed: ${httpError.message}`);\n'
+         '          }\n'
+         '          onError(httpError.message);\n'),
+        ('      } else {\n'
+         '        onError(error.message);\n',
+         '      } else {\n'
+         '        // Log upload error if conversion succeeded but upload failed\n'
+         '        if (conversionSucceeded) {\n'
+         '          logError(`Upload failed: ${error.message}`);\n'
+         '        }\n'
+         '        onError(error.message);\n'),
+    ],
+    # dyad.ink 990b2042: show the current file and one bar across the bundle.
+    "src/components/CatalogScreens.h": [
+        ('void catalogDownloadScreen(UiAppHost::UiScreen& screen, const char* status, size_t progress, size_t total,\n'
+         '                           freeink::ui::ActionId cancelAction = freeink::ui::NO_ACTION);\n',
+         'void catalogDownloadScreen(UiAppHost::UiScreen& screen, const char* status, size_t progress, size_t total,\n'
+         '                           freeink::ui::ActionId cancelAction = freeink::ui::NO_ACTION, size_t fileNumber = 1,\n'
+         '                           size_t fileCount = 1);\n'),
+    ],
+    "src/activities/plugins/PluginCatalogActivity.cpp": [
+        ('    item = std::move(items[itemIndex]);\n'
+         '    beginDownload(item.title);\n'
+         '    releaseRows();\n',
+         '    item = std::move(items[itemIndex]);\n'
+         '    beginDownload(item.title, manifest.isBundle() ? item.files.size() : 1);\n'
+         '    releaseRows();\n'),
+        ('    staged.push_back(dest);\n'
+         '  }\n',
+         '    staged.push_back(dest);\n'
+         '    bundleFileStaged();\n'
+         '  }\n'),
+    ],
+    "src/activities/CatalogActivity.h": [
+        ('\n'
+         '#include "UiListActivity.h"\n',
+         '\n'
+         '#include "CatalogDownloadProgress.h"\n'
+         '#include "UiListActivity.h"\n'),
+        ('  std::string errorMessage, statusMessage;\n'
+         '  size_t downloadProgress = 0, downloadTotal = 0;\n'
+         '  bool cancelDownload = false;\n',
+         '  std::string errorMessage, statusMessage;\n'
+         '  bool cancelDownload = false;\n'),
+        ('  void launchSearch();\n'
+         '  void beginDownload(const std::string& title);\n'
+         '  // `detail` (e.g. "HTTP 404") follows the failure message when not empty.\n',
+         '  void launchSearch();\n'
+         '  void beginDownload(const std::string& title, size_t fileCount = 1);\n'
+         '  void bundleFileStaged();\n'
+         '  // `detail` (e.g. "HTTP 404") follows the failure message when not empty.\n'),
+        ('  bool searchPending = false;  // NavPrevious pressed on a searchable top row\n',
+         '  bool searchPending = false;  // NavPrevious pressed on a searchable top row\n'
+         '  CatalogDownloadProgress progress;\n'),
+    ],
     "src/activities/UiTabListActivity.cpp": [
         # Dyadell (dyad.ink 776ab55d): tabs with no grey band or pill; the active tab
         # underlined, thicker while the tabs have the focus; the rule on the page's
@@ -164,6 +739,24 @@ SOURCE_PATCHES = {
          '#include "KindleDyadellTheme.h"  // Kindle\n'),
     ],
     "src/components/CatalogScreens.cpp": [
+        ('void catalogDownloadScreen(UiAppHost::UiScreen& screen, const char* status, const size_t progress, const size_t total,\n'
+         '                           const fui::ActionId cancelAction) {\n'
+         '  // Centered block: status line, item title, progress, optional cancel.\n',
+         'void catalogDownloadScreen(UiAppHost::UiScreen& screen, const char* status, const size_t progress, const size_t total,\n'
+         '                           const fui::ActionId cancelAction, const size_t fileNumber, const size_t fileCount) {\n'
+         '  // Centered block: status line, item title, progress, optional cancel.\n'),
+        ('\n'
+         '  screen.target().text(screen.takeTop(lh, gap), tr(STR_DOWNLOADING), centered);\n'
+         '  screen.target().text(screen.takeTop(titleH, gap).inset(fui::Insets{0, pad, 0, pad}), status, title);\n',
+         '\n'
+         '  const char* heading = tr(STR_DOWNLOADING);\n'
+         '  char bundleHeading[80];\n'
+         '  if (fileCount > 1) {\n'
+         '    snprintf(bundleHeading, sizeof(bundleHeading), "%s %zu/%zu", heading, fileNumber, fileCount);\n'
+         '    heading = bundleHeading;\n'
+         '  }\n'
+         '  screen.target().text(screen.takeTop(lh, gap), heading, centered);\n'
+         '  screen.target().text(screen.takeTop(titleH, gap).inset(fui::Insets{0, pad, 0, pad}), status, title);\n'),
         # Dyadell (plan step 12): a catalogue's header is the theme's, its title a
         # name (no full stop), as dyad.ink's drawCatalogHeader. With a Search button
         # the firmware's header stays, so the button keeps working.
@@ -224,6 +817,10 @@ SOURCE_PATCHES = {
     # behind it) shows on a bare system only with the servers allowed
     # (kindleNoFileTransfer: no trusted CPK_WIFI_CMD hides it; KindleNet.h).
     "src/activities/home/HomeActivity.cpp": [
+        ('    recentBooks.push_back(book);\n',
+         '    // Keep the current book on Home even when opened through Browse files.\n'
+         '    if (!recentBooks.empty() && !library::isLibraryBookFile(book.path)) continue;\n'
+         '    recentBooks.push_back(book);\n'),
         ('#include "fontIds.h"\n',
          '#include "fontIds.h"\n'
          '#include "KindleGetBooksActivity.h"\n'
@@ -719,6 +1316,17 @@ SOURCE_PATCHES = {
     # goes on where the picker would have returned "connected". No scan, no
     # password, no credential store.
     "src/activities/network/WifiSelectionActivity.cpp": [
+        # dyad.ink 68041412: allow a full timeout for the first saved network.
+        ('\n'
+         '  // Check for timeout\n'
+         '  const unsigned long timeoutMs = autoConnecting ? AUTO_CONNECTION_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;\n'
+         '  if (millis() - connectionStartTime > timeoutMs) {\n',
+         '\n'
+         '  // The first automatic attempt often needs the full time to join. Later ones\n'
+         '  // time out sooner so the next saved network is tried quickly.\n'
+         '  const bool laterAutoAttempt = autoConnecting && autoAttemptedSsids.size() > 1;\n'
+         '  const unsigned long timeoutMs = laterAutoAttempt ? AUTO_CONNECTION_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;\n'
+         '  if (millis() - connectionStartTime > timeoutMs) {\n'),
         ('#include "util/PluginEvents.h"\n',
          '#include "util/PluginEvents.h"\n#include "KindleWifiConnect.h"\n'
          '\nbool kindleBare();  // Kindle HAL: no Amazon framework\n'),
@@ -932,8 +1540,28 @@ SOURCE_PATCHES = {
          "  void kindleGoBack();\n"
          "  // Kindle: a footnote opens in a popup (src/KindleReaderNote.cpp); false = follow it.\n"
          "  bool kindleOpenNote(const std::string& href);\n"),
+        # dyad.ink Keep auto turn awake (2bc4b10f).
+        ('  bool automaticPageTurnActive = false;\n',
+         '  std::atomic<bool> automaticPageTurnActive{false};  // Kindle: render errors also stop turns\n'),
+        ('  bool skipLoopDelay() override;\n',
+         '  bool skipLoopDelay() override;\n'
+         '  bool preventAutoSleep() override { return automaticPageTurnActive; }\n'),
+        # dyad.ink Reserve 100% for a completed book (c2fd1bd7).
+        ('  int lastSavedPageCount = -1;\n',
+         '  int lastSavedPageCount = -1;\n'
+         '  // The last save was the end-of-book position.\n'
+         '  bool lastSavedAtEnd = false;\n'),
+        ('  int getProgressBasisPoints() const override;\n',
+         '  int getProgressBasisPoints() const override;\n'
+         "  // On the book's last page, with its chapter fully laid out (a partial layout's page total is an estimate).\n"
+         '  bool onLastPageOfBook() const;\n'
+         '  // The book percent at the end of the current page: as the status bar and toolbar show it.\n'
+         '  int pageEndPercent() const;\n'),
     ],
     "src/activities/reader/EpubReaderActivity.cpp": [
+        ('  return static_cast<int>(std::clamp(fraction, 0.0f, 1.0f) * 100.0f + 0.5f);\n',
+         '  if (onLastPageOfBook()) return 100;\n'
+         '  return std::min(99, static_cast<int>(std::clamp(fraction, 0.0f, 1.0f) * 100.0f + 0.5f));\n'),
         # Dyadell Home (src/KindleDyadellHome.cpp): closing the book saves
         # where it was left, for Home's "Where you stopped", and flushes
         # today's reading. Under ActivityManager's render lock, before the
@@ -1070,6 +1698,102 @@ SOURCE_PATCHES = {
          '#include "EpubReaderActivity.h"\n'
          '\n'
          '#include "KindleDyadellTheme.h"  // Kindle\n'),
+        # dyad.ink Guard end-menu shortcuts and resolve inline IDs (f03d8fa1, 54f68caf).
+        ('\n'
+         '  if (SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::CREATE_CLIPPING && mappedInput.wasPowerSingleClick() &&\n'
+         '      !mappedInput.wasReleased(MappedInputManager::Button::Down)) {\n'
+         '    startClipSelection();\n',
+         '\n'
+         '  if (!endOfBookMenuOpen && SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::CREATE_CLIPPING &&\n'
+         '      mappedInput.wasPowerSingleClick() && !mappedInput.wasReleased(MappedInputManager::Button::Down)) {\n'
+         '    startClipSelection();\n'),
+        ('\n'
+         '  if ((!endOfBookMenuOpen && mappedInput.homeButtonAction() == HomeButtonAction::Footnotes) ||\n'
+         '      (SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::FOOTNOTES && mappedInput.wasPowerSingleClick() &&\n'
+         '       !mappedInput.wasReleased(MappedInputManager::Button::Down))) {\n'
+         '    if (footnoteDepth > 0) {\n',
+         '\n'
+         '  if (!endOfBookMenuOpen &&\n'
+         '      (mappedInput.homeButtonAction() == HomeButtonAction::Footnotes ||\n'
+         '       (SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::FOOTNOTES && mappedInput.wasPowerSingleClick() &&\n'
+         '        !mappedInput.wasReleased(MappedInputManager::Button::Down)))) {\n'
+         '    if (footnoteDepth > 0) {\n'),
+        ('    if (!pendingAnchor.empty()) {\n'
+         '      const auto page = section->findAnchor(pendingAnchor);\n'
+         '      if (page) {\n',
+         '    if (!pendingAnchor.empty()) {\n'
+         '      auto page = section->findAnchor(pendingAnchor);\n'
+         '      if (!page) page = section->findUnindexedAnchor(pendingAnchor);\n'
+         '      if (page) {\n'),
+        # dyad.ink Reserve 100% for a completed book (c2fd1bd7).
+        ('  loadLinkStack();\n',
+         '  // A finished book reopens on its last page.\n'
+         '  if (isAtEndOfBook()) onReturnFromEndOfBook();\n'
+         '\n'
+         '  loadLinkStack();\n'),
+        ('  if (section->isBuildComplete() && applyDeferredReposition()) {\n',
+         "  // A finished layout can confirm the book's last page: redraw to show and save it.\n"
+         '  if (section->isBuildComplete() && (applyDeferredReposition() || (onLastPageOfBook() && !lastSavedAtEnd))) {\n'),
+        ('          uint16_t backupPageCount = section->pageCount;\n',
+         '          uint16_t backupPageCount = section->pageCount;\n'
+         '          if (onLastPageOfBook()) backupSpine = epub->getSpineItemsCount();\n'),
+        ('      estimatedTotalPages != lastSavedPageCount) {\n',
+         '      estimatedTotalPages != lastSavedPageCount || onLastPageOfBook() != lastSavedAtEnd) {\n'),
+        ('  if (pendingSyncSaveError) {\n',
+         '  // Home reads this position as a finished book (100%).\n'
+         '  if (epub && !lastSavedAtEnd && !saveProgress(currentSpineIndex, 0, 0)) {\n'
+         '    LOG_ERR("ERS", "Failed to save end-of-book progress");\n'
+         '  }\n'
+         '  if (pendingSyncSaveError) {\n'),
+        ('bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageCount) {\n',
+         'bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageCount) {\n'
+         "  // The book's confirmed last page saves the end-of-book position, which Home shows as 100%.\n"
+         '  const bool atEnd =\n'
+         '      spineIndex >= epub->getSpineItemsCount() ||\n'
+         '      (spineIndex == currentSpineIndex && section && currentPage == section->currentPage && onLastPageOfBook());\n'
+         '  if (atEnd) {\n'
+         '    const bool saved = EpubReaderUtils::saveProgress(*epub, epub->getSpineItemsCount(), 0, 0, std::nullopt);\n'
+         '    if (saved) lastSavedAtEnd = true;\n'
+         '    return saved;\n'
+         '  }\n'),
+        ('  return EpubReaderUtils::saveProgress(*epub, spineIndex, currentPage, pageCount, offset);\n',
+         '  const bool saved = EpubReaderUtils::saveProgress(*epub, spineIndex, currentPage, pageCount, offset);\n'
+         '  if (saved) lastSavedAtEnd = false;\n'
+         '  return saved;\n'),
+        ('  const float bookProgress = epub ? (epub->calculateProgress(currentSpineIndex, sectionChapterProg) * 100) : 0;\n',
+         '  const float bookProgress = !epub     ? 0\n'
+         '                             : section ? static_cast<float>(pageEndPercent())\n'
+         '                                       : epub->calculateProgress(currentSpineIndex, sectionChapterProg) * 100;\n'),
+        ('    const float chapterProgress =\n'
+         '        pageCount > 0 ? static_cast<float>(section->currentPage + 1) / static_cast<float>(pageCount) : 0.0f;\n'
+         '    const float bookProgress = epub->calculateProgress(currentSpineIndex, chapterProgress);\n',
+         '    const int percent = pageEndPercent();\n'),
+        ('               std::to_string(clampPercent(static_cast<int>(bookProgress * 100.0f + 0.5f))) + "%";\n',
+         '               std::to_string(percent) + "%";\n'),
+        ('    model.progressPermille = static_cast<int>(bookProgress * 1000.0f + 0.5f);\n',
+         '    model.progressPermille = percent * 10;\n'),
+        ('int EpubReaderActivity::getProgressBasisPoints() const {\n',
+         'bool EpubReaderActivity::onLastPageOfBook() const {\n'
+         '  if (!epub || !section || section->isBuilding() || section->isPartial()) return false;\n'
+         '  const int total = section->estimatedTotalPages();\n'
+         '  return currentSpineIndex == epub->getSpineItemsCount() - 1 && total > 0 && section->currentPage >= total - 1;\n'
+         '}\n'
+         '\n'
+         'int EpubReaderActivity::pageEndPercent() const {\n'
+         '  if (!epub || !section) return 0;\n'
+         '  const int total = section->estimatedTotalPages();\n'
+         '  const float chapterEnd =\n'
+         '      total > 0 ? std::clamp(static_cast<float>(section->currentPage + 1) / static_cast<float>(total), 0.0f, 1.0f)\n'
+         '                : 0.0f;\n'
+         '  // Rounding must not report a book finished before its last page.\n'
+         '  if (onLastPageOfBook()) return 100;\n'
+         '  return std::clamp(static_cast<int>(epub->calculateProgress(currentSpineIndex, chapterEnd) * 100.0f + 0.5f), 0, 99);\n'
+         '}\n'
+         '\n'
+         'int EpubReaderActivity::getProgressBasisPoints() const {\n'),
+        ('  if (totalPages <= 0) return getProgressPercent() * 100;\n',
+         '  if (totalPages <= 0) return getProgressPercent() * 100;\n'
+         '  if (onLastPageOfBook()) return 10000;\n'),
     ],
     # Progress saves: rename replaces the old file atomically on the
     # Kindle's filesystems (POSIX), unlike SdFat's; removing it first left a
@@ -1147,6 +1871,12 @@ SOURCE_PATCHES = {
          '#include "KindleDyadellFonts.h"  // Kindle\n'),
         ('  sdFontSystem.begin(renderer, smallFontFamily, ui10FontFamily, ui12FontFamily);\n',
          "  kindleDyadellFontsBegin();  // Kindle: sdFontSystem.begin() with the theme's UI faces\n"),
+        # dyad.ink Keep auto turn awake until explicit sleep (2bc4b10f).
+        ('  if (kindleHoldAwake(userInput, activityManager.preventAutoSleep()) || userInput || debugWifiConnecting ||\n',
+         '  // Kindle: auto page turn is active reading even after ten minutes. Cover and power still sleep.\n'
+         '  const bool hold = activityManager.preventAutoSleep();\n'
+         '  const bool autoReading = hold && activityManager.isForegroundReader();\n'
+         '  if (kindleHoldAwake(userInput || autoReading, hold) || userInput || debugWifiConnecting ||\n'),
     ],
     # Kindle reader touch layout. Swipes work as in stock CrossPoint (sideways
     # = pages, bottom-edge up = menu). Taps; strips are 1/12 of the height:
@@ -1279,6 +2009,14 @@ SOURCE_PATCHES = {
     # change. (Dot files and folders are already skipped by the Library;
     # Browse Files hides them unless "show hidden files" is on.)
     "lib/LibraryIndex/LibraryBuilder.cpp": [
+        ('    if (!isLibraryBookFile(name)) continue;\n',
+         '    const auto fullPath = joinLibraryPath(path, name);\n'
+         '    if (!isLibraryBookFile(fullPath)) continue;\n'),
+        ('myFolderId, joinLibraryPath(path, name), modificationTime',
+         'myFolderId, fullPath, modificationTime'),
+        ('      if (equalsLowerAscii(name, "my clippings.txt") || equalsLowerAscii(name, "crash_report.txt")) return false;\n',
+         '      if (start == 0 && (equalsLowerAscii(name, "my clippings.txt") || equalsLowerAscii(name, "crash_report.txt")))\n'
+         '        return false;\n'),
         ('  constexpr std::string_view ROOTS[] = {"fonts", "dictionaries", "plugins", "sleep", "sleep-overlay"};\n',
          '  constexpr std::string_view ROOTS[] = {"fonts", "dictionaries", "plugins", "sleep", "sleep-overlay",\n'
          '                                       // Kindle system and jailbreak folders\n'
@@ -1453,6 +2191,90 @@ SOURCE_PATCHES = {
     # empty answer looks like a bad feed). Words only (src/KindleFetch.cpp).
     # Framework mode keeps the firmware's text.
     "src/activities/CatalogActivity.cpp": [
+        ('\n'
+         'void CatalogActivity::beginDownload(const std::string& title) {\n'
+         '  state = State::DOWNLOADING;\n'
+         '  statusMessage = title;\n'
+         '  downloadProgress = downloadTotal = 0;\n'
+         '  cancelDownload = goHomeAfterCancel = false;\n',
+         '\n'
+         'void CatalogActivity::beginDownload(const std::string& title, const size_t fileCount) {\n'
+         '  state = State::DOWNLOADING;\n'
+         '  statusMessage = title;\n'
+         '  progress = CatalogDownloadProgress(fileCount);\n'
+         '  lastRenderedPercent = 0;\n'
+         '  lastProgressUpdateMs = millis();\n'
+         '  cancelDownload = goHomeAfterCancel = false;\n'),
+        ('\n'
+         'void CatalogActivity::onDownloadProgress(const size_t downloaded, const size_t total) {\n'
+         '  downloadProgress = downloaded;\n'
+         '  downloadTotal = total;\n'
+         '  // Home cancels immediately; other configured actions are deferred to the\n',
+         '\n'
+         'void CatalogActivity::bundleFileStaged() {\n'
+         '  if (!progress.isBundle()) return;\n'
+         '  {\n'
+         '    RenderLock lock;\n'
+         '    progress.fileStaged();\n'
+         '  }\n'
+         '  lastRenderedPercent = static_cast<int>(progress.value);\n'
+         '  lastProgressUpdateMs = millis();\n'
+         '  requestUpdate(true);\n'
+         '}\n'
+         '\n'
+         'void CatalogActivity::onDownloadProgress(const size_t downloaded, const size_t total) {\n'
+         '  // Home cancels immediately; other configured actions are deferred to the\n'),
+        ('  routeTouch(mappedInput);\n'
+         '  const int percent = total > 0 ? static_cast<int>(static_cast<uint64_t>(downloaded) * 100 / total) : 0;\n'
+         '  const unsigned long now = millis();\n'
+         '  if (percent >= 100 || lastRenderedPercent < 0 || percent >= lastRenderedPercent + 5 ||\n'
+         '      now - lastProgressUpdateMs >= 5000) {\n'
+         '    lastRenderedPercent = percent;\n',
+         '  routeTouch(mappedInput);\n'
+         '  auto next = progress;\n'
+         '  const int percent = next.update(downloaded, total);\n'
+         '  const unsigned long now = millis();\n'
+         '  if (percent >= 100 || lastRenderedPercent < 0 || percent >= lastRenderedPercent + 5 ||\n'
+         '      (now - lastProgressUpdateMs >= 5000 && (!next.isBundle() || percent > lastRenderedPercent))) {\n'
+         '    {\n'
+         '      RenderLock lock;\n'
+         '      progress = next;\n'
+         '    }\n'
+         '    lastRenderedPercent = percent;\n'),
+        ('                                                            const std::string* postBody, const char* postContentType) {\n'
+         '  downloadProgress = downloadTotal = 0;\n'
+         '  lastDownloadStatus = 0;\n'
+         '  lastRenderedPercent = -1;\n'
+         '  lastProgressUpdateMs = 0;\n'
+         '  // Rebuildable SD-font caches can hold tens of KB the TLS session needs for\n'
+         '  // a multi-MB file; release them up front (they repopulate on demand) and\n'
+         '  // refuse to start below the floor. A doomed transfer otherwise dies\n'
+         '  // mid-stream with MEMORY_E, or abort()s on an interior allocation.\n'
+         '  if (auto* fcm = renderer.getFontCacheManager()) fcm->releaseSdFontCaches();\n'
+         '  if (ESP.getFreeHeap() < HttpDownloader::MIN_TLS_FREE_HEAP ||\n',
+         '                                                            const std::string* postBody, const char* postContentType) {\n'
+         '  lastDownloadStatus = 0;\n'
+         '  {\n'
+         '    RenderLock lock;\n'
+         '    if (!progress.isBundle()) {\n'
+         '      progress.startFile();\n'
+         '      lastRenderedPercent = -1;\n'
+         '      lastProgressUpdateMs = 0;\n'
+         '    }\n'
+         "    // The previous file's progress frame may still be using these caches.\n"
+         '    // Reclaim them before checking that the TLS session has room to start.\n'
+         '    if (auto* fcm = renderer.getFontCacheManager()) fcm->releaseSdFontCaches();\n'
+         '  }\n'
+         '  if (ESP.getFreeHeap() < HttpDownloader::MIN_TLS_FREE_HEAP ||\n'),
+        ('    case State::DOWNLOADING:\n'
+         '      catalogDownloadScreen(screen, statusMessage.c_str(), downloadProgress, showDownloadTotal ? downloadTotal : 0,\n'
+         '                            ACTION_CANCEL);\n'
+         '      break;\n',
+         '    case State::DOWNLOADING:\n'
+         '      catalogDownloadScreen(screen, statusMessage.c_str(), progress.value,\n'
+         '                            showDownloadTotal || progress.isBundle() ? progress.total : 0, ACTION_CANCEL,\n'
+         '                            progress.fileNumber(), progress.fileCount);\n'
+         '      break;\n'),
         ("void CatalogActivity::fail(const StrId message, const std::string& detail) {\n"
          "  state = State::ERROR;\n",
          "bool kindleBare();                      // Kindle HAL (tools/build.py)\n"
@@ -1502,6 +2324,10 @@ SOURCE_PATCHES = {
          "void GfxRenderer::drawIcon(const uint8_t bitmap[], const int x, const int y, const int size, const bool black) const {\n"),
         ("        drawPixel(x + (size - 1 - row), y + col, true);\n",
          "        drawPixel(x + (size - 1 - row), y + col, black);\n"),
+        # dyad.ink Sharpen enlarged drop caps (67afee9f).
+        ('        // Interpolated coverage 0..3 in 16.16, rounded to a 2bpp level.\n'
+         '        const int level = ((upper * (256 - fy) + lower * fy) + (1 << 15)) >> 16;\n',
+         '        const int level = scaledGlyph::upscaledLevel(upper * (256 - fy) + lower * fy, scale256);\n'),
     ],
     # Home icons for "USB transfer" and "Power": the firmware has a UIIcon::Usb (used by
     # the network mode list) but Lyra's Home rows draw only the icons below,
@@ -1585,6 +2411,74 @@ SOURCE_PATCHES = {
          '  props.leadingSize = headerButtonSize;\n  props.minTouchSize = std::max<int16_t>(props.minTouchSize, kindleMinTouchSize());  // Kindle: 9 mm\n'),
         ('void BaseTheme::applyHeaderStatus(',
          'int16_t kindleMinTouchSize();  // Kindle: src/KindleTouch.cpp (9 mm)\n\nvoid BaseTheme::applyHeaderStatus('),
+        # dyad.ink Fit the title between the other status fields (acc4d4c0).
+        ('        clockX = leftClusterX + leftClusterWidth + (leftClusterWidth > 0 ? 10 : 0);\n'
+         '        leftClusterWidth += clockTextWidth + 10;\n',
+         '        const int clockGap = leftClusterWidth > 0 ? 10 : 0;\n'
+         '        clockX = leftClusterX + leftClusterWidth + clockGap;\n'
+         '        leftClusterWidth += clockTextWidth + clockGap;\n'),
+        ('        clockX = rightClusterX - rightClusterWidth - (rightClusterWidth > 0 ? 10 : 0) - clockTextWidth;\n'
+         '        rightClusterWidth += clockTextWidth + 10;\n',
+         '        const int clockGap = rightClusterWidth > 0 ? 10 : 0;\n'
+         '        clockX = rightClusterX - rightClusterWidth - clockGap - clockTextWidth;\n'
+         '        rightClusterWidth += clockTextWidth + clockGap;\n'),
+        ('    // Centered chapter title text\n'
+         '    // Page width minus existing content with 30px padding on each side\n'
+         '    const int rendererableScreenWidth =\n'
+         '        renderer.getScreenWidth() - (metrics.statusBarHorizontalMargin * 2) - orientedMarginLeft - orientedMarginRight;\n'
+         '\n'
+         '    const int titleMarginLeft = leftClusterWidth + 30;\n'
+         '    const int titleMarginRight = rightClusterWidth + 30;\n'
+         '\n'
+         '    // Attempt to center title on the screen, but if title is too wide then later we will center it within the\n'
+         '    // available space.\n'
+         '    int titleMarginLeftAdjusted = std::max(titleMarginLeft, titleMarginRight);\n'
+         '    int availableTitleSpace = rendererableScreenWidth - 2 * titleMarginLeftAdjusted;\n'
+         '\n'
+         '    int titleWidth;\n'
+         '    titleWidth = renderer.getTextWidth(SMALL_FONT_ID, title.c_str());\n'
+         '    if (titleWidth > availableTitleSpace) {\n'
+         '      // Not enough space to center on the screen, center it within the remaining space instead\n'
+         '      availableTitleSpace = rendererableScreenWidth - titleMarginLeft - titleMarginRight;\n'
+         '      titleMarginLeftAdjusted = titleMarginLeft;\n'
+         '    }\n'
+         '    if (titleWidth > availableTitleSpace) {\n'
+         '      title = renderer.truncatedText(SMALL_FONT_ID, title.c_str(), availableTitleSpace);\n'
+         '      titleWidth = renderer.getTextWidth(SMALL_FONT_ID, title.c_str());\n'
+         '    }\n',
+         '    // Use the cluster edges, not just viewable insets: rounded corners can move them inward.\n'
+         '    const int statusTextLeftX = metrics.statusBarHorizontalMargin + orientedMarginLeft;\n'
+         '    const int statusTextRightX = renderer.getScreenWidth() - metrics.statusBarHorizontalMargin - orientedMarginRight;\n'
+         '    // Keep 30px between the title and either side cluster.\n'
+         '    const int titleMinX = leftClusterX + leftClusterWidth + 30;\n'
+         '    const int titleMaxX = rightClusterX - rightClusterWidth - 30;\n'
+         '    const int titleAvailableWidth = titleMaxX - titleMinX;\n'
+         '\n'
+         '    if (titleAvailableWidth > 0) {\n'
+         '      const int leftTitleMargin = titleMinX - statusTextLeftX;\n'
+         '      const int rightTitleMargin = statusTextRightX - titleMaxX;\n'
+         '      const int centeredTitleWidth =\n'
+         '          statusTextRightX - statusTextLeftX - 2 * std::max(leftTitleMargin, rightTitleMargin);\n'
+         '      int titleWidth = renderer.getTextWidth(SMALL_FONT_ID, title.c_str());\n'
+         '      int titleX;\n'
+         '\n'
+         '      // Keep short titles screen-centered; long titles use the gap between the clusters.\n'
+         '      if (titleWidth <= centeredTitleWidth) {\n'
+         '        titleX = statusTextLeftX + std::max(leftTitleMargin, rightTitleMargin) + (centeredTitleWidth - titleWidth) / 2;\n'
+         '      } else {\n'
+         '        if (titleWidth > titleAvailableWidth) {\n'
+         '          title = renderer.truncatedText(SMALL_FONT_ID, title.c_str(), titleAvailableWidth);\n'
+         '          titleWidth = renderer.getTextWidth(SMALL_FONT_ID, title.c_str());\n'
+         '        }\n'
+         '        if (titleWidth > titleAvailableWidth) return;\n'
+         '        titleX = titleMinX + (titleAvailableWidth - titleWidth) / 2;\n'
+         '      }\n'),
+        ('    renderer.drawText(SMALL_FONT_ID,\n'
+         '                      titleMarginLeftAdjusted + metrics.statusBarHorizontalMargin + orientedMarginLeft +\n'
+         '                          (availableTitleSpace - titleWidth) / 2,\n'
+         '                      textY, title.c_str());\n',
+         '      renderer.drawText(SMALL_FONT_ID, titleX, textY, title.c_str());\n'
+         '    }\n'),
     ],
     # Customise status bar gains "Chapter edge mark" (plan step 10), off by
     # default, kept in the port's own file (src/KindleReaderExtras.cpp), not in
@@ -1886,6 +2780,8 @@ MIRROR_SKIP = {".git", "test", ".pio", "docs"}
 # compiles them. A release that ships a file of the same name stops the
 # build (look at upstream's version first).
 MIRROR_ADDS = {
+    # One progress bar per plugin bundle, dyad.ink 990b2042.
+    "src/activities/CatalogDownloadProgress.h": "dyadink/src/activities/CatalogDownloadProgress.h",
     # In-book search (src/KindleBookSearchActivity.cpp), dyad.ink f83c10ff.
     "lib/Epub/Epub/VisibleTextScanner.h": "dyadink/lib/Epub/Epub/VisibleTextScanner.h",
     "lib/Epub/Epub/VisibleTextScanner.cpp": "dyadink/lib/Epub/Epub/VisibleTextScanner.cpp",
@@ -1929,6 +2825,9 @@ def mirror_firmware(fw, dst, generated=None):
         rel_dir = Path(dirpath).relative_to(fw)
         (dst / rel_dir).mkdir(parents=True, exist_ok=True)
         for f in filenames:
+            # Build the web assets in the mirror after patching the HTML.
+            if f.endswith(".generated.h") and rel_dir.is_relative_to("src"):
+                continue
             rel = (rel_dir / f).as_posix()
             src, out = Path(dirpath) / f, dst / rel_dir / f
             same = out.exists() and out.stat().st_ino == src.stat().st_ino
@@ -2100,6 +2999,18 @@ def gather(fw, deps):
     return libs
 
 
+def generate_sources(fw, command, globs):
+    """Keep timestamps for unchanged generator outputs on incremental builds."""
+    before = {}
+    for pattern in globs:
+        for f in fw.glob(pattern):
+            before[f] = (f.stat().st_mtime_ns, hashlib.sha1(f.read_bytes()).digest())
+    subprocess.check_call([sys.executable, *command], cwd=fw, stdout=subprocess.DEVNULL)
+    for f, (mtime, digest) in before.items():
+        if f.exists() and hashlib.sha1(f.read_bytes()).digest() == digest:
+            os.utime(f, ns=(mtime, mtime))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--firmware", type=Path, required=True)
@@ -2119,23 +3030,7 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
 
-    # Generated sources the PlatformIO pre-scripts would produce. The
-    # generators rewrite their outputs every run; put back the old timestamp
-    # when the content is unchanged so nothing recompiles needlessly.
-    import hashlib
-    gen_globs = ["lib/I18n/*.h", "lib/I18n/*.cpp", "src/network/html/*.generated.h"]
-    before = {}
-    for g in gen_globs:
-        for f in fw.glob(g):
-            before[f] = (f.stat().st_mtime_ns, hashlib.sha1(f.read_bytes()).digest())
-    subprocess.check_call([sys.executable, "scripts/gen_i18n.py", "--strip-unused"], cwd=fw,
-                          stdout=subprocess.DEVNULL)
-    subprocess.check_call([sys.executable, "scripts/build_html.py"], cwd=fw,
-                          stdout=subprocess.DEVNULL)
-
-    for f, (mtime, digest) in before.items():
-        if f.exists() and hashlib.sha1(f.read_bytes()).digest() == digest:
-            os.utime(f, ns=(mtime, mtime))
+    generate_sources(fw, ["scripts/gen_i18n.py", "--strip-unused"], ["lib/I18n/*.h", "lib/I18n/*.cpp"])
 
     # English with the Kindle's overrides (i18n/english-overrides.yaml):
     # gen_i18n.py runs again on a copy of the translations, and its output
@@ -2148,6 +3043,14 @@ def main():
     mirror = out / "fw"
     mirror_firmware(fw, mirror, i18n)
     fw = mirror
+    # Build the web UI from the patched Files page. An older mirror may
+    # still contain hard links to the checkout's generated headers.
+    assets = "src/**/*.generated.h"
+    for f in fw.glob(assets):
+        if f.is_symlink() or f.stat().st_nlink > 1:
+            f.unlink()
+    generate_sources(fw, ["scripts/build_html.py"], [assets])
+
     libs = gather(fw, deps)
     includes = []
     for lib in libs:

@@ -2,7 +2,7 @@
 // after the settings load). Each runs once, guarded by a marker file in the
 // working folder (/mnt/us/crosspoint on the Kindle):
 //
-// .kindle-library-3  Rebuild the Library index once, so an index made by an
+// .kindle-library-4  Rebuild the Library index once, so an index made by an
 //                    earlier build picks up the current folder exclusions
 //                    (Kindle system and jailbreak folders, dot files; see
 //                    tools/build.py). Bump the number when they change.
@@ -31,9 +31,9 @@ static bool firstTime(const char* marker, const char* note) {
 }
 
 void kindleApplySettingsDefaultsOnce() {
-  // The Library's Kindle exclusions changed (system folders instead of all
-  // .txt/.md files): rebuild an index made by an earlier build.
-  if (firstTime(".kindle-library-3", "Library rebuilt without Kindle system and jailbreak folders\n")) {
+  // A book in a subfolder can have the same name as a root-level report.
+  // Rebuild an index made by an earlier build.
+  if (firstTime(".kindle-library-4", "Library rebuilt without Kindle system and jailbreak folders\n")) {
     library::markLibraryIndexDirty();
     std::fprintf(stderr, "[kindle] library index marked for rebuild\n");
   }

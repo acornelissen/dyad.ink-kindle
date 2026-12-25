@@ -293,6 +293,18 @@ untouched. English labels get Kindle wording from
 `i18n/english-overrides.yaml`. The Dyadell theme's Archivo faces in
 `src/fonts/` are generated files: `mise run dyadell-faces` rebuilds them.
 
+The December backports keep the 2.1.0 base. They come from
+[dyad.ink firmware](https://github.com/acornelissen/dyad.ink-firmware)
+through `cc2b396b`, including fixes from CrossPoint's development branch.
+The comments in `SOURCE_PATCHES` identify each change. Compare these
+patches when moving to a newer release. The web page generator runs
+against the patched HTML in the mirror. The upload test reads the
+compressed page that goes into the binary.
+
+Section cache version 81 makes the reader lay out old chapters again
+for Arabic AE. The `.kindle-library-4` marker triggers a single rebuild
+to include books in subfolders named like the reports at the drive root.
+
 ### Newer firmware
 
 The port tracks CrossPoint Reader releases, not its development branch. To

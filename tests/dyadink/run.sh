@@ -47,7 +47,9 @@ for p in pet pet_stats pet_facing pet_floor home_pet; do
   $cxx -I"$here/tests" -Isrc "$out/t/p/$src.cpp" "$out/pet.o" -o "$out/$p"
 done
 
-for t in jump_back book_search page_turn reading_pace spread_status note_text phrase_matcher visible_text_scanner \
+$cxx -Idyadink/src/activities tests/dyadink/BundleProgressTest.cpp -o "$out/bundle_progress"
+
+for t in bundle_progress jump_back book_search page_turn reading_pace spread_status note_text phrase_matcher visible_text_scanner \
   last_line reading_log pet pet_stats pet_facing pet_floor home_pet; do
   printf '%s: ' "$t"
   "$out/$t"

@@ -96,6 +96,8 @@ At the top of the drive, both skip the Kindle's system folders (`audible`,
 `fonts`, `screenshots`, `system`, `voice`) and jailbreak folders
 (`extensions`, `koreader`, `apps`, `mrpackages`, `mesquito`, `libkh`).
 Library also skips `dictionaries`, `plugins`, `sleep` and `sleep-overlay`.
+Library and next-book suggestions skip `My Clippings.txt` and
+`crash_report.txt` at the top of the drive. Browse files still shows them.
 Names that start with a period are hidden too; Settings → Library → Show
 hidden files shows them in Browse files. Show file extensions shows `.epub`
 and the like.
@@ -167,6 +169,10 @@ in the same order:
 Rows that a book or this Kindle can't use are left out. Rows that open
 another screen end in "›".
 
+- Links and footnotes highlights the links on the page. Tap the one you
+  want. Tap the left edge to go back.
+- Auto turn keeps the Kindle awake while it turns pages. You can still
+  put it to sleep with the power button or a supported cover.
 - Search finds a word or phrase from the page you are on to the end of
   the book, then from the start. Case and accents are ignored. Results
   appear as they are found; tap one to go there, or tap anywhere else to
@@ -186,7 +192,7 @@ another screen end in "›".
   | Row | |
   | --- | --- |
   | Catalogues | Browse and download from OPDS catalogues (add them in Settings → Connectivity → OPDS servers). With only one catalogue, it opens straight away |
-  | Plugins | CrossPoint's plugins, when turned on in Settings → Connectivity → Plugins |
+  | Plugins | CrossPoint's plugins, when turned on in Settings → Connectivity → Plugins. For a bundle, the counter shows the current file and the bar covers the whole download |
   | Wi-Fi transfer | Upload books from a browser on the same network |
   | Calibre | Send books from Calibre's wireless device connection |
 
@@ -393,7 +399,7 @@ Both launchers accept these, which matter only where the table says:
 | `.crosspoint/` | Settings, reading positions, the Library index, book caches, reading pace, Home's records, and the sync and catalogue logins |
 | `My Clippings.txt` | Your clippings as text, at the top of the drive |
 | `screenshots/` | Pictures from Take screenshot |
-| `vocabulary.jsonl` | Words you looked up, if Save vocabulary lookups is on |
+| `vocabulary.jsonl` | Words you looked up, if Save vocabulary lookups is on. At startup, dyad.ink moves the old lookup history from `Vocabulary.txt` if it recognises the format and the new file is absent |
 | `fonts/` | Reading fonts |
 | `dictionaries/` | Dictionaries, if you add them |
 | `if_found.txt` | Your contact details for the sleep screen, if you add it |

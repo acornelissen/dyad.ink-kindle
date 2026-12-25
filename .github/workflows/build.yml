@@ -84,6 +84,11 @@ jobs:
           g++ -std=c++17 -Ibuild/fw/freeink-sdk/libs/ui/FreeInkUI/include tests/kindle_touch_slop_test.cpp -o kts && ./kts
           F="$WORK/crosspoint-reader"; g++ -std=c++17 -O1 -Idyadink/src -I$F/src -I$F/src/util -I$F/lib/Epub -I$F/lib/Utf8 tests/kindle_note_test.cpp dyadink/src/dyadink/NoteText.cpp $F/src/util/HtmlToPlainText.cpp $F/lib/Epub/Epub/htmlEntities.cpp -o kno && ./kno
           g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o kst2 && ./kst2
+          sh tests/kindle_anchor_test.sh "$WORK/crosspoint-reader"
+          sh tests/kindle_library_test.sh "$WORK/crosspoint-reader"
+          cc -c build/fw/lib/MiniBidi/minibidi.c -o mb.o
+          g++ -std=c++17 -Ibuild/fw/lib/MiniBidi -Ibuild/fw/lib/GfxRenderer tests/kindle_render_test.cpp mb.o -o krt && ./krt
+          node --test tests/kindle_upload_test.mjs
           sh tests/dyadink/run.sh "$WORK/crosspoint-reader"
           dash tests/launcher_conf_test.sh  # crosspoint.conf allow lists of both launchers
 

@@ -38,7 +38,9 @@ build, tests, releases).
   `075a5ab` (7th gen notes). Skipped on purpose: the /tmp start-up log, exit
   watchdog, freezer group and touch sharing (PW4 theories the writev fix
   replaced, or reverted upstream). Code taken from there names the upstream
-  commit in a comment; `docs/development.md` "The original Kindle port".
+  commit in a comment. Through upstream 9559ab7 we also took Samuele Ceol's
+  `276852d` (Basic 3 multitouch without slots) and the device report. See
+  `docs/development.md` "The original Kindle port".
 - GitHub: `acornelissen/dyad.ink-kindle`, public. Pass
   `-R acornelissen/dyad.ink-kindle` to `gh` (some `gh` commands resolve to
   the upstream remote otherwise). Pages is on (`PAGES_ENABLED=true`, deploy
@@ -82,6 +84,11 @@ g++ -std=c++17 -Isrc tests/kindle_dyadell_home_test.cpp src/dyadink/LastLine.cpp
 g++ -std=c++17 -Ibuild/fw/freeink-sdk/libs/ui/FreeInkUI/include tests/kindle_touch_slop_test.cpp -o /tmp/kts && /tmp/kts  # after build.py
 F=../crosspoint-reader; g++ -std=c++17 -O1 -Idyadink/src -I$F/src -I$F/src/util -I$F/lib/Epub -I$F/lib/Utf8 tests/kindle_note_test.cpp dyadink/src/dyadink/NoteText.cpp $F/src/util/HtmlToPlainText.cpp $F/lib/Epub/Epub/htmlEntities.cpp -o /tmp/kno && /tmp/kno
 g++ -std=c++17 -Isrc -Itests/serve_stub tests/kindle_storage_test.cpp src/HalStorage.cpp src/KindlePrivacy.cpp -o /tmp/kst2 && /tmp/kst2
+sh tests/kindle_anchor_test.sh ../crosspoint-reader
+sh tests/kindle_library_test.sh ../crosspoint-reader
+cc -c build/fw/lib/MiniBidi/minibidi.c -o /tmp/mb.o
+g++ -std=c++17 -Ibuild/fw/lib/MiniBidi -Ibuild/fw/lib/GfxRenderer tests/kindle_render_test.cpp /tmp/mb.o -o /tmp/krt && /tmp/krt
+node --test tests/kindle_upload_test.mjs
 sh tests/dyadink/run.sh ../crosspoint-reader
 dash tests/launcher_conf_test.sh
 ../kindle-tc/kindle-cc -O2 -static -Dwritev=checked_writev tests/kindle_stdio_test.c src/KindleStdioWrite.c -o /tmp/kstd && qemu-arm /tmp/kstd /tmp/kstd.txt
@@ -148,8 +155,11 @@ python3 tools/site.py --zip build/dyad.ink-kindle-v$(cat VERSION).zip --out buil
   the build stops if a firmware release ships a file of that name: compare,
   then drop the entry), their host tests under `tests/dyadink/` (`run.sh`).
   The port file that uses them names the dyad.ink revision;
-  `THIRD_PARTY_NOTICES.md` names the revisions (dyad.ink `04994b31`, SDK
-  `ba964271`).
+  `THIRD_PARTY_NOTICES.md` names the revisions (dyad.ink `04994b31`,
+  bundle progress `990b2042`, SDK `ba964271`). Backports through `cc2b396b`
+  include the 2 MiB, 256-level inline anchor scan, Library exclusions,
+  font and rendering fixes, and the upload fallback. Generate web headers
+  in the mirror so the patched Files page goes into the binary.
 - English text: `i18n/english-overrides.yaml` (sentence case, Kindle
   wording) is applied to a copy of the translations
   (`tools/i18n_overrides.py`) and `gen_i18n.py` runs again on it; its
