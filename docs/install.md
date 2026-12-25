@@ -65,7 +65,7 @@ prefer to do it by hand, use the steps below.
      name:
 
      ```sh
-     ditto --norsrc --noextattr --noacl ~/Downloads/dyad.ink-kindle-v0.4.2 /Volumes/Kindle
+     ditto --norsrc --noextattr --noacl ~/Downloads/dyad.ink-kindle-v0.4.3 /Volumes/Kindle
      ```
 
      `ditto` merges, and the options keep macOS's hidden `._` files off the

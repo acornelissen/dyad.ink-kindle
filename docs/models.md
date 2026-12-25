@@ -79,6 +79,10 @@ sleep and wake through `CPK_SUSPEND_CMD` work (a 17 s sleep, woken by one
 press). The auto flip and the white and amber light work on the device
 (confirmed 2026-12-23).
 
+On 2026-12-25 the v0.4.3 candidate (`7dfbf3b`) restarted through the bare
+launcher and displayed its first frame. The running binary matched the
+local build by SHA-256.
+
 - Display: `mxc_epdc_v2_fb`, 1264 x 1680 portrait, 8 bpp, stride 1280,
   rota 0. FBInk: "Oasis 3", platform Zelda (from `/proc/usid`). Default zoom
   works out to 145% (drawing 1152 x 867, the PW3's layout, bigger).
