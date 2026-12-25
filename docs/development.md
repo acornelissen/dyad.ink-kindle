@@ -398,12 +398,37 @@ To release:
    push the commit and the tag. The workflow checks the tag matches
    `VERSION`, builds, and publishes a GitHub release with the zip and that
    CHANGELOG section as its notes. Then it republishes the web installer
-   with the new release (below).
+   with the new release. Check that `pages / deploy` passed and the
+   [live manifest](https://kindle.dyad.ink/manifest.json) shows the new version.
 4. If you change a pinned revision in `tools/setup.sh`, update the table in
    [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) too: it is where the
    binary's GPL source offer points.
 5. After each report or on-device test, update the README's test status
    table and [models.md](models.md).
+
+### Pages deployment rules
+
+GitHub stores these settings outside the repository. Set **Settings → Pages**
+to **GitHub Actions** and the repository variable `PAGES_ENABLED` to `true`.
+Under **Settings → Environments → github-pages → Deployment branches and tags**,
+choose **Selected branches and tags** and keep both rules.
+
+| Type | Pattern | Used by |
+| --- | --- | --- |
+| Branch | `main` | Manual runs of `pages.yml` from `main` |
+| Tag | `v[0-9]*.[0-9]*.[0-9]*` | Automatic deployments from release tags such as `v0.4.3` |
+
+Check the live rules before tagging a release.
+
+```sh
+gh api repos/acornelissen/dyad.ink-kindle/environments/github-pages/deployment-branch-policies \
+  --jq '.branch_policies[] | [.type, .name] | @tsv'
+```
+
+The release workflow calls `pages.yml` from the tag. If only `main` is
+allowed, GitHub can publish the release and then reject `pages / deploy`.
+Restore the tag rule and rerun the failed jobs in the original tag run.
+Leave the published release and tag in place.
 
 ## The web installer
 
